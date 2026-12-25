@@ -1,0 +1,140 @@
+import { Scene } from './render/scene.ts';
+import { forecast, type Forecast } from './sim/cart.ts';
+import { DT } from './sim/config.ts';
+import { createJourney, step } from './sim/journey.ts';
+import { NO_INPUT, type Input, type Journey } from './sim/types.ts';
+import { Controls } from './ui/controls.ts';
+import { Hud, Screens } from './ui/hud.ts';
+
+const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
+const hudLayer = document.querySelector<HTMLElement>('#hud')!;
+const touchLayer = document.querySelector<HTMLElement>('#touch')!;
+
+let touch = matchMedia('(pointer: coarse)').matches;
+let journey: Journey = createJourney(newSeed());
+let ahead: Forecast = forecast(journey);
+let mode: 'title' | 'playing' | 'paused' | 'ending' | 'over' = 'title';
+let endingTime = 0;
+let player: ((j: Journey) => Input) | null = null; // a scripted player, during development only
+let speed = 1;
+
+const controls = new Controls(touchLayer), hud = new Hud(), screens = new Screens();
+const scene = start(() => new Scene(canvas, journey, touch));
+
+function start<T>(create: () => T): T {
+  try {
+    return create();
+  } catch (error) {
+    document.querySelector('#screen')!.textContent = error instanceof Error ? error.message : String(error);
+    document.querySelector('#screen')!.classList.add('on');
+    throw error;
+  }
+}
+const isPlaying = (): boolean => mode === 'playing';
+function newSeed(): number { return (Math.random() * 2 ** 31) | 0; }
+
+function begin(seed = newSeed()): void {
+  journey = createJourney(seed);
+  ahead = forecast(journey);
+  scene.reset(journey);
+  controls.release();
+  screens.hide();
+  mode = 'playing';
+  showControls();
+}
+function showControls(): void {
+  document.body.classList.toggle('touch', touch);
+  hudLayer.hidden = mode === 'title' || mode === 'over';
+  touchLayer.hidden = !touch || mode !== 'playing';
+}
+function pause(): void {
+  if (mode !== 'playing') return;
+  mode = 'paused';
+  controls.release();
+  screens.pause(touch, resume, () => begin());
+  showControls();
+}
+function resume(): void {
+  if (mode !== 'paused') return;
+  screens.hide();
+  controls.release();
+  mode = 'playing';
+  showControls();
+}
+
+controls.onPause = () => (mode === 'paused' ? resume() : pause());
+controls.onTouch = () => {
+  if (touch) return;
+  touch = true;
+  scene.setTouch(true);
+  showControls();
+};
+document.querySelector<HTMLElement>('#pause')!.onclick = pause;
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+addEventListener('resize', () => scene.resize());
+
+function advance(input: Input): void {
+  step(journey, input);
+  scene.react(journey, journey.events);
+  hud.react(journey, journey.events);
+  if (journey.outcome !== 'travelling' && mode === 'playing') {
+    mode = 'ending';
+    endingTime = journey.outcome === 'arrived' ? 4.5 : 2;
+    showControls();
+  }
+}
+
+let last = 0, owed = 0, forecastIn = 0;
+function frame(now: number): void {
+  requestAnimationFrame(frame);
+  const elapsed = Math.min(0.1, Math.max(0, (now - last) / 1000));
+  last = now;
+  const input = controls.read(); // also notices the gamepad's pause button
+  if (mode === 'playing') {
+    owed += elapsed * speed;
+    while (owed >= DT) {
+      owed -= DT;
+      if (mode === 'playing') advance(player ? player(journey) : input);
+    }
+  } else if (mode === 'ending') {
+    endingTime -= elapsed;
+    if (endingTime <= 0) {
+      mode = 'over';
+      screens.end(journey, () => begin());
+      showControls();
+    }
+  }
+  forecastIn -= elapsed;
+  if (forecastIn <= 0) { forecastIn = 0.2; ahead = forecast(journey); }
+  scene.draw(journey, ahead, mode === 'paused' ? 0 : elapsed);
+  hud.update(journey, ahead, elapsed);
+  watchSpeed(elapsed);
+}
+
+// If the device cannot keep up, give up some sharpness rather than smoothness.
+let slowTime = 0, watched = 0, frames = 0;
+function watchSpeed(elapsed: number): void {
+  if (mode !== 'playing' || document.hidden) return;
+  watched += elapsed;
+  frames++;
+  if (watched < 1) return;
+  slowTime = frames / watched < 48 ? slowTime + 1 : 0;
+  watched = frames = 0;
+  if (slowTime >= 3) { slowTime = 0; scene.save(); }
+}
+
+screens.title(touch, () => begin());
+showControls();
+requestAnimationFrame(frame);
+
+if (import.meta.env.DEV) {
+  // Development only: #seed=1&bot=skilled&skip=120&speed=4
+  const options = new URLSearchParams(location.hash.slice(1));
+  const { createBot, STYLES } = await import('../tools/bot.ts');
+  if (options.has('bot')) player = createBot(STYLES[options.get('bot')!] ?? STYLES.skilled);
+  speed = Number(options.get('speed') ?? 1);
+  if (options.has('seed') || options.has('bot')) begin(Number(options.get('seed') ?? 1));
+  for (let t = Number(options.get('skip') ?? 0); t > 0 && isPlaying(); t -= DT) advance(player ? player(journey) : NO_INPUT);
+  if (options.has('skip')) scene.reset(journey);
+  Object.assign(window, { game: { get journey() { return journey; }, get mode() { return mode; }, scene, begin } });
+}

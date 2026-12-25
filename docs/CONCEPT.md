@@ -62,11 +62,12 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 
 - **No health.** The Torch is the Bearer's life, strength and reach at once. It burns down when the Bearer strikes, is struck, or stays outside the Cart's light.
 - Near the Cart the Torch refills by itself, taking Fire from the Load.
-- When the Torch goes out the Bearer **Falls** and rises again at the Cart, at a cost in Fire.
+- When the Torch goes out the Bearer **Falls** and rises again at the Cart, at a cost in Fire. A Fall never takes more than half of the Load, so it cannot end a Journey by itself.
 - **Three Moves, all paid from the Torch:**
   - **Strike** — cheapest; a close blow against the nearest Shades.
   - **Burst** — mid cost; burns every Shade around the Bearer.
-  - **Throw** — hurls fire at a distant Shade.
+  - **Throw** — hurls fire at a distant Shade. A Thief running with loot is targeted first; with nothing to hit, no Fire is spent.
+- A Move the Torch cannot pay for is refused: the Bearer never Falls by using a Move.
 
 ## The Caravan
 
@@ -102,12 +103,14 @@ The same scheme everywhere; on phone the buttons are on screen.
 | Input | Effect |
 |---|---|
 | Left / right | Move the Bearer |
-| Three Move buttons | Strike, Burst, Throw |
-| Action button | Does the nearest thing: hire, chop, build, visit a Site |
+| Three Move buttons | Strike (repeats while held), Burst, Throw |
+| Action button | Does the nearest thing: hire, chop, build, visit a Site. A small arrow in the scene marks what it would act on |
 | Action at the Cart, tap | Stoke |
 | Action at the Cart, hold | Make or break Camp |
 
 The Torch needs no button: it refills by itself near the Cart.
+
+At the Cart, a press let go halfway between tap and hold does nothing, and walking past the Cart with the button down cannot make Camp.
 
 ## Look and sound
 
@@ -133,9 +136,22 @@ The Torch needs no button: it refills by itself near the Cart.
 
 The prototype predates several decisions and differs from this concept: it has a separate health bar, a free Strike, no Throw, separate keys for interacting and camping, fully random hills, and no Sites, Weather or Campaign.
 
+## What the first Journey showed
+
+The core Journey (branch `milestone-core-journey`, 2026-12-26) plays the agreed rules, without Sites, Weather, Campaign and sound. With the costs of the prototype almost every Journey collapsed: 2 or 3 arrivals in 100, even with good play. The costs were lowered, and `npm run balance` now gives:
+
+| Scripted player | Arrives | Delivers |
+|---|---|---|
+| Skilled: hires, builds, fights, picks the Camp site | 100% | 23 Fire |
+| Average: the same, but camps wherever night falls | 82% | 18 Fire |
+| Fights well but never spends | 26% | 10 Fire |
+| Spends but never fights | 0% | nothing |
+
+A Journey lasts 10 to 11 minutes and three Nights.
+
 ## Open risks
 
-- **Untested core rule.** "Every Move costs Fire" together with "the Torch is the Bearer's life" has never been played. A Bearer with little Fire may be unable to defend, and the Journey may collapse quickly. The first planned milestone (art style) does not test this.
+- **Core rule not yet judged by people.** "Every Move costs Fire" together with "the Torch is the Bearer's life" works in numbers (see *What the first Journey showed*), but only scripted players have played it. Whether it is fun is still open.
 - **One action button.** It may pick the wrong thing when several are close; tap versus hold at the Cart may be confused on a phone.
 - **Size.** Seven hand-shaped Roads, about eight kinds of Followers, eight to ten kinds of Shades, Weather, Sites, pixel art and shaders on two platforms is a lot for a personal project. Build in layers and expect to cut.
 - **Random Weather on a learnable Road.** Weather that changes without the player's doing can undo a plan; the warning must be early and readable.
@@ -151,4 +167,5 @@ The prototype predates several decisions and differs from this concept: it has a
 ## Build order
 
 1. **Art style test** — done: one still scene with pixel-art sprites and shader lighting. The choices are listed under *Look and sound*. Not yet tried on a real phone.
-2. Everything after that is to be planned. Recommended next: one complete Journey with the new rules (Torch as the only resource, three Moves, one action button, touch controls), because it tests the largest open risk.
+2. **Core Journey** — built: one complete Journey with the new rules, on the code base the real game will use (see [DEVELOPMENT.md](DEVELOPMENT.md)). To be played by a person, on PC and on a phone, before going on.
+3. Everything after that is to be planned.

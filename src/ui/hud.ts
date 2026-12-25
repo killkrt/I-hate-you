@@ -1,0 +1,186 @@
+import { isTravelling, lightRadius, type Forecast } from '../sim/cart.ts';
+import { CFG } from '../sim/config.ts';
+import { canSpend } from '../sim/fire.ts';
+import { deliveredFire } from '../sim/journey.ts';
+import { groundAt, heightAt } from '../sim/road.ts';
+import type { ActionTarget, GameEvent, Journey, LossCause } from '../sim/types.ts';
+
+const $ = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
+
+const LOSSES: Array<[LossCause, string]> = [
+  ['hired', 'Hiring'], ['built', 'Barricades'], ['stoked', 'Stoking'], ['moves', 'Your Moves'],
+  ['struck', 'Blows taken'], ['dark', 'Walking in the dark'], ['falls', 'Falls'], ['stolen', 'Stolen by Shades'],
+];
+const FOLLOWER = { guard: 'Guard', slinger: 'Slinger' };
+const GROUND = { high: 'High ground', level: 'level ground', hollow: 'a Hollow' };
+
+/** Text only where the scene itself cannot say it. */
+export class Hud {
+  private readonly load = $('#load');
+  private readonly loadValue = $('#load b');
+  private readonly torch = $('#torch');
+  private readonly phase = $('#phase');
+  private readonly road = $<HTMLCanvasElement>('#road');
+  private readonly message = $('#message');
+  private readonly prompt = $('#prompt');
+  private readonly act = $('#act');
+  private readonly actLabel = $('#act em');
+  private messageTime = 0;
+  private roadTime = 0;
+
+  constructor() {
+    for (let i = 0; i < CFG.TORCH_MAX; i++) this.torch.append(document.createElement('i'));
+  }
+
+  say(text: string, seconds = 3): void {
+    this.message.textContent = text;
+    this.message.classList.add('on');
+    this.messageTime = seconds;
+  }
+
+  react(j: Journey, events: GameEvent[]): void {
+    for (const e of events) {
+      if (e.type === 'nightfall') this.say(`Night falls on ${GROUND[groundAt(j.road, j.cart.x)]}`);
+      if (e.type === 'dawn') this.say(`Day ${e.day}`);
+      if (e.type === 'camp') this.say(e.made ? `Camp on ${GROUND[groundAt(j.road, j.cart.x)]}` : 'The Cart moves on');
+      if (e.type === 'fall') this.say('Your Torch is out');
+      if (e.type === 'lurkerWakes' && j.clock > 1) this.say('Something was waiting', 1.6);
+      if (e.type === 'refused') this.say({ load: 'Not enough Fire', torch: 'Your Torch is too low', target: 'No Shade ahead' }[e.reason], 1.2);
+    }
+  }
+
+  update(j: Journey, forecast: Forecast, dt: number): void {
+    const load = Math.max(1, deliveredFire(j));
+    setText(this.loadValue, String(j.load > 0 ? load : 0));
+    this.load.classList.toggle('low', j.load < 8);
+    [...this.torch.children].forEach((flame, i) => {
+      const full = `${Math.round(Math.min(1, Math.max(0, j.bearer.torch - i)) * 10) * 10}%`;
+      const style = (flame as HTMLElement).style;
+      if (style.getPropertyValue('--full') !== full) style.setProperty('--full', full);
+    });
+    this.torch.classList.toggle('burning', j.bearer.fallen <= 0 && Math.abs(j.bearer.x - j.cart.x) > lightRadius(j));
+
+    this.messageTime -= dt;
+    if (this.messageTime <= 0) this.message.classList.remove('on');
+    this.showAction(j);
+
+    this.roadTime -= dt;
+    if (this.roadTime > 0) return;
+    this.roadTime = 0.2;
+    const night = j.phase === 'night';
+    setText(this.phase, night ? `Night ${j.day}` : `Day ${j.day}${forecast.nights ? `, ${forecast.nights} Night${forecast.nights > 1 ? 's' : ''} to go` : ', last stretch'}`);
+    this.phase.classList.toggle('night', night);
+    this.drawRoad(j, forecast);
+  }
+
+  private showAction(j: Journey): void {
+    const t = j.outcome === 'travelling' ? j.target : null, poor = !!t && t.cost > 0 && !canSpend(j, t.cost);
+    const working = j.work.target && !j.work.spent, done = working ? Math.min(100, (j.work.time / j.work.target!.time) * 100) : 0;
+    const label = t ? actionLabel(j, t) : null;
+    for (const el of [this.prompt, this.act]) {
+      el.classList.toggle('poor', poor);
+      el.style.setProperty('--done', `${done}%`);
+    }
+    this.act.classList.toggle('idle', !t);
+    setText(this.actLabel, label ? label.short : 'Act');
+    const html = label ? label.long : '';
+    if (this.prompt.dataset.html !== html) { this.prompt.dataset.html = html; this.prompt.innerHTML = html; }
+  }
+
+  /** The whole Road at a glance: hills, the Cart, the Bearer and where night will fall. */
+  private drawRoad(j: Journey, forecast: Forecast): void {
+    const dpr = Math.min(devicePixelRatio || 1, 2), w = Math.round(this.road.clientWidth * dpr), h = Math.round(this.road.clientHeight * dpr);
+    if (!w || !h) return;
+    if (this.road.width !== w || this.road.height !== h) { this.road.width = w; this.road.height = h; }
+    const c = this.road.getContext('2d')!, base = h - 5 * dpr;
+    const px = (x: number): number => 6 * dpr + (Math.min(Math.max(x, 0), j.road.length) / j.road.length) * (w - 12 * dpr);
+    const py = (x: number): number => base - (heightAt(j.road, x) / 45) * h * 0.5;
+    c.clearRect(0, 0, w, h);
+    const line = (from: number, to: number, colour: string): void => {
+      c.strokeStyle = colour;
+      c.lineWidth = 2 * dpr;
+      c.beginPath();
+      for (let x = from; x < to; x += 20) c.lineTo(px(x), py(x));
+      c.lineTo(px(to), py(to));
+      c.stroke();
+    };
+    line(0, j.road.length, 'rgb(243 230 207 / .4)');
+    line(0, j.cart.x, '#ffb347');
+    if (forecast.duskX !== null && isTravelling(j)) {
+      c.fillStyle = '#9fb0ff';
+      c.beginPath(); c.arc(px(forecast.duskX), py(forecast.duskX) - 6 * dpr, 3 * dpr, 0, 7); c.fill();
+    }
+    c.fillStyle = '#f3e6cf';
+    c.fillRect(px(j.bearer.x) - dpr, py(j.bearer.x) - 9 * dpr, 2 * dpr, 8 * dpr);
+    c.fillStyle = '#ffb347';
+    c.beginPath(); c.arc(px(j.cart.x), py(j.cart.x) - 3 * dpr, 4 * dpr, 0, 7); c.fill();
+    c.fillStyle = 'rgb(243 230 207 / .8)';
+    c.fillRect(w - 9 * dpr, py(j.road.length) - 8 * dpr, 6 * dpr, 8 * dpr);
+    // time left in this Day or Night
+    const k = j.clock / (j.phase === 'day' ? CFG.DAY : CFG.NIGHT);
+    c.fillStyle = 'rgb(255 255 255 / .18)'; c.fillRect(0, h - 2 * dpr, w, 2 * dpr);
+    c.fillStyle = j.phase === 'day' ? '#f3e6cf' : '#9fb0ff'; c.fillRect(0, h - 2 * dpr, w * k, 2 * dpr);
+  }
+}
+
+function actionLabel(j: Journey, t: ActionTarget): { short: string; long: string } {
+  const cost = t.cost ? `${t.cost} Fire` : '', key = '<kbd>Space</kbd>';
+  switch (t.kind) {
+    case 'hire': return { short: `Hire\n${FOLLOWER[t.follower!]}\n${cost}`, long: `${key} Hire a ${FOLLOWER[t.follower!]}, ${cost}` };
+    case 'chop': return { short: `Chop\n+${CFG.WOOD_FIRE} Fire`, long: `Hold ${key} Chop wood, +${CFG.WOOD_FIRE} Fire` };
+    case 'build': return { short: `Build\n${cost}`, long: `Hold ${key} Build a barricade, ${cost}` };
+    case 'repair': return { short: `Repair\n${cost}`, long: `Hold ${key} Repair the barricade, ${cost}` };
+    case 'cart': {
+      if (j.cart.camped) return { short: 'Hold:\nbreak\nCamp', long: `Hold ${key} Break Camp` };
+      const ground = GROUND[groundAt(j.road, j.cart.x)];
+      return { short: `Stoke ${t.cost}\nHold:\nCamp`, long: `Tap ${key} Stoke, ${cost} / Hold: Camp on ${ground}` };
+    }
+  }
+}
+
+function setText(el: HTMLElement, text: string): void { if (el.textContent !== text) el.textContent = text; }
+
+// ---------------------------------------------------------------- screens
+
+export class Screens {
+  private readonly root = $('#screen');
+
+  get open(): boolean { return this.root.classList.contains('on'); }
+  hide(): void { this.root.classList.remove('on'); this.root.replaceChildren(); }
+
+  private show(html: string, actions: Array<[string, () => void]>): void {
+    this.root.innerHTML = `<div>${html}<div class="actions"></div></div>`;
+    const bar = this.root.querySelector('.actions')!;
+    for (const [label, run] of actions) {
+      const button = document.createElement('button');
+      button.textContent = label;
+      button.onclick = run;
+      bar.append(button);
+    }
+    this.root.classList.add('on');
+    bar.querySelector('button')?.focus({ preventScroll: true });
+  }
+
+  title(touch: boolean, begin: () => void): void {
+    this.show(`<h1>I Hate You</h1><p>Bring the Fire to the Village. Whatever you spend never arrives.</p>${touch ? '' : keys()}`, [['Begin', begin]]);
+  }
+
+  pause(touch: boolean, resume: () => void, restart: () => void): void {
+    this.show(`<h1>Paused</h1>${touch ? '' : keys()}`, [['Resume', resume], ['Start over', restart]]);
+  }
+
+  end(j: Journey, again: () => void): void {
+    const won = j.outcome === 'arrived';
+    const rows = LOSSES.filter(([cause]) => j.losses[cause] >= 0.5).map(([cause, label]) => `<dt>${label}</dt><dd>${Math.round(j.losses[cause])}</dd>`).join('');
+    const nights = j.day - 1;
+    const line = won
+      ? `You delivered ${deliveredFire(j)} Fire after ${nights} Night${nights === 1 ? '' : 's'}.`
+      : `The Fire went out on ${j.phase === 'day' ? 'Day' : 'Night'} ${j.day}, ${Math.round((100 * j.cart.x) / j.road.length)}% of the way.`;
+    this.show(`<h1>${won ? 'The Village is lit' : 'Darkness'}</h1><p>${line}</p><p class="dim">You gathered ${Math.round(j.gathered)} Fire. This is where the rest went:</p><dl>${rows}</dl>`,
+      [[won ? 'Play again' : 'Try again', again]]);
+  }
+}
+
+const keys = (): string => `<div class="keys">${[
+  ['A D', 'Walk'], ['J', 'Strike'], ['K', 'Burst'], ['L', 'Throw'], ['Space', 'Act on the nearest thing'],
+].map(([k, what]) => `<kbd>${k}</kbd><span>${what}</span>`).join('')}</div><p class="dim">Arrows with Z X C, or a gamepad, work too.</p>`;

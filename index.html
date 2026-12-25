@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" href="data:,">
+  <title>I Hate You</title>
+  <link rel="stylesheet" href="/src/ui/style.css">
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <div id="hud" hidden>
+    <div id="fire">
+      <div id="load"><b></b><span>Fire</span></div>
+      <div id="torch" role="img" aria-label="Torch"></div>
+    </div>
+    <div id="journey"><div id="phase"></div><canvas id="road"></canvas></div>
+    <button id="pause" aria-label="Pause"><i></i><i></i></button>
+    <div id="message" role="status"></div>
+    <div id="prompt"></div>
+  </div>
+
+  <div id="touch" hidden>
+    <div id="pad"><span data-side="-1"></span><span data-side="1"></span></div>
+    <div id="moves">
+      <button data-hold="throw">Throw</button>
+      <button data-hold="burst">Burst</button>
+      <button data-hold="strike">Strike</button>
+      <button data-hold="action" id="act"><em></em><i></i></button>
+    </div>
+  </div>
+
+  <div id="screen"></div>
+  <div id="turn">Turn your phone sideways</div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
