@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fire Caravan — PROTOTYPE</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+'use strict';
+// PROTOTYPE — throwaway code, no tests, no polish.
+// Question: is the day/night caravan loop fun when fire is the only resource
+// (currency + cart life + score)? And do hills make "where night finds you" a real choice?
+
+// ---------------------------------------------------------------- tuning
+const CFG = {
+  W: 1280, H: 720, GROUND: 570,
+  ROAD: 8600,                 // distance to the village
+  DAY: 90, NIGHT: 100,        // seconds
+  START_FIRE: 30,
+  CART_SPEED_HEAVY: 26, CART_SPEED_LIGHT: 36, HEAVY_AT: 60, // lighter cart = faster
+  // hills: uphill speed x (1 - slope * (UP_BASE + UP_LOAD * load)), downhill x (1 + slope * DOWN)
+  UP_BASE: 0.8, UP_LOAD: 2.0, MIN_CLIMB: 0.3, DOWN: 1.2,
+  ENEMY_SLOPE: 1.8,           // enemies slow down uphill / speed up downhill
+  HILL_LIGHT: 0.9,            // light radius bonus per px the cart stands above its surroundings
+  STOKE_COST: 2, STOKE_BOOST: 14, STOKE_TIME: 10,
+  HERO_SPEED: 170, HERO_HP: 60,
+  STRIKE_DMG: 10, STRIKE_CD: 0.4, STRIKE_RANGE: 80, STRIKE_TARGETS: 2,
+  BURST_COST: 3, BURST_DMG: 25, BURST_R: 170, BURST_CD: 1.5,
+  TORCH_TIME: 22,             // seconds the torch lasts outside the cart's light
+  DARK_DPS: 8, KO_TIME: 4, KO_COST: 4,
+  BARRICADE_COST: 4, BARRICADE_REPAIR: 3, BARRICADE_HP: 80, BARRICADE_DIST: 230,
+  WOOD_FIRE: 3, WOOD_TIME: 2.2,
+  DROP_CHANCE: 0.12,
+  UNITS: {
+    guard:   { cost: 4, hp: 45, dmg: 8, rate: 0.8, range: 40,  speed: 85, color: '#7fa7d9' },
+    slinger: { cost: 5, hp: 22, dmg: 6, rate: 1.4, range: 330, speed: 85, color: '#9ad97f' },
+  },
+  ENEMIES: {
+    // drainRate = seconds between thefts once at the cart
+    shade:  { hp: 20, speed: 55, dmg: 5,  rate: 1.0, drain: 1, drainRate: 2.5, size: 1.0 },
+    runner: { hp: 12, speed: 95, dmg: 0,  rate: 1.0, drain: 3, drainRate: 0.6, size: 0.8 }, // steals and flees
+    brute:  { hp: 80, speed: 32, dmg: 14, rate: 1.5, drain: 2, drainRate: 2.0, size: 1.6 },
+  },
+  // a wave hits BOTH sides every `gap` seconds; pack size per side grows from -> to
+  NIGHTS: [
+    { gap: 13, size: [1, 3], runner: 0,    brute: 0 },
+    { gap: 12, size: [2, 5], runner: 0.20, brute: 0.10 },
+    { gap: 11, size: [3, 7], runner: 0.22, brute: 0.18 },
+  ],
+};
+
+// ---------------------------------------------------------------- setup
+const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
+canvas.width = CFG.W; canvas.height = CFG.H;
+const dk = document.createElement('canvas'); dk.width = CFG.W; dk.height = CFG.H;
+const dctx = dk.getContext('2d');
+const keys = {};
+let S, timeScale = 1, paused = false, debug = false, nextId = 1;
+const rnd = Math.random, lerp = (a, b, k) => a + (b - a) * k;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const hash = i => { const s = Math.sin(i * 127.1) * 43758.5453; return s - Math.floor(s); };
+const mix = (a, b, k) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(',')})`;
+
+function newGame() {
+  S = {
+    mode: 'play', day: 1, phase: 'day', t: 0, fire: CFG.START_FIRE,
+    cart: { x: 200, boost: 0, camped: false },
+    hero: { x: 270, face: 1, hp: CFG.HERO_HP, torch: 1, cd: 0, burstCd: 0, swing: 0, burstFx: 0, ko: 0, hurt: 0 },
+    terrain: [], items: [], units: [], enemies: [], barricades: [], floats: [], shots: [], sparks: [],
+    spawnT: 4, hold: { id: null, t: 0, done: false }, campHold: { t: 0, done: false },
+    prompt: null, campPrompt: false, wantBurst: false,
+    msg: { text: 'Day 1 — scout ahead, but mind your torch', t: 5 },
+    stats: { gathered: 0, spent: 0, stolen: 0, kills: 0, lostUnits: 0 }, cam: 0,
+  };
+  const R = CFG.ROAD;
+  // terrain: alternating hilltops and valleys, flat at both ends
+  S.terrain.push({ x: -3000, h: 0 }, { x: 450, h: 0 });
+  for (let x = 450, high = true; ; high = !high) {
+    x += 600 + rnd() * 500; if (x > R - 600) break;
+    S.terrain.push({ x, h: high ? 85 + rnd() * 65 : rnd() * 25 });
+  }
+  S.terrain.push({ x: R - 150, h: 10 }, { x: R + 4000, h: 10 });
+
+  const add = (kind, x, extra) => S.items.push({ id: nextId++, kind, x, ...extra });
+  for (let x = 520; x < R - 300; x += 140 + rnd() * 190) add('ember', x, { n: 1 });
+  for (let x = 900; x < R - 400; x += 520 + rnd() * 420) add('wood', x);
+  let i = 0;
+  for (let x = 700; x < R - 900; x += 800 + rnd() * 400) add('wanderer', x, { type: i++ % 2 ? 'slinger' : 'guard' });
+  for (let x = 1700; x < R - 500; x += 950 + rnd() * 650) add('lurker', x);
+}
+
+// ---------------------------------------------------------------- terrain
+function hgt(x) { // elevation above the base ground line
+  const T = S.terrain;
+  if (x <= T[0].x) return T[0].h;
+  for (let i = 1; i < T.length; i++) if (x <= T[i].x) {
+    const a = T[i - 1], b = T[i], k = (x - a.x) / (b.x - a.x);
+    return a.h + (b.h - a.h) * (0.5 - 0.5 * Math.cos(Math.PI * k));
+  }
+  return T[T.length - 1].h;
+}
+const slope = x => (hgt(x + 12) - hgt(x - 12)) / 24;   // > 0 = rising to the right
+const gy = x => CFG.GROUND - hgt(x);                   // screen y of the ground
+const hillBonus = x => clamp((hgt(x) - (hgt(x - 350) + hgt(x + 350)) / 2) * CFG.HILL_LIGHT, -90, 110);
+
+// ---------------------------------------------------------------- helpers
+const say = text => { S.msg = { text, t: 3.5 }; };
+const float = (x, text, color) => S.floats.push({ x, y: gy(x) - 90, text, color, t: 1.2 });
+function sparks(x, n, color) {
+  for (let i = 0; i < n; i++) S.sparks.push({ x, y: gy(x) - 25, vx: (rnd() - 0.5) * 160, vy: -rnd() * 160, t: 0.5 + rnd() * 0.4, color });
+}
+function addFire(n, x) { S.fire += n; S.stats.gathered += n; float(x, '+' + n, '#ffb347'); }
+function spend(n, x) {
+  if (S.fire - n < 1) { say('Not enough fire'); return false; }
+  S.fire -= n; S.stats.spent += n; float(x, '-' + n, '#ffe0a8'); return true;
+}
+function steal(n, x) {
+  n = Math.min(n, S.fire); S.fire -= n; S.stats.stolen += n; float(x, '-' + n, '#ff5a5a');
+  if (S.fire <= 0) { S.fire = 0; S.mode = 'lost'; }
+  return n;
+}
+const lightRadius = () => 260 + Math.min(S.fire, 60) * 3 + hillBonus(S.cart.x);
+function cartSpeedAt(x, fire) { // lighter is faster; the load weighs most on climbs
+  const load = clamp(fire / CFG.HEAVY_AT, 0, 1), s = slope(x);
+  const m = s > 0 ? Math.max(CFG.MIN_CLIMB, 1 - s * (CFG.UP_BASE + CFG.UP_LOAD * load)) : 1 - s * CFG.DOWN;
+  return lerp(CFG.CART_SPEED_LIGHT, CFG.CART_SPEED_HEAVY, load) * m;
+}
+const cartSpeed = () => cartSpeedAt(S.cart.x, S.fire) + (S.cart.boost > 0 ? CFG.STOKE_BOOST : 0);
+const moving = () => S.phase === 'day' && !S.cart.camped;
+function nightK() { // 0 = day, 1 = night, with short dusk/dawn ramps
+  if (S.phase === 'day') { const r = CFG.DAY - S.t; return r < 12 ? 1 - r / 12 : 0; }
+  const r = CFG.NIGHT - S.t; return r < 6 ? r / 6 : 1;
+}
+function forecast() { // at the current load: where night falls today, and on which day we arrive
+  let x = S.cart.x, day = S.day, t = CFG.DAY - S.t, boost = S.cart.boost, duskX = null, today = moving();
+  if (!today) { day++; t = CFG.DAY; duskX = S.phase === 'day' ? x : null; }
+  for (let i = 0; i < 6000 && x < CFG.ROAD; i++) {
+    x += cartSpeedAt(x, S.fire) + (boost > 0 ? CFG.STOKE_BOOST : 0); boost--; t--;
+    if (t <= 0 && x < CFG.ROAD) { if (today) { duskX = x; today = false; } day++; t = CFG.DAY; }
+  }
+  return { arrive: day, duskX };
+}
+function spawnEnemy(type, x, hp) {
+  S.enemies.push({ type, x, hp: hp || CFG.ENEMIES[type].hp, cd: 0.5, hit: 0, flee: false, loot: 0 });
+}
+function hurtEnemy(e, dmg, dir) {
+  if (e.hp <= 0) return;
+  e.hp -= dmg; e.hit = 0.12; e.x += dir * 10 / CFG.ENEMIES[e.type].size;
+  if (e.hp <= 0) {
+    S.stats.kills++; sparks(e.x, 8, '#8a5cff');
+    const n = e.loot || (rnd() < CFG.DROP_CHANCE ? 1 : 0);
+    if (n) S.items.push({ id: nextId++, kind: 'ember', x: e.x, n });
+  }
+}
+function hire(it) {
+  it.hired = true;
+  const same = S.units.filter(u => u.type === it.type);
+  const side = same.filter(u => u.side < 0).length <= same.filter(u => u.side > 0).length ? -1 : 1;
+  S.units.push({ type: it.type, x: it.x, hp: CFG.UNITS[it.type].hp, side, rank: same.filter(u => u.side === side).length, cd: 0, face: 1, hit: 0 });
+}
+
+function findInteract() {
+  const h = S.hero; let best = null, bd = Infinity;
+  const consider = (id, x, label, cost, dur, act, range = 55) => {
+    const d = Math.abs(x - h.x);
+    if (d < range && d < bd) { bd = d; best = { id, label, cost, dur, act }; }
+  };
+  for (const it of S.items) {
+    if (it.kind === 'wood') consider(it.id, it.x, `Chop wood (+${CFG.WOOD_FIRE} fire)`, 0, CFG.WOOD_TIME,
+      () => { it.used = true; addFire(CFG.WOOD_FIRE, it.x); });
+    if (it.kind === 'wanderer') consider(it.id, it.x, `Hire ${it.type} (${CFG.UNITS[it.type].cost} fire)`,
+      CFG.UNITS[it.type].cost, 0.8, () => hire(it));
+  }
+  if (moving()) {
+    consider('cart', S.cart.x, `Stoke the cart: faster for ${CFG.STOKE_TIME}s (${CFG.STOKE_COST} fire)`,
+      CFG.STOKE_COST, 0.6, () => { S.cart.boost += CFG.STOKE_TIME; }, 80);
+  } else {
+    for (const side of [-1, 1]) {
+      const x = S.cart.x + side * CFG.BARRICADE_DIST, b = S.barricades.find(b => b.side === side);
+      if (!b) consider('bar' + side, x, `Build barricade (${CFG.BARRICADE_COST} fire)`, CFG.BARRICADE_COST, 1,
+        () => S.barricades.push({ side, x, hp: CFG.BARRICADE_HP }));
+      else if (b.hp < CFG.BARRICADE_HP) consider('bar' + side, x, `Repair barricade (${CFG.BARRICADE_REPAIR} fire)`,
+        CFG.BARRICADE_REPAIR, 1, () => { b.hp = CFG.BARRICADE_HP; });
+    }
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------- update
+function update(dt) {
+  const h = S.hero, cart = S.cart;
+
+  // day / night clock
+  S.t += dt;
+  if (S.phase === 'day' && S.t >= CFG.DAY) {
+    S.phase = 'night'; S.t = 0; S.spawnT = 4; say(`Night ${S.day} — defend the fire`);
+  } else if (S.phase === 'night' && S.t >= CFG.NIGHT) {
+    S.phase = 'day'; S.t = 0; S.day++; cart.camped = false;
+    for (const e of S.enemies) sparks(e.x, 6, '#ffb347');
+    S.enemies = []; S.barricades = [];
+    for (const u of S.units) u.hp = CFG.UNITS[u.type].hp;
+    say(`Day ${S.day} — the caravan moves on`);
+  }
+
+  // cart
+  if (moving()) {
+    cart.x += cartSpeed() * dt; cart.boost = Math.max(0, cart.boost - dt);
+    if (cart.x >= CFG.ROAD) { cart.x = CFG.ROAD; S.mode = 'won'; return; }
+  }
+
+  // hero
+  h.cd -= dt; h.burstCd -= dt; h.swing = Math.max(0, h.swing - dt);
+  h.burstFx = Math.max(0, h.burstFx - dt); h.hurt = Math.max(0, h.hurt - dt);
+  if (h.ko > 0) {
+    h.ko -= dt;
+    if (h.ko <= 0) { h.x = cart.x; h.hp = CFG.HERO_HP; h.torch = 1; }
+  } else {
+    const mv = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+    if (mv) { h.face = mv; h.x = clamp(h.x + mv * CFG.HERO_SPEED * dt, -300, CFG.ROAD + 400); }
+    if ((keys.Space || keys.KeyJ) && h.cd <= 0) {
+      h.cd = CFG.STRIKE_CD; h.swing = 0.18;
+      S.enemies.filter(e => { const rel = (e.x - h.x) * h.face; return rel > -20 && rel < CFG.STRIKE_RANGE; })
+        .sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x)).slice(0, CFG.STRIKE_TARGETS)
+        .forEach(e => hurtEnemy(e, CFG.STRIKE_DMG, h.face));
+    }
+    if (S.wantBurst && h.burstCd <= 0 && spend(CFG.BURST_COST, h.x)) {
+      h.burstCd = CFG.BURST_CD; h.burstFx = 0.4; sparks(h.x, 24, '#ffb347');
+      for (const e of S.enemies) if (Math.abs(e.x - h.x) < CFG.BURST_R) hurtEnemy(e, CFG.BURST_DMG, Math.sign(e.x - h.x) || 1);
+    }
+    // torch: safe inside the cart's light, burns down outside
+    const dc = Math.abs(h.x - cart.x);
+    if (dc < lightRadius()) h.torch = Math.min(1, h.torch + dt / 1.5);
+    else h.torch = Math.max(0, h.torch - dt / CFG.TORCH_TIME);
+    if (h.torch <= 0) h.hp -= CFG.DARK_DPS * dt;
+    if (dc < 130) h.hp = Math.min(CFG.HERO_HP, h.hp + 4 * dt);
+  }
+  S.wantBurst = false;
+
+  // hold E to interact
+  const it = h.ko > 0 || h.torch <= 0 ? null : findInteract();
+  S.prompt = it;
+  if (it && keys.KeyE && !S.hold.done) {
+    if (S.hold.id !== it.id) { S.hold.id = it.id; S.hold.t = 0; }
+    S.hold.t += dt;
+    if (S.hold.t >= it.dur) {
+      S.hold.done = true; S.hold.t = 0;
+      if (it.cost === 0 || spend(it.cost, h.x)) it.act();
+    }
+  } else {
+    if (!keys.KeyE) S.hold.done = false;
+    S.hold.t = 0; S.hold.id = null;
+  }
+
+  // hold Q at the cart to make / break camp (day only)
+  S.campPrompt = h.ko <= 0 && S.phase === 'day' && Math.abs(h.x - cart.x) < 80;
+  if (S.campPrompt && keys.KeyQ && !S.campHold.done) {
+    S.campHold.t += dt;
+    if (S.campHold.t >= 0.8) {
+      S.campHold.done = true; S.campHold.t = 0; cart.camped = !cart.camped;
+      if (!cart.camped) S.barricades = [];
+      say(cart.camped ? 'Camp made — the cart waits here until dawn' : 'Camp broken — moving on');
+    }
+  } else {
+    if (!keys.KeyQ) S.campHold.done = false;
+    S.campHold.t = 0;
+  }
+
+  // pickups and lurkers
+  for (const o of S.items) {
+    if (o.kind === 'ember' && h.ko <= 0 && Math.abs(o.x - h.x) < 28) { o.used = true; addFire(o.n, o.x); }
+    if (o.kind === 'lurker' && (Math.abs(o.x - cart.x) < 280 || Math.abs(o.x - h.x) < 130)) {
+      o.used = true; spawnEnemy('shade', o.x, 30);
+    }
+  }
+  S.items = S.items.filter(o => !o.used && !o.hired);
+
+  // night waves
+  if (S.phase === 'night' && S.t < CFG.NIGHT - 14) {
+    S.spawnT -= dt;
+    if (S.spawnT <= 0) {
+      const n = CFG.NIGHTS[Math.min(S.day, CFG.NIGHTS.length) - 1], extra = S.day > CFG.NIGHTS.length;
+      S.spawnT = n.gap;
+      const size = Math.round(lerp(n.size[0], n.size[1], S.t / (CFG.NIGHT - 14))) + (extra ? 2 : 0);
+      for (const side of [-1, 1]) for (let i = 0; i < size; i++) {
+        const r = rnd(), type = r < n.brute ? 'brute' : r < n.brute + n.runner ? 'runner' : 'shade';
+        spawnEnemy(type, cart.x + side * (820 + rnd() * 260));
+      }
+    }
+  }
+
+  // units
+  for (const u of S.units) {
+    const d = CFG.UNITS[u.type]; u.cd -= dt; u.hit = Math.max(0, u.hit - dt);
+    const station = cart.x + u.side * ((u.type === 'guard' ? 150 : 65) + u.rank * 24);
+    let tgt = null, td = Infinity;
+    for (const e of S.enemies) {
+      const dd = Math.abs(e.x - u.x);
+      const ok = u.type === 'guard' ? Math.abs(e.x - station) < 120 : dd < d.range;
+      if (ok && dd < td) { td = dd; tgt = e; }
+    }
+    let goal = station;
+    if (tgt) {
+      const dir = Math.sign(tgt.x - u.x) || 1; u.face = dir;
+      if (u.type === 'guard') goal = tgt.x - dir * 25;
+      if (td <= d.range && u.cd <= 0) {
+        u.cd = d.rate; hurtEnemy(tgt, d.dmg, dir);
+        if (u.type === 'slinger') S.shots.push({ x0: u.x, x1: tgt.x, t: 0.15 });
+      }
+    }
+    const dx = goal - u.x, step = d.speed * dt;
+    u.x += Math.abs(dx) <= step ? dx : Math.sign(dx) * step;
+    if (!tgt && Math.abs(dx) > 1) u.face = Math.sign(dx);
+  }
+
+  // enemies
+  for (const e of S.enemies) {
+    if (e.hp <= 0) continue;
+    const d = CFG.ENEMIES[e.type]; e.cd -= dt; e.hit = Math.max(0, e.hit - dt);
+    const dir = Math.sign(cart.x - e.x) || 1;
+    // slower uphill, faster downhill (in the direction they are walking)
+    const hill = mdir => clamp(1 - slope(e.x) * mdir * CFG.ENEMY_SLOPE, 0.5, 1.5);
+    if (e.flee) {
+      e.x -= dir * d.speed * 1.15 * hill(-dir) * dt;
+      if (Math.abs(e.x - cart.x) > 1100) e.hp = 0; // escaped with the loot
+      continue;
+    }
+    let blk = null, bd = Infinity;
+    const chk = (o, kind) => { const rel = (o.x - e.x) * dir; if (rel > -18 && rel < 34 && rel < bd) { bd = rel; blk = { o, kind }; } };
+    for (const b of S.barricades) chk(b, 'bar');
+    if (e.type !== 'runner') { for (const u of S.units) chk(u, 'unit'); if (h.ko <= 0) chk(h, 'hero'); }
+    if (blk) {
+      if (e.cd <= 0) {
+        e.cd = d.rate; blk.o.hp -= d.dmg || 3;
+        if (blk.kind === 'hero') h.hurt = 0.15; else if (blk.kind === 'unit') blk.o.hit = 0.12;
+      }
+    } else if (Math.abs(cart.x - e.x) < 58) {
+      if (e.cd <= 0) {
+        e.cd = d.drainRate; const n = steal(d.drain, cart.x);
+        if (e.type === 'runner') { e.loot = n; e.flee = true; }
+      }
+    } else e.x += dir * d.speed * hill(dir) * dt;
+  }
+
+  // cleanup
+  S.enemies = S.enemies.filter(e => e.hp > 0);
+  S.barricades = S.barricades.filter(b => b.hp > 0);
+  const alive = S.units.filter(u => u.hp > 0);
+  S.stats.lostUnits += S.units.length - alive.length; S.units = alive;
+  if (h.hp <= 0 && h.ko <= 0) {
+    h.ko = CFG.KO_TIME; h.hp = 0;
+    const loss = Math.min(CFG.KO_COST, S.fire - 1);
+    if (loss > 0) { S.fire -= loss; S.stats.stolen += loss; float(cart.x, '-' + loss, '#ff5a5a'); }
+    say('You fell — the cart rekindles you');
+  }
+  for (const f of S.floats) { f.t -= dt; f.y -= 40 * dt; }
+  S.floats = S.floats.filter(f => f.t > 0);
+  for (const p of S.sparks) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; }
+  S.sparks = S.sparks.filter(p => p.t > 0);
+  for (const s of S.shots) s.t -= dt;
+  S.shots = S.shots.filter(s => s.t > 0);
+  S.msg.t -= dt;
+  const camTarget = (h.ko > 0 ? cart.x : h.x) - CFG.W / 2;
+  S.cam += (camTarget - S.cam) * Math.min(1, dt * 6);
+}
+
+// ---------------------------------------------------------------- render
+function tri(x, top, halfW, height) {
+  ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x - halfW, top + height); ctx.lineTo(x + halfW, top + height); ctx.fill();
+}
+function bar(x, y, w, frac, color) {
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - w / 2, y, w, 5);
+  ctx.fillStyle = color; ctx.fillRect(x - w / 2, y, w * clamp(frac, 0, 1), 5);
+}
+function flame(x, y, r) {
+  const f = 1 + 0.12 * Math.sin(performance.now() / 70 + x);
+  ctx.fillStyle = '#ff7a1a'; ctx.beginPath(); ctx.ellipse(x, y - r * f * 0.6, r * 0.7, r * f, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ffd866'; ctx.beginPath(); ctx.ellipse(x, y - r * f * 0.4, r * 0.35, r * f * 0.55, 0, 0, 7); ctx.fill();
+}
+function person(x, y, color, hpFrac, flash) { // y = ground
+  ctx.fillStyle = flash ? '#fff' : color; ctx.fillRect(x - 7, y - 30, 14, 30);
+  ctx.beginPath(); ctx.arc(x, y - 37, 8, 0, 7); ctx.fill();
+  if (hpFrac < 1) bar(x, y - 56, 26, hpFrac, '#7fe07f');
+}
+function hole(x, y, r) {
+  const g = dctx.createRadialGradient(x, y, r * 0.25, x, y, r);
+  g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  dctx.fillStyle = g; dctx.beginPath(); dctx.arc(x, y, r, 0, 7); dctx.fill();
+}
+function text(str, x, y, size, color, align = 'left') {
+  ctx.font = `bold ${size}px system-ui, sans-serif`; ctx.textAlign = align;
+  ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillText(str, x + 1, y + 2);
+  ctx.fillStyle = color; ctx.fillText(str, x, y);
+}
+
+function render() {
+  const { W, H, GROUND: G, ROAD } = CFG, cam = S.cam, k = nightK(), h = S.hero, cart = S.cart;
+  const now = performance.now() / 1000, fc = forecast(), lr = lightRadius();
+  const camping = S.phase === 'night' || cart.camped;
+
+  // sky, far hills, trees
+  let g = ctx.createLinearGradient(0, 0, 0, G);
+  g.addColorStop(0, mix([58, 52, 84], [5, 6, 14], k)); g.addColorStop(1, mix([196, 120, 78], [22, 16, 36], k));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = mix([104, 78, 92], [14, 12, 26], k);
+  ctx.beginPath(); ctx.moveTo(0, H);
+  for (let sx = 0; sx <= W; sx += 16) { const wx = sx + cam * 0.25; ctx.lineTo(sx, 330 + 40 * Math.sin(wx * 0.004) + 20 * Math.sin(wx * 0.011)); }
+  ctx.lineTo(W, H); ctx.fill();
+  ctx.fillStyle = mix([46, 40, 54], [8, 8, 16], k);
+  for (let i = Math.floor((cam - 120) / 170); i * 170 < cam + W + 120; i++) {
+    const wx = i * 170 + hash(i) * 100, x = wx - cam, y = gy(wx), th = 70 + hash(i + 0.5) * 80;
+    ctx.fillRect(x - 4, y - th * 0.4, 8, th * 0.4 + 8); tri(x, y - th, 34, th * 0.75);
+  }
+
+  // ground
+  ctx.fillStyle = '#2a211c'; ctx.beginPath(); ctx.moveTo(0, H);
+  for (let sx = 0; sx <= W + 16; sx += 16) ctx.lineTo(sx, gy(cam + sx));
+  ctx.lineTo(W + 16, H); ctx.fill();
+  ctx.strokeStyle = '#3f3229'; ctx.lineWidth = 10; ctx.beginPath();
+  for (let sx = -16; sx <= W + 16; sx += 16) ctx.lineTo(sx, gy(cam + sx) + 5);
+  ctx.stroke();
+
+  // village
+  for (let i = 0; i < 5; i++) {
+    const wx = ROAD + 150 + i * 120, x = wx - cam, y = gy(wx); if (x < -100 || x > W + 100) continue;
+    ctx.fillStyle = '#3b3140'; ctx.fillRect(x - 40, y - 70, 80, 70); tri(x, y - 115, 52, 45);
+    ctx.fillStyle = S.mode === 'won' ? '#ffc45a' : '#0c0a10'; ctx.fillRect(x - 12, y - 50, 24, 22);
+  }
+  if (ROAD - cam > -100 && ROAD - cam < W + 100) {
+    const y = gy(ROAD + 63);
+    ctx.fillStyle = '#6b5a48'; ctx.fillRect(ROAD + 60 - cam, y - 80, 6, 80);
+    text('VILLAGE', ROAD + 63 - cam, y - 88, 16, '#e8d8c0', 'center');
+  }
+
+  // light edge markers (safe zone for the torch) and "night falls here" marker
+  ctx.fillStyle = 'rgba(255,170,80,0.6)';
+  for (const s of [-1, 1]) { const wx = cart.x + s * lr; ctx.fillRect(wx - cam - 2, gy(wx), 4, 14); }
+  if (fc.duskX !== null && moving()) {
+    const x = fc.duskX - cam, y = gy(fc.duskX);
+    if (x > -100 && x < W + 100) {
+      ctx.fillStyle = '#8a6cff'; ctx.fillRect(x - 1, y - 44, 3, 44);
+      ctx.beginPath(); ctx.arc(x, y - 52, 8, 0, 7); ctx.fill();
+      text('night falls here', x, y - 68, 12, '#b9a8ff', 'center');
+    }
+  }
+
+  // items
+  for (const o of S.items) {
+    const x = o.x - cam, y = gy(o.x); if (x < -80 || x > W + 80) continue;
+    if (o.kind === 'ember') flame(x, y - 6 + Math.sin(now * 3 + o.x) * 2, 6 + o.n * 2);
+    else if (o.kind === 'wood') {
+      ctx.fillStyle = '#7a5433';
+      ctx.fillRect(x - 22, y - 12, 44, 12); ctx.fillRect(x - 15, y - 24, 30, 12);
+      ctx.fillStyle = '#a57a4d'; for (const dx of [-22, 18, -15, 11]) ctx.fillRect(x + dx, dx < -16 || dx > 16 ? y - 12 : y - 24, 4, 12);
+    } else if (o.kind === 'wanderer') {
+      person(x, y, '#8d8794', 1, false);
+      ctx.fillStyle = CFG.UNITS[o.type].color; ctx.fillRect(x - 7, y - 30, 14, 6);
+      text(o.type, x, y - 54, 13, CFG.UNITS[o.type].color, 'center');
+    } else if (o.kind === 'lurker') {
+      ctx.fillStyle = mix([40, 52, 44], [10, 14, 14], k);
+      ctx.beginPath(); ctx.arc(x, y - 10, 30, Math.PI, 0); ctx.fill();
+    }
+  }
+
+  // barricades and build spots
+  if (camping) for (const side of [-1, 1]) {
+    const wx = cart.x + side * CFG.BARRICADE_DIST, x = wx - cam, y = gy(wx), b = S.barricades.find(b => b.side === side);
+    if (b) {
+      ctx.fillStyle = '#8a6238'; for (const dx of [-14, 0, 14]) tri(x + dx, y - 48, 8, 52);
+      flame(x, y - 48, 8); bar(x, y - 70, 40, b.hp / CFG.BARRICADE_HP, '#ffb347');
+    } else {
+      ctx.strokeStyle = 'rgba(255,200,140,0.6)'; ctx.setLineDash([6, 6]); ctx.lineWidth = 2;
+      ctx.strokeRect(x - 20, y - 48, 40, 48); ctx.setLineDash([]);
+    }
+  }
+
+  // cart (tilted with the slope)
+  {
+    const x = cart.x - cam, y = gy(cart.x);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-Math.atan(slope(cart.x)));
+    ctx.fillStyle = '#6e4a2b'; ctx.fillRect(-55, -58, 110, 36);
+    ctx.fillStyle = '#4a3220'; ctx.fillRect(-55, -62, 110, 6);
+    ctx.fillStyle = '#2b1f16';
+    for (const dx of [-36, 36]) { ctx.beginPath(); ctx.arc(dx, -16, 16, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#39393f'; ctx.fillRect(-20, -74, 40, 12);
+    ctx.restore();
+    flame(x, y - 74, 12 + Math.min(S.fire, 80) * 0.45);
+    text(String(S.fire), x, y - 130 - Math.min(S.fire, 80) * 0.6, 20, '#ffd866', 'center');
+    if (cart.boost > 0 && moving()) text('stoked ' + cart.boost.toFixed(0) + 's', x, y + 22, 12, '#ffb347', 'center');
+    if (cart.camped) text('camped', x, y + 22, 12, '#b9a8ff', 'center');
+  }
+
+  // units, hero, enemies
+  for (const u of S.units) {
+    const x = u.x - cam, y = gy(u.x), d = CFG.UNITS[u.type];
+    person(x, y, d.color, u.hp / d.hp, u.hit > 0);
+    ctx.fillStyle = '#ffd866'; ctx.fillRect(x + u.face * 10 - 2, y - 26, 4, 6);
+  }
+  ctx.strokeStyle = '#ffd866'; ctx.lineWidth = 2;
+  for (const s of S.shots) { ctx.beginPath(); ctx.moveTo(s.x0 - cam, gy(s.x0) - 34); ctx.lineTo(s.x1 - cam, gy(s.x1) - 24); ctx.stroke(); }
+  if (h.ko <= 0) {
+    const x = h.x - cam, y = gy(h.x);
+    person(x, y, '#f0e6d2', 1, h.hurt > 0);
+    ctx.fillStyle = '#c0392b'; ctx.fillRect(x - 7, y - 30, 14, 5);
+    ctx.fillStyle = '#6b4a2a'; ctx.fillRect(x - h.face * 12 - 1, y - 46, 3, 22);
+    if (h.torch > 0) flame(x - h.face * 11, y - 46, 3 + 6 * h.torch);
+    if (h.swing > 0) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 5; ctx.beginPath();
+      ctx.arc(x, y - 26, CFG.STRIKE_RANGE - 10, h.face > 0 ? -0.9 : Math.PI - 0.6, h.face > 0 ? 0.6 : Math.PI + 0.9); ctx.stroke();
+    } else { ctx.fillStyle = '#dfe6ee'; ctx.fillRect(x + h.face * 9, y - 28, h.face * 20, 3); }
+    if (h.burstFx > 0) {
+      ctx.strokeStyle = `rgba(255,170,60,${h.burstFx * 2})`; ctx.lineWidth = 8; ctx.beginPath();
+      ctx.arc(x, y - 20, CFG.BURST_R * (1 - h.burstFx / 0.4), Math.PI, 0); ctx.stroke();
+    }
+    bar(x, y - 62, 34, h.hp / CFG.HERO_HP, '#e05a5a');
+    bar(x, y - 55, 34, h.torch, '#ffb347');
+  }
+  for (const e of S.enemies) {
+    const x = e.x - cam, y = gy(e.x), s = CFG.ENEMIES[e.type].size; if (x < -80 || x > W + 80) continue;
+    ctx.fillStyle = e.hit > 0 ? '#fff' : e.type === 'runner' ? '#3a1e4a' : '#1c1230';
+    ctx.beginPath(); ctx.ellipse(x, y - 20 * s, 14 * s, 22 * s + Math.sin(now * 6 + e.x) * 2, 0, 0, 7); ctx.fill();
+    if (e.loot) flame(x, y - 44 * s, 6);
+    const full = CFG.ENEMIES[e.type].hp; if (e.hp < full) bar(x, y - 50 * s - 6, 26, e.hp / full, '#b08cff');
+  }
+  for (const p of S.sparks) { ctx.fillStyle = p.color; ctx.fillRect(p.x - cam - 2, p.y - 2, 4, 4); }
+
+  // darkness with light holes
+  dctx.globalCompositeOperation = 'source-over'; dctx.clearRect(0, 0, W, H);
+  dctx.fillStyle = `rgba(4,4,12,${0.25 + 0.63 * k})`; dctx.fillRect(0, 0, W, H);
+  dctx.globalCompositeOperation = 'destination-out';
+  hole(cart.x - cam, gy(cart.x) - 60, lr);
+  if (h.ko <= 0) hole(h.x - cam, gy(h.x) - 40, 50 + 130 * h.torch);
+  for (const b of S.barricades) hole(b.x - cam, gy(b.x) - 40, 110);
+  for (const o of S.items) if (o.kind === 'ember') hole(o.x - cam, gy(o.x) - 8, 46);
+  for (const e of S.enemies) if (e.loot) hole(e.x - cam, gy(e.x) - 30, 50);
+  ctx.drawImage(dk, 0, 0);
+
+  // eyes shine through the dark
+  for (const e of S.enemies) {
+    const x = e.x - cam, y = gy(e.x), s = CFG.ENEMIES[e.type].size, dir = Math.sign(cart.x - e.x) * (e.flee ? -1 : 1) || 1;
+    ctx.fillStyle = e.type === 'brute' ? '#ff5a5a' : e.type === 'runner' ? '#ffd866' : '#e8e0ff';
+    ctx.fillRect(x + dir * 3 * s - 4 * s, y - 30 * s, 3 * s, 3 * s); ctx.fillRect(x + dir * 3 * s + 2 * s, y - 30 * s, 3 * s, 3 * s);
+  }
+  for (const o of S.items) if (o.kind === 'lurker') {
+    const x = o.x - cam, y = gy(o.x), blink = Math.sin(now * 1.3 + o.x) > -0.9;
+    if (blink) { ctx.fillStyle = '#d8ff7a'; ctx.fillRect(x - 6, y - 20, 3, 3); ctx.fillRect(x + 3, y - 20, 3, 3); }
+  }
+  for (const f of S.floats) text(f.text, f.x - cam, f.y, 20, f.color, 'center');
+
+  // HUD — fire, units
+  flame(34, 50, 14);
+  text(`FIRE ${S.fire}`, 58, 46, 26, '#ffd866');
+  const guards = S.units.filter(u => u.type === 'guard').length;
+  text(`guards ${guards}   slingers ${S.units.length - guards}`, 22, 76, 15, '#d8d0e0');
+
+  // HUD — clock and road profile
+  const dur = S.phase === 'day' ? CFG.DAY : CFG.NIGHT, px = W / 2 - 150, pw = 300, pb = 96;
+  text(S.phase === 'day' ? `DAY ${S.day}` : `NIGHT ${S.day}`, W / 2, 34, 22, S.phase === 'day' ? '#ffe0a8' : '#b9a8ff', 'center');
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(px, 44, pw, 8);
+  ctx.fillStyle = S.phase === 'day' ? '#ffb347' : '#8a6cff'; ctx.fillRect(px, 44, pw * S.t / dur, 8);
+  const py = wx => pb - 3 - hgt(wx) * 0.18, pxOf = wx => px + pw * clamp(wx / ROAD, 0, 1);
+  ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(px - 6, pb - 36, pw + 12, 40);
+  ctx.fillStyle = 'rgba(232,216,192,0.55)'; ctx.beginPath(); ctx.moveTo(px, pb);
+  for (let i = 0; i <= 75; i++) ctx.lineTo(px + pw * i / 75, py(ROAD * i / 75));
+  ctx.lineTo(px + pw, pb); ctx.fill();
+  if (fc.duskX !== null && S.phase === 'day') { ctx.fillStyle = '#8a6cff'; ctx.beginPath(); ctx.arc(pxOf(fc.duskX), py(fc.duskX) - 6, 4, 0, 7); ctx.fill(); }
+  ctx.fillStyle = '#fff'; ctx.fillRect(pxOf(h.x) - 1, py(h.x) - 9, 2, 9);
+  ctx.fillStyle = '#ff9a2e'; ctx.fillRect(pxOf(cart.x) - 3, py(cart.x) - 7, 6, 7);
+
+  // HUD — journey forecast
+  const nights = fc.arrive - S.day, sl = slope(cart.x);
+  text(`Village in ${Math.max(0, Math.round((ROAD - cart.x) / 10))} m`, W - 22, 34, 18, '#e8d8c0', 'right');
+  text(`at this load: arrive day ${fc.arrive} — ${nights} night${nights === 1 ? '' : 's'} to survive`, W - 22, 56, 14, '#d8d0e0', 'right');
+  if (moving()) text(`cart speed ${cartSpeed().toFixed(0)}${sl > 0.04 ? ' — uphill, the load weighs' : sl < -0.04 ? ' — downhill' : ''}`,
+    W - 22, 76, 14, sl > 0.04 ? '#ffb347' : '#d8d0e0', 'right');
+  else {
+    const hb = hillBonus(cart.x);
+    text(hb > 30 ? 'camp on high ground: shades climb slowly, light reaches far'
+      : hb < -30 ? 'camp in a hollow: shades rush downhill, light is short' : 'camp on level ground',
+      W - 22, 76, 14, hb > 30 ? '#9fe8a0' : hb < -30 ? '#ff7a7a' : '#d8d0e0', 'right');
+  }
+
+  if (S.mode === 'play') {
+    if (S.prompt) {
+      const p = S.prompt, cant = p.cost > 0 && S.fire - p.cost < 1;
+      text(`[E] hold — ${p.label}`, W / 2, G + 60, 20, cant ? '#ff7a7a' : '#fff', 'center');
+      if (S.hold.t > 0) bar(W / 2, G + 70, 200, S.hold.t / p.dur, '#ffd866');
+    } else if (h.ko <= 0 && h.torch <= 0) text('Your torch is out — get back to the cart!', W / 2, G + 60, 20, '#ff7a7a', 'center');
+    if (S.campPrompt) {
+      text(cart.camped ? '[Q] hold — Break camp (barricades are left behind)' : '[Q] hold — Make camp here until dawn',
+        W / 2, G + 98, 18, '#b9a8ff', 'center');
+      if (S.campHold.t > 0) bar(W / 2, G + 108, 200, S.campHold.t / 0.8, '#b9a8ff');
+    }
+    if (S.msg.t > 0) text(S.msg.text, W / 2, 150, 28, '#fff', 'center');
+    text(`A/D move · Space strike · F flame burst (${CFG.BURST_COST} fire) · E hold: interact · Q hold at cart: camp · P pause · T speed · H debug`,
+      W / 2, H - 14, 13, 'rgba(255,255,255,0.6)', 'center');
+    if (timeScale > 1) text(`x${timeScale}`, W - 22, 98, 16, '#ff7a7a', 'right');
+    if (paused) text('PAUSED', W / 2, H / 2, 40, '#fff', 'center');
+  }
+
+  if (debug) {
+    const lines = [
+      `cart speed ${cartSpeed().toFixed(1)} px/s  slope ${slope(cart.x).toFixed(2)}`,
+      `light radius ${lr.toFixed(0)}  (hill bonus ${hillBonus(cart.x).toFixed(0)})`,
+      `enemies ${S.enemies.length}`, `next wave in ${Math.max(0, S.spawnT).toFixed(1)}s`,
+      `gathered ${S.stats.gathered}  spent ${S.stats.spent}  stolen ${S.stats.stolen}`,
+      `kills ${S.stats.kills}  units lost ${S.stats.lostUnits}`,
+      `hero hp ${h.hp.toFixed(0)}  torch ${(h.torch * 100).toFixed(0)}%`,
+    ];
+    lines.forEach((l, i) => text(l, 22, 110 + i * 18, 13, '#9fe8a0'));
+  }
+
+  // overlays
+  if (S.mode !== 'play') {
+    ctx.fillStyle = 'rgba(0,0,0,0.72)'; ctx.fillRect(0, 0, W, H);
+    const c = W / 2; let y = 170;
+    const line = (s, size, color, gap) => { text(s, c, y, size, color, 'center'); y += gap; };
+    if (S.mode === 'title') {
+      line('FIRE CARAVAN', 56, '#ffd866', 30); line('prototype', 16, '#b0a8b8', 50);
+      line('Carry the fire to the village left in the dark.', 22, '#fff', 30);
+      line('The fire is your money, your life and your score.', 22, '#fff', 46);
+      line('DAY — the cart rolls on. Scout ahead: gather embers, chop wood, hire wanderers.', 17, '#ffe0a8', 26);
+      line('Your torch burns out away from the cart\'s light. Watch for eyes in the bushes.', 17, '#ffe0a8', 26);
+      line('NIGHT — the cart stops. Build barricades and fight. They want the fire, not you.', 17, '#b9a8ff', 26);
+      line('HILLS — a loaded cart crawls uphill: a slow cart means more nights on the road.', 17, '#e8d8c0', 26);
+      line('Spend the night on a hilltop if you can: shades climb slowly and your light reaches far.', 17, '#e8d8c0', 46);
+      line('A/D move · Space strike · F flame burst · hold E to interact · hold Q at the cart to camp', 17, '#fff', 50);
+      line('Press ENTER to start', 26, '#ffd866', 0);
+    } else {
+      const won = S.mode === 'won';
+      line(won ? 'THE VILLAGE IS LIT' : 'THE FLAME WENT OUT', 52, won ? '#ffd866' : '#ff7a7a', 60);
+      if (won) line(`Fire delivered: ${S.fire}`, 34, '#fff', 50);
+      else line(`Night ${S.day}, ${Math.round((ROAD - cart.x) / 10)} m from the village`, 24, '#fff', 50);
+      line(`gathered ${S.stats.gathered} · spent ${S.stats.spent} · stolen ${S.stats.stolen}`, 20, '#e8d8c0', 30);
+      line(`days ${S.day} · kills ${S.stats.kills} · units alive ${S.units.length} · units lost ${S.stats.lostUnits}`, 20, '#e8d8c0', 60);
+      line('Press R to play again', 26, '#ffd866', 0);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- loop & input
+window.addEventListener('keydown', e => {
+  if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault();
+  if (e.repeat) return;
+  keys[e.code] = true;
+  if (e.code === 'Enter' && S.mode === 'title') newGame();
+  if (e.code === 'KeyR' && (S.mode === 'won' || S.mode === 'lost')) newGame();
+  if (e.code === 'KeyF') S.wantBurst = true;
+  if (e.code === 'KeyT') timeScale = timeScale === 1 ? 2 : timeScale === 2 ? 4 : 1;
+  if (e.code === 'KeyP') paused = !paused;
+  if (e.code === 'KeyH') debug = !debug;
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+window.addEventListener('blur', () => { for (const c in keys) keys[c] = false; });
+
+let last = 0;
+function frame(ts) {
+  const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts;
+  if (S.mode === 'play' && !paused) for (let i = 0; i < timeScale && S.mode === 'play'; i++) update(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+
+newGame(); S.mode = 'title';
+// debug: ?ff=120 starts the game and fast-forwards that many seconds, hero glued to the cart (for screenshots)
+const ff = typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('ff')) : 0;
+if (ff > 0) { S.mode = 'play'; for (let i = 0; i < ff * 30 && S.mode === 'play'; i++) { S.hero.x = S.cart.x + 90; update(1 / 30); } }
+window.__proto = { get S() { return S; }, update, render, newGame, keys, CFG, hgt, slope, cartSpeedAt, forecast, hillBonus };
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

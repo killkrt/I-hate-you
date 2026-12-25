@@ -2,6 +2,8 @@
 
 ## Language and style
 - Write all docs in English.
+- Branches name in English.
+- UI and code in English.
 - Talk to the user in Italian: simple, concise, no jargon.
 - Skip the obvious. Report only what matters.
 - Mark problems and deviations with an emoji (⚠️ problem, 🔀 deviation).

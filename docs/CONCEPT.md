@@ -1,0 +1,154 @@
+# I Hate You — Game Concept
+
+Status: agreed on 2026-12-25. Terms in **bold** are defined in [GLOSSARY.md](GLOSSARY.md).
+Reasons behind the two hardest-to-reverse choices are in [adr/](adr/).
+
+## Pitch
+
+You are the **Bearer**. You escort a **Cart** of **Fire** across a dark land to a **Village** that has lost its light. The Fire is the only thing you own: you spend it to hire, to build, to fight and to stay alive — and whatever you spend never arrives.
+
+Every **Journey** asks one question: *how much of the Fire will you give up so that the rest gets there?*
+
+## At a glance
+
+| | |
+|---|---|
+| Players | Single player |
+| Platforms | PC and phone, both from the start, landscape |
+| Session | One Journey: 10–15 minutes, about three **Nights** |
+| Campaign | A linear chain of 6 Villages plus a longer final Journey |
+| Tone | Dark, epic fantasy. The dark is never explained |
+| Look | Pixel-art sprites lit by smooth, shader-driven fire, sky, fog and darkness |
+| Sound | Ambience and fire sounds, with dark ambient music that follows the scene |
+| Technology | Web: TypeScript + WebGL |
+| Ambition | Personal project, not for sale |
+
+Inspirations: side-scrolling kingdom defence (one resource, no menus, followers who act on their own) and lane-defence action (a hero who fights in person). It is not a recreation of either.
+
+## Pillars
+
+1. **Fire is everything.** One resource is currency, the Caravan's life, the Bearer's life and the Journey's result. There is no second bar anywhere.
+2. **Every spend is a sacrifice.** Nothing is free, not even a Strike. Fire never drains by itself: every loss has a cause the player can name.
+3. **You are one, the fronts are two.** At Night the Shades come from both sides and the Bearer can only stand on one.
+4. **Where night finds you matters.** The shape of the Road, the Load and the Camp site decide how hard the Night will be.
+5. **Few buttons.** The whole game fits in two directions, three Moves and one action button, identical on PC and phone.
+
+## The Journey
+
+A Journey alternates two phases until the Cart reaches the Village or the Fire goes out.
+
+**Day — the Cart travels.**
+- The Cart rolls on by itself. The Bearer scouts ahead and behind: gathers Embers, chops wood, hires **Wanderers**, clears **Lurkers**, visits **Sites**.
+- The Bearer can **Stoke** the Cart (burn Fire for a burst of speed) or make **Camp** early.
+- A heavy **Load** makes the Cart slow, most of all uphill. A slower Cart means more Nights on the Road.
+
+**Night — the Cart stands still.**
+- **Shades** attack in waves from both sides. They want the Fire, not the Bearer.
+- The Bearer fights with three **Moves**, builds barricades and relies on **Followers**.
+- At dawn the surviving Shades burn away and the Caravan moves on.
+
+**Ending a Journey.**
+- *Success:* the Cart arrives with any Fire at all. The Village is relit, and all the **Delivered Fire** becomes what the player can spend on **Improvements**.
+- *Failure:* the Fire goes out. The player retries the same Village; nothing permanent is lost.
+
+## Fire
+
+- Fire lives in two places: the Load on the Cart, and the Bearer's **Torch**.
+- Fire enters the Load by gathering along the Road; it leaves by spending, by Shades stealing it, and by refilling the Torch.
+- Fire never drains over time.
+- More Fire on the Cart means a wider light, but also a heavier, slower Cart.
+
+## The Bearer
+
+- **No health.** The Torch is the Bearer's life, strength and reach at once. It burns down when the Bearer strikes, is struck, or stays outside the Cart's light.
+- Near the Cart the Torch refills by itself, taking Fire from the Load.
+- When the Torch goes out the Bearer **Falls** and rises again at the Cart, at a cost in Fire.
+- **Three Moves, all paid from the Torch:**
+  - **Strike** — cheapest; a close blow against the nearest Shades.
+  - **Burst** — mid cost; burns every Shade around the Bearer.
+  - **Throw** — hurls fire at a distant Shade.
+
+## The Caravan
+
+- **Wanderers** are met along the Road and hired for Fire; once hired they are **Followers**.
+- Followers act on their own. The player gives no orders: the only decision is whom to hire.
+- Followers stay in the Village when the Journey ends. Every Journey starts alone, unless the player has bought starting companions as an Improvement.
+- Kinds so far: **Guard** (close range) and **Slinger** (ranged). Each relit Village adds one new kind to the Road.
+
+## The Dark
+
+- **Shades** come for the Fire. What they are is never explained.
+- Kinds so far: **Prowler** (walks in and steals), **Thief** (grabs Fire and flees — it can be caught), **Brute** (large, slow, hard-hitting), **Lurker** (hides along the Road by Day).
+- Each Village introduces one new kind.
+
+## The Road
+
+- **Hills.** Every Village has its own fixed profile of climbs and descents, so a Road can be learned. Gatherables, Wanderers and Lurkers are placed differently on every attempt.
+- **Camp sites.** On **High ground** Shades climb slowly and the light reaches far; in a **Hollow** they rush downhill and the light is short. The player sees where night will fall and can Stoke, lighten the Load or Camp early to change it.
+- **Sites.** Special places that offer a reward at a cost in time and Torch — for example ruins with guarded Fire, a bridge where a Camp is exposed on one side only, a shrine that trades Fire for a temporary advantage. No written choices.
+- **Weather.** Wind, rain and fog come and go during a Journey, with a short warning visible in the sky, and change how Fire and light behave.
+
+## The Campaign
+
+- Six Villages in a fixed order, then one longer and harder final Journey.
+- Delivered Fire buys **Improvements** in four areas: the Cart, the Bearer, new kinds of Wanderers on the Road, and starting companions.
+- A relit Village can be replayed. Only the best result counts: replaying pays just the difference when the player does better.
+- Progress is saved locally.
+
+## Controls
+
+The same scheme everywhere; on phone the buttons are on screen.
+
+| Input | Effect |
+|---|---|
+| Left / right | Move the Bearer |
+| Three Move buttons | Strike, Burst, Throw |
+| Action button | Does the nearest thing: hire, chop, build, visit a Site |
+| Action at the Cart, tap | Stoke |
+| Action at the Cart, hold | Make or break Camp |
+
+The Torch needs no button: it refills by itself near the Cart.
+
+## Look and sound
+
+- Characters and objects are pixel art. Fire, light, sky, fog and darkness are rendered by shaders at full resolution on top of them, so that the Fire is the visual protagonist.
+- Settled by the art style test (`prototype/art-style-test.html`, 2026-12-26):
+  - **Light:** smooth, computed per screen pixel over the chunky sprites — not stepped or dithered. Sprites catch light on the side facing a flame, and cast soft shadows through the fog.
+  - **Flames:** drawn procedurally by a shader and fairly realistic (turbulent, heat-coloured), not pixel art.
+  - **Scale:** the screen is about 200 sprite pixels tall; a person is about 24 pixels tall.
+  - **Colour of the dark:** cold blue, against the orange of the Fire.
+- Sound is ambience first: wind, steps, and a fire whose crackle tells how much Load is left. Dark ambient music follows what is happening rather than playing as a fixed soundtrack.
+- The first Village teaches by playing, without tutorial text.
+
+## What the prototype showed
+
+`prototype/fire-caravan.html` (branch `prototype-fire-caravan`) tested the core loop with a scripted player.
+
+| Question | Result |
+|---|---|
+| Does the Load change the trip? | About 2 Nights with almost no Fire, 3 with a medium Load, 4–5 with a full one |
+| Does the Camp site matter? | Third Night with six Followers: about 1.5 Fire stolen on High ground against about 17 in a Hollow |
+| Is spending necessary? | A player who never spends usually loses on the third Night |
+| Session length | About 10 minutes |
+
+The prototype predates several decisions and differs from this concept: it has a separate health bar, a free Strike, no Throw, separate keys for interacting and camping, fully random hills, and no Sites, Weather or Campaign.
+
+## Open risks
+
+- **Untested core rule.** "Every Move costs Fire" together with "the Torch is the Bearer's life" has never been played. A Bearer with little Fire may be unable to defend, and the Journey may collapse quickly. The first planned milestone (art style) does not test this.
+- **One action button.** It may pick the wrong thing when several are close; tap versus hold at the Cart may be confused on a phone.
+- **Size.** Seven hand-shaped Roads, about eight kinds of Followers, eight to ten kinds of Shades, Weather, Sites, pixel art and shaders on two platforms is a lot for a personal project. Build in layers and expect to cut.
+- **Random Weather on a learnable Road.** Weather that changes without the player's doing can undo a plan; the warning must be early and readable.
+- **Shaders on phones.** Full-resolution lighting must stay cheap enough for mobile browsers.
+
+## Not decided yet
+
+- The kinds of Followers and Shades beyond those listed, and which Village introduces which.
+- The list of Improvements and their prices.
+- The exact Sites and Weather effects.
+- What makes the final Journey different, beyond being longer and harder.
+
+## Build order
+
+1. **Art style test** — done: one still scene with pixel-art sprites and shader lighting. The choices are listed under *Look and sound*. Not yet tried on a real phone.
+2. Everything after that is to be planned. Recommended next: one complete Journey with the new rules (Torch as the only resource, three Moves, one action button, touch controls), because it tests the largest open risk.
