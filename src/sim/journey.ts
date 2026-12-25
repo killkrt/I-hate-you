@@ -1,0 +1,92 @@
+import { checkFall, updateBearer, updateThrown } from './bearer.ts';
+import { cartSpeed, isTravelling } from './cart.ts';
+import { CFG, DT } from './config.ts';
+import { removeDeadFollowers, updateFollowers } from './followers.ts';
+import { FIRST_ROAD, type Road } from './road.ts';
+import { burnShades, random, updateShades, updateWaves, wakeLurkers } from './shades.ts';
+import type { FollowerKind, Input, Journey, Thing } from './types.ts';
+
+export function createJourney(seed: number, road: Road = FIRST_ROAD): Journey {
+  const j: Journey = {
+    road, seed, nextId: 1, time: 0, outcome: 'travelling', day: 1, phase: 'day', clock: 0, waveIn: 0,
+    load: CFG.START_LOAD,
+    cart: { x: 56, stoke: 0, camped: false },
+    bearer: {
+      x: 88, face: 1, torch: CFG.TORCH_MAX, fallen: 0, mercy: 0, moving: false,
+      cooldown: { strike: 0, burst: 0, throw: 0 }, ready: { strike: true, burst: true, throw: true },
+    },
+    things: [], followers: [], shades: [], barricades: [], thrown: [],
+    target: null, work: { target: null, time: 0, spent: false },
+    events: [],
+    gathered: CFG.START_LOAD + CFG.TORCH_MAX,
+    losses: { hired: 0, built: 0, stoked: 0, moves: 0, struck: 0, dark: 0, falls: 0, stolen: 0 },
+    tally: { shades: 0, falls: 0, followersLost: 0 },
+  };
+  placeThings(j);
+  return j;
+}
+
+type NewThing = Thing extends infer T ? (T extends Thing ? Omit<T, 'id'> : never) : never;
+
+/** The Road keeps its shape; what lies along it changes on every attempt. */
+function placeThings(j: Journey): void {
+  const end = j.road.length;
+  const add = (thing: NewThing): void => { j.things.push({ ...thing, id: j.nextId++ } as Thing); };
+  const along = (from: number, to: number, gap: number, spread: number, put: (x: number, i: number) => void): void => {
+    for (let x = from, i = 0; x < to; x += gap + random(j) * spread, i++) put(x, i);
+  };
+  along(145, end - 80, 39, 53, (x) => add({ kind: 'ember', x, fire: 1 }));
+  along(250, end - 110, 145, 117, (x) => add({ kind: 'wood', x }));
+  const kinds: FollowerKind[] = random(j) < 0.5 ? ['guard', 'slinger'] : ['slinger', 'guard'];
+  along(195, end - 250, 222, 111, (x, i) => add({ kind: 'wanderer', x, follower: kinds[i % 2] }));
+  along(475, end - 140, 264, 180, (x) => add({ kind: 'lurker', x }));
+}
+
+/** Advances a Journey by one fixed step (DT seconds). */
+export function step(j: Journey, input: Input): void {
+  j.events = [];
+  if (j.outcome !== 'travelling') return;
+  j.time += DT;
+  updateClock(j);
+
+  if (isTravelling(j)) {
+    j.cart.x += cartSpeed(j) * DT;
+    j.cart.stoke = Math.max(0, j.cart.stoke - DT);
+    if (j.cart.x >= j.road.length) {
+      j.cart.x = j.road.length;
+      j.outcome = 'arrived';
+      j.events.push({ type: 'arrived' });
+      return;
+    }
+  }
+  updateBearer(j, input, DT);
+  updateThrown(j, DT);
+  wakeLurkers(j);
+  updateWaves(j, DT);
+  updateFollowers(j, DT);
+  updateShades(j, DT);
+  removeDeadFollowers(j);
+  checkFall(j);
+}
+
+function updateClock(j: Journey): void {
+  j.clock += DT;
+  if (j.phase === 'day' && j.clock >= CFG.DAY) {
+    j.phase = 'night';
+    j.clock = 0;
+    j.waveIn = 4;
+    j.events.push({ type: 'nightfall', night: j.day });
+  } else if (j.phase === 'night' && j.clock >= CFG.NIGHT) {
+    j.phase = 'day';
+    j.clock = 0;
+    j.day++;
+    j.cart.camped = false;
+    j.barricades = [];
+    burnShades(j);
+    for (const f of j.followers) f.hp = CFG.FOLLOWERS[f.kind].hp;
+    j.events.push({ type: 'dawn', day: j.day });
+  }
+}
+
+/** What the player has brought home. Whole Fires only. */
+export const deliveredFire = (j: Journey): number => Math.floor(j.load + 1e-6);

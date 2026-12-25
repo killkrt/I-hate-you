@@ -1,0 +1,111 @@
+import { forecast, isTravelling, lightRadius } from '../src/sim/cart.ts';
+import { CFG } from '../src/sim/config.ts';
+import { throwTarget } from '../src/sim/bearer.ts';
+import { groundAt, prominenceAt } from '../src/sim/road.ts';
+import type { Input, Journey, Shade } from '../src/sim/types.ts';
+
+// A scripted player, used to measure the balance and to demo the game. It sees
+// the whole state but decides only a few times per second, like a person does.
+
+export interface Style {
+  hires: boolean;
+  builds: boolean;
+  fights: boolean;
+  picksCamp: boolean; // makes Camp early on High ground
+  scouts: boolean; // leaves the Cart by Day to gather
+  reaction: number; // seconds between decisions
+}
+export const STYLES: Record<string, Style> = {
+  skilled: { hires: true, builds: true, fights: true, picksCamp: true, scouts: true, reaction: 0.15 },
+  average: { hires: true, builds: true, fights: true, picksCamp: false, scouts: true, reaction: 0.3 },
+  'never spends': { hires: false, builds: false, fights: true, picksCamp: false, scouts: true, reaction: 0.3 },
+  'never fights': { hires: true, builds: true, fights: false, picksCamp: true, scouts: true, reaction: 0.3 },
+  'does nothing': { hires: false, builds: false, fights: false, picksCamp: false, scouts: false, reaction: 1 },
+};
+
+export function createBot(style: Style): (j: Journey) => Input {
+  let wait = 0, held: Input = decide();
+  let pressed = 0; // how long the action button has been down
+  function decide(j?: Journey): Input {
+    const input: Input = { move: 0, strike: false, burst: false, throw: false, action: false };
+    if (!j || j.bearer.fallen > 0) return input;
+    const b = j.bearer, cart = j.cart.x;
+    const goTo = (x: number, near = 3): boolean => {
+      if (Math.abs(x - b.x) <= near) return true;
+      input.move = x > b.x ? 1 : -1;
+      return false;
+    };
+    const live = j.shades.filter((s) => s.hp > 0);
+    const near = (s: Shade, d: number): boolean => Math.abs(s.x - b.x) < d;
+
+    // 1. a Torch that is nearly out comes first
+    if (b.torch < 1.8 && j.load > 3) { goTo(cart, 12); if (live.some((s) => near(s, 20)) && b.torch > 0.5 && style.fights) input.strike = true; return input; }
+
+    // 2. fight
+    if (style.fights && live.length) {
+      const safe = lightRadius(j) - 8; // chasing Shades into the dark burns the Torch
+      const threats = live.filter((s) => Math.abs(s.x - cart) < safe || (near(s, 60) && s.loot > 0));
+      const worth = (s: Shade): number => Math.abs(s.x - cart) - (s.loot > 0 ? 200 : 0) + Math.abs(s.x - b.x) * 0.5;
+      const target = threats.sort((p, q) => worth(p) - worth(q))[0];
+      if (target) {
+        const crowd = live.filter((s) => near(s, CFG.BURST.range - 6)).length;
+        if (crowd >= 4 && b.torch > 3) input.burst = true;
+        const d = target.x - b.x;
+        if (Math.abs(d) > CFG.STRIKE.range - 4) {
+          input.move = d > 0 ? 1 : -1;
+          const aimed = throwTarget(j);
+          if (aimed && b.torch > 4 && (aimed.loot > 0 || aimed.kind === 'brute')) input.throw = true;
+        } else {
+          if (Math.sign(d) !== b.face && Math.abs(d) > 1) input.move = d > 0 ? 1 : -1;
+          input.strike = true;
+        }
+        return input;
+      }
+    }
+
+    // 3. Camp early on High ground when Night would fall somewhere worse
+    if (j.phase === 'day' && style.picksCamp && !j.cart.camped && CFG.DAY - j.clock < 32) {
+      const dusk = forecast(j).duskX;
+      const here = prominenceAt(j.road, cart);
+      if (dusk !== null && groundAt(j.road, cart) === 'high' && prominenceAt(j.road, dusk) < here - 6) {
+        if (goTo(cart, 6)) input.action = pressed < CFG.CAMP_HOLD + 0.2;
+        return input;
+      }
+    }
+
+    // 4. spend and gather
+    const barricade = [-1, 1].map((side) => cart + side * CFG.BARRICADE.distance);
+    if (!isTravelling(j) && style.builds) {
+      for (const x of barricade) {
+        const built = j.barricades.find((q) => q.x === x);
+        if ((!built && j.load > 14) || (built && built.hp < 30 && j.load > 8)) {
+          if (goTo(x, 6)) input.action = pressed < CFG.BUILD_TIME + 0.2;
+          return input;
+        }
+      }
+    }
+    if (isTravelling(j) && style.scouts) {
+      const range = lightRadius(j) + (b.torch > 5 ? 60 : 0);
+      const wanted = j.things
+        .filter((t) => Math.abs(t.x - cart) < range && t.kind !== 'lurker')
+        .filter((t) => t.kind !== 'wanderer' || (style.hires && j.load > CFG.FOLLOWERS[t.follower].cost + 9 && j.followers.length < 8))
+        .sort((p, q) => Math.abs(p.x - b.x) - Math.abs(q.x - b.x))[0];
+      if (wanted) {
+        if (goTo(wanted.x, wanted.kind === 'ember' ? 2 : 6) && wanted.kind !== 'ember') input.action = pressed < CFG.CHOP_TIME + 0.2;
+        return input;
+      }
+    }
+    goTo(cart + 14, 10);
+    return input;
+  }
+
+  return (j) => {
+    wait -= 1 / 60;
+    if (wait <= 0) {
+      wait = style.reaction;
+      held = decide(j);
+    }
+    pressed = held.action ? pressed + 1 / 60 : 0;
+    return held;
+  };
+}
