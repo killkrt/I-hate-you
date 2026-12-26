@@ -1,5 +1,5 @@
 import { createCampaign, VILLAGE_IDS, type Campaign } from './sim/campaign.ts';
-import { FOLLOWER_KINDS } from './sim/followers.ts';
+import { availableKinds } from './sim/followers.ts';
 import { IMPROVEMENT_IDS } from './sim/improvements.ts';
 
 const KEY = 'i-hate-you.campaign';
@@ -48,6 +48,6 @@ function restore(text: string | null): Campaign {
   }
   const owned: unknown = saved?.improvements;
   if (Array.isArray(owned)) campaign.improvements = IMPROVEMENT_IDS.filter((id) => owned.includes(id));
-  campaign.companion = FOLLOWER_KINDS.find((kind) => kind === saved?.companion) ?? campaign.companion;
+  campaign.companion = availableKinds(campaign).find((kind) => kind === saved?.companion) ?? campaign.companion;
   return campaign;
 }

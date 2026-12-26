@@ -4,8 +4,9 @@ import { CFG } from '../sim/config.ts';
 import { clamp } from '../sim/math.ts';
 import { canSpend } from '../sim/fire.ts';
 import { barricadeHp, torchSize } from '../sim/improvements.ts';
+import { inLamplight } from '../sim/light.ts';
 import { heightAt, slopeAt } from '../sim/road.ts';
-import type { Follower, GameEvent, Journey, ShadeKind, Side } from '../sim/types.ts';
+import type { Follower, FollowerKind, GameEvent, Journey, ShadeKind, Side } from '../sim/types.ts';
 import { frames, glowOf, sprite, type Pictures, type Point, type Sprite } from './art.ts';
 import { Backdrop, groundY } from './backdrop.ts';
 import { Batch, type DrawOptions } from './batch.ts';
@@ -36,15 +37,20 @@ const PEOPLE = {
   bearer: { still: sprite('bearer0'), walk: frames('bearerWalk'), stride: 23 },
   guard: { still: sprite('guard0'), walk: frames('guardWalk'), stride: 15.2 },
   slinger: { still: sprite('slinger0'), walk: frames('slingerWalk'), stride: 15.2 },
+  lamplighter: { still: sprite('lamplighter0'), walk: frames('lamplighterWalk'), stride: 15.2 },
 };
 // How a Follower fights: it raises its weapon, holds it ready between blows (the sling
 // keeps turning, that many times a second), and strikes from the moment the Shade is hit.
-const FIGHT = {
+// A kind that does not fight, such as the Lamplighter, is not here.
+interface Fight { raise: Sprite[]; hold: Sprite[]; turns: number; blow: Sprite[]; time: number }
+const FIGHT: Partial<Record<FollowerKind, Fight>> = {
   guard: { raise: frames('guardReady'), hold: frames('guardAttack').slice(-1), turns: 0, blow: frames('guardAttack'), time: 0.42 },
   slinger: { raise: frames('slingerReady'), hold: frames('slingerWhirl'), turns: 2.4, blow: frames('slingerAttack'), time: 0.42 },
 };
 const RAISE_TIME = 0.22; // to bring a weapon up, or down again
 const STRIKE_TIME = 0.34;
+const LAMP_TIME = 0.8; // to light a Lamplighter's light at nightfall, or to put it out at dawn
+const LIGHT_SPREAD = 1.9; // a light is drawn this much wider than it reaches, because it fades towards its edge
 interface Stance { up: number; turn: number; blow: number } // weapon up 0..1, turns of the sling, seconds since the last blow
 /** The frame at moment t (0..1) of an animation that runs once. */
 const at = (all: Sprite[], t: number): Sprite => all[clamp(Math.floor(t * all.length), 0, all.length - 1)];
@@ -286,6 +292,7 @@ export class Scene {
     for (const [id, t] of this.hitTimes) { if (t <= dt) this.hitTimes.delete(id); else this.hitTimes.set(id, t - dt); }
     for (const f of j.followers) {
       const s = this.stances.get(f.id) ?? { up: 0, turn: 0, blow: Infinity }, fight = FIGHT[f.kind];
+      if (!fight) continue;
       s.blow += dt;
       if (s.blow >= fight.time) {
         if (s.up === 1) s.turn += dt * fight.turns;
@@ -401,35 +408,49 @@ export class Scene {
     const height = (15 + 34 * Math.sqrt(load)) * (1 + 0.06 * wave(this.time * 0.6, 1)) * (1 + 0.3 * stoked), wide = 5 + 8 * Math.sqrt(load) + stoked;
     this.fires.setFlame(0, fire.x, fire.y + 1.5, height, wide);
     this.cartFire = { x: fire.x, y: fire.y - height * 0.3 };
-    const f = (0.75 + 0.75 * load) * (1 + 0.09 * wave(this.time, 0)) * (1 + 0.25 * stoked), radius = lightRadius(j) * 1.9 * (1 + 0.025 * wave(this.time, 5));
+    const f = (0.75 + 0.75 * load) * (1 + 0.09 * wave(this.time, 0)) * (1 + 0.25 * stoked), radius = lightRadius(j) * LIGHT_SPREAD * (1 + 0.025 * wave(this.time, 5));
     this.fires.setLight(0, fire.x + wave(this.time, 9), fire.y - height * 0.3, radius, 4.1 * f, 1.95 * f, 0.72 * f);
     const y = fire.y - this.view.horizon - this.camY;
     if (chance(7 + 22 * load + 40 * stoked, dt)) this.sparks(x + (Math.random() - 0.5) * wide * 1.4, y - height * 0.35, 1, 0.8 + load * 0.9, -cartSpeed(j) * stoked);
     // the edge of the light, where the Torch starts to burn down
-    for (const side of [-1, 1]) this.glint(x + side * lightRadius(j), 0, 7, 1, 0.55, 0.2, 0.55);
+    for (const side of [-1, 1]) {
+      const edge = x + side * lightRadius(j);
+      if (!inLamplight(j, edge)) this.glint(edge, 0, 7, 1, 0.55, 0.2, 0.55);
+    }
   }
 
   private followerPose(f: Follower): { picture: Sprite; lunge: number } {
     const who = PEOPLE[f.kind], fight = FIGHT[f.kind], s = this.stances.get(f.id), reach = f.kind === 'guard' ? 6.5 : 0, back = f.kind === 'guard' ? -4 : 0;
-    if (s && s.blow < fight.time) return { picture: at(fight.blow, s.blow / fight.time), lunge: back + reach * lunge(s.blow / fight.time) };
+    if (fight && s && s.blow < fight.time) return { picture: at(fight.blow, s.blow / fight.time), lunge: back + reach * lunge(s.blow / fight.time) };
     if (f.moving) return { picture: around(who.walk, (f.x * f.face) / who.stride), lunge: 0 };
-    if (!s || s.up === 0) return { picture: who.still, lunge: 0 };
+    if (!fight || !s || s.up === 0) return { picture: who.still, lunge: 0 };
     return { picture: s.up < 1 ? at(fight.raise, s.up) : around(fight.hold, s.turn), lunge: back * ease(s.up) };
   }
 
   private drawFollowers(j: Journey): void {
     for (const f of j.followers) {
-      const { picture, lunge } = this.followerPose(f), x = f.x + f.face * lunge;
+      const { picture, lunge } = this.followerPose(f), x = f.x + f.face * lunge, stance: DrawOptions = { flip: f.face < 0, squash: f.moving ? 1 : this.breath(f.id) };
       this.shadow(x, 13);
-      this.place(picture, x, {
-        flip: f.face < 0, squash: f.moving ? 1 : this.breath(f.id), flash: this.hitTimes.has(f.id) ? 1 : 0, block: 0.4,
+      const hand = this.place(picture, x, {
+        ...stance, flash: this.hitTimes.has(f.id) ? 1 : 0, block: 0.4,
         shade: 0.6 + 0.4 * clamp(f.hp / CFG.FOLLOWERS[f.kind].hp, 0, 1),
       }, -NEAR);
+      if (f.kind === 'lamplighter') this.drawLamp(j, f, picture, hand, stance);
     }
     for (const p of this.pebbles) {
       const x = p.from + (p.to - p.from) * p.life, arc = Math.sin(p.life * Math.PI) * Math.abs(p.to - p.from) * 0.12;
       drawGlyph(this.overlay, 'dot', this.sx(x), this.sy(groundY(this.road, x) - 14 - arc), 2.6, 2.2, 0.5, 0.48, 0.45, 1, 1);
     }
+  }
+
+  /** The light of a Lamplighter, as wide as its effect; `lantern` is the middle of the lantern on screen. */
+  private drawLamp(j: Journey, f: Follower, picture: Sprite, lantern: Point, stance: DrawOptions): void {
+    const since = clamp(j.clock / LAMP_TIME, 0, 1), k = (j.phase === 'night' ? since : j.day > 1 ? 1 - since : 0) * (1 + 0.05 * wave(this.time, f.id * 2.1));
+    if (k <= 0) return;
+    const { reach } = CFG.LAMPLIGHT;
+    this.shine(picture, f.x, 1.2 * k, stance, -NEAR);
+    this.fires.light(lantern.x, lantern.y, reach * LIGHT_SPREAD, 3.4 * k, 2.1 * k, 0.9 * k);
+    for (const side of [-1, 1]) this.glint(f.x + side * reach, 0, 7, 1, 0.75, 0.35, 0.55 * k);
   }
 
   private drawShades(j: Journey, dt: number): void {

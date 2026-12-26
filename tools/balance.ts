@@ -1,7 +1,7 @@
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { CFG } from '../src/sim/config.ts';
-import { FIRST_COMPANION, FOLLOWER_KINDS } from '../src/sim/followers.ts';
+import { FIRST_COMPANION, FOLLOWER_KINDS, KIND_NEEDS } from '../src/sim/followers.ts';
 import { IMPROVEMENTS, type ImprovementId } from '../src/sim/improvements.ts';
 import { createJourney, deliveredFire, step } from '../src/sim/journey.ts';
 import { groundAt, prominenceAt, type Ground } from '../src/sim/road.ts';
@@ -15,9 +15,14 @@ import { createBot, STYLES } from './bot.ts';
 // e.g.   npm run balance -- hollowmere 100 STRIKE.cost=0.3 hollowmere.emberDrop=0.2 hollowmere.nights.2.to=6
 //        npm run balance -- hollowmere barricades torch
 //        npm run balance -- hollowmere slinger
+//        npm run balance -- hollowmere lamplighters
 // Without a Village it plays Ashford, and only with the Improvements it is given. The kind of a
-// Follower, such as slinger, gives the Companion Improvement and chooses who it is. A setting is a number of config.ts, or of
+// Follower, such as slinger, gives the Companion Improvement and chooses who it is; a lamplighter also brings
+// the Improvement it needs. A setting is a number of config.ts, or of
 // villages.ts when it starts with a Village.
+// With Lamplighters, it also counts those with the Caravan at nightfall and says how
+// many of them are alive at dawn. A Night in which the Fire goes out has no dawn: the
+// Lamplighters who were there are counted apart.
 // Minutes, nights and delivered describe the Journeys that arrive; the other
 // columns are averages over all of them.
 // At the end, every Night of the average player is played again on the highest
@@ -42,7 +47,11 @@ function readOrder(words: string[]): Order {
     if (word.includes('=')) order.settings.push(word);
     else if (Object.hasOwn(VILLAGES, word)) order.village = word as Order['village'];
     else if (Object.hasOwn(IMPROVEMENTS, word)) order.improvements.push(word as ImprovementId);
-    else if (kind) { order.improvements.push('companion'); order.companion = kind; }
+    else if (kind) {
+      const needs = KIND_NEEDS[kind];
+      order.improvements.push('companion', ...(needs ? [needs] : []));
+      order.companion = kind;
+    }
     else if (Number.isNaN(Number(word))) throw new Error(`no Village, Improvement or Follower called ${word}`);
     else if (Number(word) >= 1) order.runs = Math.floor(Number(word));
     else throw new Error(`it takes at least one Journey per style, not ${word}`);
@@ -62,12 +71,26 @@ function applySettings(settings: string[]): void {
 function report(name: string, { village, improvements, companion, runs }: Order): string {
   const ends: Journey[] = [], lostOn: Record<number, number> = {};
   const camps: Record<Ground, number> = { high: 0, level: 0, hollow: 0 };
+  const lamps: Array<{ all: number; alive: number }> = []; // Lamplighters by Night, counted from 1
+  let lampsOut = 0; // those of the Nights in which the Fire went out
   for (let seed = 1; seed <= runs; seed++) {
     const j = createJourney(seed * 7919, VILLAGES[village], improvements, companion), bot = createBot(STYLES[name]);
+    const lamplighters = (): number[] => j.followers.filter((f) => f.kind === 'lamplighter').map((f) => f.id);
+    let watched: number[] = []; // the Lamplighters of this Night
     while (j.outcome === 'travelling' && j.time < 3600) {
       step(j, bot(j));
-      if (j.events.some((e) => e.type === 'nightfall')) camps[groundAt(j.road, j.cart.x)]++;
+      if (j.events.some((e) => e.type === 'nightfall')) {
+        camps[groundAt(j.road, j.cart.x)]++;
+        watched = lamplighters();
+      }
+      if (j.events.some((e) => e.type === 'dawn') && watched.length) {
+        const left = lamplighters(), count = (lamps[j.day - 1] ??= { all: 0, alive: 0 });
+        count.all += watched.length;
+        count.alive += watched.filter((id) => left.includes(id)).length;
+        watched = [];
+      }
     }
+    lampsOut += watched.length;
     if (j.outcome !== 'arrived') lostOn[j.day] = (lostOn[j.day] ?? 0) + 1;
     ends.push(j);
   }
@@ -78,7 +101,9 @@ function report(name: string, { village, improvements, companion, runs }: Order)
     ...CAUSES.map((c) => cell(mean(ends.map((j) => j.losses[c])))),
   ].join(' ');
   const where = Object.entries(camps).map(([ground, nights]) => `${ground} ${nights}`).join(', ');
-  return `${row}\n  Nights by ground: ${where}; lost on day/night: ${JSON.stringify(lostOn)}`;
+  const survived = lamps.map(({ all, alive }, n) => `Night ${n} ${Math.round((100 * alive) / all)}% of ${all}`).filter(Boolean).join(', ') || 'none';
+  const lampLine = `\n  Lamplighters alive at dawn: ${survived}${lampsOut ? `; ${lampsOut} were there when the Fire went out` : ''}`;
+  return `${row}\n  Nights by ground: ${where}; lost on day/night: ${JSON.stringify(lostOn)}${lamps.length || lampsOut ? lampLine : ''}`;
 }
 
 /** The Journey as it would be if this Night had found the Caravan at x instead. */

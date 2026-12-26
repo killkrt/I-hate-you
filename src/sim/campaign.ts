@@ -1,5 +1,5 @@
 import { CFG } from './config.ts';
-import { FIRST_COMPANION, FOLLOWER_KINDS } from './followers.ts';
+import { availableKinds, FIRST_COMPANION } from './followers.ts';
 import { hasCompanion, IMPROVEMENT_IDS, IMPROVEMENTS, type Improvement, type ImprovementId } from './improvements.ts';
 import { deliveredFire } from './journey.ts';
 import type { FollowerKind, Journey } from './types.ts';
@@ -83,7 +83,7 @@ export function buy(c: Campaign, id: ImprovementId): boolean {
 /** Who can set out as the Companion; nobody until its Improvement is owned. */
 export function companionsOf(c: Campaign): CompanionChoice[] {
   if (!hasCompanion(c)) return [];
-  return FOLLOWER_KINDS.map((kind) => ({ kind, chosen: kind === c.companion }));
+  return availableKinds(c).map((kind) => ({ kind, chosen: kind === c.companion }));
 }
 
 /** Chooses the Companion of the next Journeys. Refused, with nothing changed, if it is not on offer. */

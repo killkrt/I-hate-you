@@ -32,6 +32,19 @@ test('the balance report plays with the Companion it is given', () => {
   assert.notEqual(idle(balance('2', 'slinger')), idle(guard));
 });
 
+test('the balance report says how often a Lamplighter survives a Night, for those who hire', () => {
+  const line = /^ +Lamplighters alive at dawn: Night 1 \d+% of (\d+)(?:, Night \d \d+% of \d+)*(?:; \d+ were there when the Fire went out)?$/gm;
+  const hired = [...balance('8', 'lamplighters').matchAll(line)].map((m) => Number(m[1]));
+  assert.ok(hired.length >= 2, 'the skilled and the average, at least');
+  assert.ok(hired.every((lamplighters) => lamplighters > 0));
+  assert.match(balance('8', 'lamplighters'), /when the Fire went out/, 'those Nights have no dawn, and are counted apart');
+  assert.doesNotMatch(balance('2'), /Lamplighter/);
+});
+
+test('a Lamplighter as the Companion comes with both Improvements', () => {
+  assert.match(balance('2', 'lamplighter'), /with Companion \(lamplighter\) and Lamplighters/);
+});
+
 test('the balance report refuses a word it does not know', () => {
   const complaint = (...words: string[]): string => {
     try { balance(...words); } catch (error) { return String((error as { stderr: string }).stderr); }

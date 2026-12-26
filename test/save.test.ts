@@ -38,6 +38,12 @@ test('the last Companion chosen is still there after closing the page', () => {
   assert.deepEqual(new CampaignSave(() => shelf).load(), campaign);
 });
 
+test('a Lamplighter is kept as the Companion only together with its Improvement', () => {
+  const load = (improvements: string) => new CampaignSave(() => new FakeShelf(`{"improvements":${improvements},"companion":"lamplighter"}`)).load().companion;
+  assert.equal(load('["lamplighters","companion"]'), 'lamplighter');
+  assert.equal(load('["companion"]'), 'guard');
+});
+
 test('a missing or damaged Companion becomes the usual one, and the rest is kept', () => {
   for (const saved of ['', ',"companion":null', ',"companion":7', ',"companion":"dragon"', ',"companion":"toString"', ',"companion":["slinger"]']) {
     const save = new CampaignSave(() => new FakeShelf(`{"best":{"ashford":16},"improvements":["companion"]${saved}}`));

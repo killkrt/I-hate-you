@@ -33,7 +33,7 @@ export const CFG = {
   TORCH_LARGER: 11, // the same, with the larger Torch
   TORCH_REFILL: 2, // Fire per second, taken from the Load
   TORCH_REFILL_RANGE: 36,
-  TORCH_DARK_DRAIN: 0.12, // Fire per second outside the Cart's light
+  TORCH_DARK_DRAIN: 0.12, // Fire per second outside every light
   STRUCK_MERCY: 0.6, // seconds during which the Bearer cannot be struck again
   FALL_TIME: 3.5,
   FALL_COST: 3, // lost with a Fall
@@ -58,7 +58,10 @@ export const CFG = {
   FOLLOWERS: {
     guard: { cost: 3, hp: 60, damage: 8, rate: 0.8, range: 12, speed: 24, station: 42 },
     slinger: { cost: 4, hp: 30, damage: 6, rate: 1.4, range: 92, speed: 24, station: 18 },
+    lamplighter: { cost: 2, hp: 40, damage: 0, rate: 1, range: 0, speed: 24 }, // does not fight, and stands where the barricades are
   },
+
+  LAMPLIGHT: { reach: 45, slow: 0.35 }, // provisional; of a Lamplighter, at Night; the speed of the Shades in it is multiplied by `slow`
 
   // ---- Shades. burn = Fire the Bearer loses when struck; steal = Fire taken from the Cart
   SHADES: {
@@ -78,5 +81,5 @@ export const CFG = {
   LATE_NIGHT_EXTRA: 2, // Shades added per side for each Night past the last one the Village lists
 
   // ---- Improvements, in Delivered Fire. Provisional: about two are affordable after Ashford
-  PRICES: { barricades: 8, torch: 8, companion: 8 },
+  PRICES: { barricades: 8, torch: 8, lamplighters: 8, companion: 8 },
 };

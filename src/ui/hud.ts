@@ -1,9 +1,10 @@
-import { isTravelling, lightRadius, type Forecast } from '../sim/cart.ts';
+import { isTravelling, type Forecast } from '../sim/cart.ts';
 import { companionsOf, fireToSpend, improvementsOf, villagesOf, type Campaign, type Destination, type Offer, type VillageId } from '../sim/campaign.ts';
 import { CFG } from '../sim/config.ts';
 import { canSpend } from '../sim/fire.ts';
 import { torchSize, type ImprovementId } from '../sim/improvements.ts';
 import { deliveredFire } from '../sim/journey.ts';
+import { inLight } from '../sim/light.ts';
 import { groundAt, heightAt } from '../sim/road.ts';
 import type { ActionTarget, FollowerKind, GameEvent, Journey, LossCause } from '../sim/types.ts';
 import type { MenuCommand } from './controls.ts';
@@ -14,7 +15,7 @@ const LOSSES: Array<[LossCause, string]> = [
   ['hired', 'Hiring'], ['built', 'Barricades'], ['stoked', 'Stoking'], ['moves', 'Your Moves'],
   ['struck', 'Blows taken'], ['dark', 'Walking in the dark'], ['falls', 'Falls'], ['stolen', 'Stolen by Shades'],
 ];
-const FOLLOWER: Record<FollowerKind, string> = { guard: 'Guard', slinger: 'Slinger' };
+const FOLLOWER: Record<FollowerKind, string> = { guard: 'Guard', slinger: 'Slinger', lamplighter: 'Lamplighter' };
 const GROUND = { high: 'High ground', level: 'level ground', hollow: 'a Hollow' };
 
 /** Text only where the scene itself cannot say it. */
@@ -59,7 +60,7 @@ export class Hud {
       const style = (flame as HTMLElement).style;
       if (style.getPropertyValue('--full') !== full) style.setProperty('--full', full);
     });
-    this.torch.classList.toggle('burning', j.bearer.fallen <= 0 && Math.abs(j.bearer.x - j.cart.x) > lightRadius(j));
+    this.torch.classList.toggle('burning', j.bearer.fallen <= 0 && !inLight(j, j.bearer.x));
 
     this.messageTime -= dt;
     if (this.messageTime <= 0) this.message.classList.remove('on');

@@ -1,6 +1,7 @@
 import { forecast, isTravelling, lightRadius } from '../src/sim/cart.ts';
 import { CFG } from '../src/sim/config.ts';
 import { throwTarget } from '../src/sim/bearer.ts';
+import { inLamplight } from '../src/sim/light.ts';
 import { groundAt, prominenceAt } from '../src/sim/road.ts';
 import type { Input, Journey, Shade } from '../src/sim/types.ts';
 
@@ -44,7 +45,7 @@ export function createBot(style: Style): (j: Journey) => Input {
     // 2. fight
     if (style.fights && live.length) {
       const safe = lightRadius(j) - 8; // chasing Shades into the dark burns the Torch
-      const threats = live.filter((s) => Math.abs(s.x - cart) < safe || (near(s, 60) && s.loot > 0));
+      const threats = live.filter((s) => Math.abs(s.x - cart) < safe || inLamplight(j, s.x) || (near(s, 60) && s.loot > 0));
       const worth = (s: Shade): number => Math.abs(s.x - cart) - (s.loot > 0 ? 200 : 0) + Math.abs(s.x - b.x) * 0.5;
       const target = threats.sort((p, q) => worth(p) - worth(q))[0];
       if (target) {

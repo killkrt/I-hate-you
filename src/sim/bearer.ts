@@ -1,8 +1,9 @@
-import { isTravelling, lightRadius } from './cart.ts';
+import { isTravelling } from './cart.ts';
 import { CFG } from './config.ts';
 import { burnTorch, gain, refillTorch, spend } from './fire.ts';
 import { addFollower } from './followers.ts';
 import { barricadeHp, torchSize } from './improvements.ts';
+import { inLight } from './light.ts';
 import { clamp } from './math.ts';
 import { hurtShade } from './shades.ts';
 import type { ActionTarget, Input, Journey, MoveKind, Shade, Side } from './types.ts';
@@ -38,7 +39,7 @@ export function updateBearer(j: Journey, input: Input, dt: number): void {
 
   const away = Math.abs(b.x - j.cart.x);
   if (away < CFG.TORCH_REFILL_RANGE) refillTorch(j, Math.min(CFG.TORCH_REFILL * dt, torchSize(j) - b.torch));
-  else if (away > lightRadius(j)) burnTorch(j, CFG.TORCH_DARK_DRAIN * dt, 'dark');
+  else if (!inLight(j, b.x)) burnTorch(j, CFG.TORCH_DARK_DRAIN * dt, 'dark');
 
   gatherEmbers(j);
   useAction(j, input.action, dt);

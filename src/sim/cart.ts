@@ -5,7 +5,7 @@ import type { Journey } from './types.ts';
 
 export const isTravelling = (j: Journey): boolean => j.phase === 'day' && !j.cart.camped;
 
-/** Distance from the Cart within which the Torch does not burn down. */
+/** Distance from the Cart within which the Torch does not burn down. A Lamplighter's light spares it too: see `inLight`. */
 export function lightRadius(j: Journey): number {
   const hill = clamp(prominenceAt(j.road, j.cart.x) * CFG.LIGHT_HILL, -25, 31);
   return CFG.LIGHT_BASE + Math.min(j.load, CFG.HEAVY_AT) * CFG.LIGHT_PER_FIRE + hill;

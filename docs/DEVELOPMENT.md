@@ -15,6 +15,7 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md). The design is in [C
 | `npm run balance -- hollowmere 100` | The same for another Village, with 100 Journeys per player |
 | `npm run balance -- hollowmere barricades torch` | The same with some Improvements already bought |
 | `npm run balance -- hollowmere slinger` | The same with a Slinger as the Companion |
+| `npm run balance -- hollowmere lamplighters` | The same with Lamplighters among the Wanderers, and how often they survive a Night |
 | `npm run build` | Production build in `dist/` |
 | `npm run art` | Makes all the pictures again; needs Blender 5. Only for changing the art: the pictures are in the repository |
 | `npm run art -- cart rock0` | Makes only these pictures again |
@@ -43,7 +44,8 @@ This needs two settings on GitHub: *General → Default branch* set to `main`, a
 - The simulation reports what happened as events; graphics react to them, and sound can use the same events later.
 - The rules of the Campaign are in `src/sim/campaign.ts`: which Villages are open, best results, purchases, Fire to spend, the choice of the Companion. It only holds the best results, the Improvements owned and the last Companion chosen; everything else is computed from them.
 - The Improvements and what they do are in `src/sim/improvements.ts`; their prices and numbers are in `src/sim/config.ts`. A Journey copies the ones owned when it starts, so read them from the Journey (`torchSize`, `barricadeHp`), never from the Campaign.
-- The kinds of Followers are listed once, as `FOLLOWER_KINDS` in `src/sim/followers.ts`: Wanderers, the choice of the Companion, the save and the balance report all read it from there.
+- The kinds of Followers are listed once, as `FOLLOWER_KINDS` in `src/sim/followers.ts`. A kind that needs an Improvement is named in `KIND_NEEDS`, beside it. Wanderers, the choice of the Companion and the save use `availableKinds`, which leaves out what the player cannot have yet.
+- Where it is light is decided in `src/sim/light.ts`: `inLight` is where the Torch does not burn down, `inLamplight` where Shades are slowed. The reach and the strength of a Lamplighter's light are in `LAMPLIGHT`, in `src/sim/config.ts`; the scene draws it as wide as it reaches.
 - Whatever a save contains, the game starts: results, Improvements and a Companion that make no sense are dropped, and if the browser refuses to save, the Campaign screen says so.
 - On a screen, arrows or the gamepad's cross choose a button, Enter or A presses it, Escape or B goes back. `Screens.show`, in `src/ui/hud.ts`, does this for every screen; where going back makes sense, tell it what that means.
 - A rule that holds everywhere is tested once per Village: write it with `testEachVillage`, in `test/helpers.ts`.
@@ -68,7 +70,7 @@ Small screens load the pictures at half size. If the game stays under 48 fps, it
 - The colours of Day, dusk and Night are in `src/render/look.ts`, with the three skies a Day can have and the order they come in.
 - The lettering is Cinzel for titles and buttons and EB Garamond for everything else, numbers in the scene included. The two files are in `src/ui/fonts/`, each beside its licence (SIL Open Font License), and hold Latin letters only. They are named once, at the top of `src/ui/style.css`.
 - Movements are functions of time in `people.py`, listed with `cycle` (repeats) or `action` (runs once) and a number of frames. The game plays however many frames it finds; when lowering a number, delete the frames left over in `node_modules/.cache/art`.
-- How long the Followers' blows last is in `FIGHT`, in `src/render/scene.ts`.
+- How long the Followers' blows last is in `FIGHT`, in `src/render/scene.ts`. A kind that does not fight, such as the Lamplighter, is not there.
 
 ## Tuning
 
@@ -78,9 +80,10 @@ Try a number without editing the code:
 npm run balance -- hollowmere 100 STRIKE.cost=0.3 hollowmere.emberDrop=0.2 hollowmere.nights.2.to=6
 ```
 
-- The words can come in any order. A Village's name chooses the Village; without one it is Ashford. An Improvement's name (`barricades`, `torch`, `companion`) plays with it; without any, none is owned. A Follower's kind (`guard`, `slinger`) plays with that Companion, Improvement included; `companion` alone means a Guard.
+- The words can come in any order. A Village's name chooses the Village; without one it is Ashford. An Improvement's name (`barricades`, `torch`, `lamplighters`, `companion`) plays with it; without any, none is owned. A Follower's kind (`guard`, `slinger`, `lamplighter`) plays with that Companion, every Improvement it needs included; `companion` alone means a Guard.
 - A Village's own numbers start with its name; lists count from 0, so `nights.2` is the third Night.
+- With Lamplighters, each player that has any gets a line more: how many of those with the Caravan at nightfall are alive at dawn. Those of a Night in which the Fire goes out are counted apart.
 - Minutes, nights and delivered describe the Journeys that arrive; the other columns are averages over all of them.
 - The report ends with what the Camp site is worth: every Night of the average player is played again, with the same Caravan, on the highest ground of the Road and in its deepest Hollow.
 
-During development the page accepts options after `#`, for example `#village=hollowmere&seed=1&bot=skilled&skip=120&speed=4&improvements=torch,companion&companion=slinger`. `village` starts a Journey there at once, even if the Campaign has not opened it yet; `bot` lets a scripted player play, `skip` jumps ahead by that many seconds; `improvements` replaces the ones owned, without buying them, and `companion` the one chosen. Journeys that arrive this way are saved like any other.
+During development the page accepts options after `#`, for example `#village=hollowmere&seed=1&bot=skilled&skip=120&speed=4&improvements=torch,companion&companion=slinger`. `village` starts a Journey there at once, even if the Campaign has not opened it yet; `bot` lets a scripted player play, `skip` jumps ahead by that many seconds; `improvements` replaces the ones owned, without buying them, and `companion` the one chosen; a kind whose Improvement is not in the list becomes a Guard. Journeys that arrive this way are saved like any other.

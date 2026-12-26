@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { CFG } from '../src/sim/config.ts';
 import { FOLLOWER_KINDS } from '../src/sim/followers.ts';
-import type { ImprovementId } from '../src/sim/improvements.ts';
+import { IMPROVEMENT_IDS, type ImprovementId } from '../src/sim/improvements.ts';
 import { createJourney } from '../src/sim/journey.ts';
 import { spawnShade } from '../src/sim/shades.ts';
 import type { FollowerKind } from '../src/sim/types.ts';
@@ -72,8 +72,8 @@ testEachVillage('without the Companion Improvement every Journey starts alone, w
 
 testEachVillage('the Companion chosen is there from the first moment, and costs no Fire', (village) => {
   for (const kind of FOLLOWER_KINDS) {
-    assert.deepEqual(settingOut(village, ['companion'], kind), [kind]);
-    const j = createJourney(1, village, ['companion'], kind), alone = createJourney(1, village);
+    const j = createJourney(1, village, IMPROVEMENT_IDS, kind), alone = createJourney(1, village, IMPROVEMENT_IDS.filter((id) => id !== 'companion'));
+    assert.deepEqual(j.followers.map((f) => f.kind), [kind]);
     assert.deepEqual([j.load, j.bearer.torch, j.gathered, j.losses], [alone.load, alone.bearer.torch, alone.gathered, alone.losses]);
     assert.deepEqual(j.things, alone.things, 'the Road offers the same as without it');
     const x = j.followers[0].x;

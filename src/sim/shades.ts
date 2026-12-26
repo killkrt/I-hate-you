@@ -1,5 +1,6 @@
 import { CFG } from './config.ts';
 import { steal, strikeBearer } from './fire.ts';
+import { inLamplight } from './light.ts';
 import { clamp, lerp, nextRandom } from './math.ts';
 import { slopeAt } from './road.ts';
 import type { Journey, Shade, ShadeKind } from './types.ts';
@@ -104,7 +105,8 @@ export function updateShades(j: Journey, dt: number): void {
   for (const s of j.shades) {
     if (s.hp <= 0 || j.outcome !== 'travelling') continue;
     const kind = CFG.SHADES[s.kind], toCart = j.cart.x >= s.x ? 1 : -1;
-    const pace = (dir: number): number => kind.speed * clamp(1 - slopeAt(j.road, s.x) * dir * CFG.SHADE_SLOPE, 0.5, 1.5);
+    const speed = kind.speed * (inLamplight(j, s.x) ? CFG.LAMPLIGHT.slow : 1);
+    const pace = (dir: number): number => speed * clamp(1 - slopeAt(j.road, s.x) * dir * CFG.SHADE_SLOPE, 0.5, 1.5);
     s.cooldown -= dt;
 
     if (s.loot > 0) {

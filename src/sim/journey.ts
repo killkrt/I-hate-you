@@ -1,13 +1,13 @@
 import { checkFall, updateBearer, updateThrown } from './bearer.ts';
 import { cartSpeed, isTravelling } from './cart.ts';
 import { CFG, DT } from './config.ts';
-import { addFollower, FIRST_COMPANION, FOLLOWER_KINDS, removeDeadFollowers, updateFollowers } from './followers.ts';
+import { addFollower, availableKinds, FIRST_COMPANION, removeDeadFollowers, updateFollowers } from './followers.ts';
 import { hasCompanion, torchSize, type ImprovementId } from './improvements.ts';
 import { burnShades, random, updateLoneShades, updateShades, updateWaves, wakeLurkers } from './shades.ts';
 import type { FollowerKind, Input, Journey, Thing } from './types.ts';
 import { VILLAGES, type Village } from './villages.ts';
 
-/** The Companion comes only with its Improvement; without it the choice does not count. */
+/** The Companion comes only with its Improvement; without it the choice does not count. A kind the player cannot have is replaced by the usual one. */
 export function createJourney(
   seed: number, village: Village = VILLAGES.ashford, improvements: readonly ImprovementId[] = [], companion: FollowerKind = FIRST_COMPANION,
 ): Journey {
@@ -28,7 +28,7 @@ export function createJourney(
     tally: { shades: 0, falls: 0, followersLost: 0 },
   };
   placeThings(j);
-  if (hasCompanion(j)) addFollower(j, companion);
+  if (hasCompanion(j)) addFollower(j, availableKinds(j).includes(companion) ? companion : FIRST_COMPANION);
   return j;
 }
 
@@ -43,7 +43,8 @@ function placeThings(j: Journey): void {
   };
   along(145, end - 80, 39, 53, (x) => add({ kind: 'ember', x, fire: 1 }));
   along(250, end - 110, 145, 117, (x) => add({ kind: 'wood', x }));
-  const kinds = random(j) < 0.5 ? FOLLOWER_KINDS : [...FOLLOWER_KINDS].reverse();
+  const kinds = availableKinds(j);
+  if (random(j) >= 0.5) kinds.reverse();
   along(195, end - 250, 222, 111, (x, i) => add({ kind: 'wanderer', x, follower: kinds[i % kinds.length] }));
   along(475, end - 140, 264, 180, (x) => add({ kind: 'lurker', x }));
 }

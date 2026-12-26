@@ -10,6 +10,7 @@ export interface Improvement {
 export const IMPROVEMENTS = {
   barricades: { name: 'Sturdier barricades', effect: 'Barricades take twice the blows' },
   torch: { name: 'Larger Torch', effect: `The Torch holds ${CFG.TORCH_LARGER} Fire, not ${CFG.TORCH_MAX}` },
+  lamplighters: { name: 'Lamplighters', effect: 'Meet people whose light slows Shades' },
   companion: { name: 'Companion', effect: 'Set out with a Follower you choose' },
 } satisfies Record<string, Improvement>;
 
