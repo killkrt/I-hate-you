@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { forecast, lightRadius } from '../src/sim/cart.ts';
 import { CFG } from '../src/sim/config.ts';
+import { IMPROVEMENT_IDS } from '../src/sim/improvements.ts';
 import { createJourney, step } from '../src/sim/journey.ts';
 import { cartSpeedAt, groundAt, prominenceAt, slopeAt, type Ground, type Road } from '../src/sim/road.ts';
 import { spawnShade } from '../src/sim/shades.ts';
@@ -36,13 +37,13 @@ function shadesSeen(village: Village, seed: number, nights: number): Seen[] {
 }
 
 testEachVillage('all Fire is accounted for: gathered = Load + Torch + losses', (village) => {
-  for (const name of ['skilled', 'never spends', 'does nothing']) {
+  for (const [improvements, torch] of [[[], 8], [IMPROVEMENT_IDS, 11]] as const) for (const name of ['skilled', 'never spends', 'does nothing']) {
     for (let seed = 1; seed <= 4; seed++) {
-      const j = createJourney(seed, village), bot = createBot(STYLES[name]);
+      const j = createJourney(seed, village, improvements), bot = createBot(STYLES[name]);
       while (j.outcome === 'travelling' && j.time < 3600) step(j, bot(j));
       const lost = Object.values(j.losses).reduce((a, b) => a + b, 0);
-      assert.ok(Math.abs(j.gathered - (j.load + j.bearer.torch + lost)) < 1e-6, `${name}, seed ${seed}`);
-      assert.ok(j.load >= 0 && j.bearer.torch >= 0 && j.bearer.torch <= CFG.TORCH_MAX + 1e-6);
+      assert.ok(Math.abs(j.gathered - (j.load + j.bearer.torch + lost)) < 1e-6, `${name}, seed ${seed}, ${improvements.length} Improvements`);
+      assert.ok(j.load >= 0 && j.bearer.torch >= 0 && j.bearer.torch <= torch + 1e-6);
       assert.notEqual(j.outcome, 'travelling');
     }
   }

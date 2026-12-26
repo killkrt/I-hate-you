@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CampaignSave, type Shelf } from '../src/save.ts';
-import { createCampaign } from '../src/sim/campaign.ts';
+import { createCampaign, type Campaign } from '../src/sim/campaign.ts';
 
 /** A browser's storage, as far as the game uses it. Everything written goes to the one key the game has. */
 class FakeShelf implements Shelf {
@@ -15,12 +15,31 @@ class FakeShelf implements Shelf {
   }
 }
 
+/** A Campaign with nothing in it but a result in Ashford. */
+const lit = (fire: number): Campaign => ({ ...createCampaign(), best: { ashford: fire } });
+
 test('best results are still there after closing the page', () => {
   const shelf = new FakeShelf();
-  new CampaignSave(() => shelf).store({ best: { ashford: 16 } });
+  new CampaignSave(() => shelf).store(lit(16));
   const save = new CampaignSave(() => shelf);
-  assert.deepEqual(save.load(), { best: { ashford: 16 } });
+  assert.deepEqual(save.load(), lit(16));
   assert.equal(save.refused, false);
+});
+
+test('Improvements are still there after closing the page', () => {
+  const shelf = new FakeShelf(), campaign: Campaign = { ...lit(16), improvements: ['torch'] };
+  new CampaignSave(() => shelf).store(campaign);
+  assert.deepEqual(new CampaignSave(() => shelf).load(), campaign);
+});
+
+test('a damaged list of Improvements keeps those that make sense, once each', () => {
+  for (const [saved, kept] of [
+    ['null', []], ['7', []], ['"torch"', []], ['{"torch":true}', []],
+    ['["torch","wings",3,null,"toString","torch"]', ['torch']],
+  ] as Array<[string, string[]]>) {
+    const save = new CampaignSave(() => new FakeShelf(`{"best":{"ashford":16},"improvements":${saved}}`));
+    assert.deepEqual(save.load(), { ...lit(16), improvements: kept }, saved);
+  }
 });
 
 test('without a save, or with a damaged one, a new Campaign starts', () => {
@@ -34,7 +53,7 @@ test('without a save, or with a damaged one, a new Campaign starts', () => {
 test('a damaged result is dropped and the others are kept', () => {
   for (const bad of ['"9"', '-1', '2.5', '1e999', 'null', '{}']) {
     const save = new CampaignSave(() => new FakeShelf(`{"best":{"ashford":16,"hollowmere":${bad},"atlantis":5}}`));
-    assert.deepEqual(save.load(), { best: { ashford: 16 } }, bad);
+    assert.deepEqual(save.load(), lit(16), bad);
   }
 });
 
@@ -48,14 +67,14 @@ test('a browser that refuses to save is noticed at once, and what was saved can 
   const shelf = new FakeShelf('{"best":{"ashford":16}}');
   shelf.full = true;
   const save = new CampaignSave(() => shelf);
-  assert.deepEqual(save.load(), { best: { ashford: 16 } });
+  assert.deepEqual(save.load(), lit(16));
   assert.equal(save.refused, true);
 });
 
 test('a browser that gives no storage at all does not stop the game', () => {
   const save = new CampaignSave(() => { throw new DOMException('no', 'SecurityError'); });
   assert.deepEqual(save.load(), createCampaign());
-  save.store({ best: { ashford: 16 } });
+  save.store(lit(16));
   assert.equal(save.refused, true);
 });
 
@@ -63,28 +82,28 @@ test('a browser that starts to refuse later is noticed, and forgiven when it sav
   const shelf = new FakeShelf(), save = new CampaignSave(() => shelf);
   save.load();
   shelf.full = true;
-  save.store({ best: { ashford: 16 } });
+  save.store(lit(16));
   assert.equal(save.refused, true);
   shelf.full = false;
-  save.store({ best: { ashford: 16 } });
+  save.store(lit(16));
   assert.equal(save.refused, false);
 });
 
 test('what another tab has saved in the meantime is not forgotten', () => {
   const shelf = new FakeShelf(), here = new CampaignSave(() => shelf), there = new CampaignSave(() => shelf);
   const campaign = here.load();
-  there.store({ best: { ashford: 20 } });
-  assert.deepEqual(here.latest(campaign), { best: { ashford: 20 } });
+  there.store(lit(20));
+  assert.deepEqual(here.latest(campaign), lit(20));
 });
 
 test('while the browser refuses to save, what this tab remembers is what counts', () => {
   const shelf = new FakeShelf('{"best":{"ashford":3}}'), save = new CampaignSave(() => shelf);
   save.load();
   shelf.full = true;
-  save.store({ best: { ashford: 16 } });
+  save.store(lit(16));
   shelf.full = false;
-  assert.deepEqual(save.latest({ best: { ashford: 16 } }), { best: { ashford: 16 } });
-  save.store({ best: { ashford: 3 } });
+  assert.deepEqual(save.latest(lit(16)), lit(16));
+  save.store(lit(3));
   shelf.full = true; // it starts to refuse just now
-  assert.deepEqual(save.latest({ best: { ashford: 16 } }), { best: { ashford: 16 } });
+  assert.deepEqual(save.latest(lit(16)), lit(16));
 });

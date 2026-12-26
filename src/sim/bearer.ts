@@ -1,6 +1,7 @@
 import { isTravelling, lightRadius } from './cart.ts';
 import { CFG } from './config.ts';
 import { burnTorch, gain, refillTorch, spend } from './fire.ts';
+import { barricadeHp, torchSize } from './improvements.ts';
 import { clamp } from './math.ts';
 import { hurtShade } from './shades.ts';
 import type { ActionTarget, Input, Journey, MoveKind, Shade, Side } from './types.ts';
@@ -35,7 +36,7 @@ export function updateBearer(j: Journey, input: Input, dt: number): void {
   if (input.throw && b.ready.throw && b.cooldown.throw === 0) throwFire(j);
 
   const away = Math.abs(b.x - j.cart.x);
-  if (away < CFG.TORCH_REFILL_RANGE) refillTorch(j, Math.min(CFG.TORCH_REFILL * dt, CFG.TORCH_MAX - b.torch));
+  if (away < CFG.TORCH_REFILL_RANGE) refillTorch(j, Math.min(CFG.TORCH_REFILL * dt, torchSize(j) - b.torch));
   else if (away > lightRadius(j)) burnTorch(j, CFG.TORCH_DARK_DRAIN * dt, 'dark');
 
   gatherEmbers(j);
@@ -172,7 +173,7 @@ export function findTarget(j: Journey): ActionTarget | null {
     for (const side of [-1, 1] as const) {
       const x = j.cart.x + side * B.distance, built = j.barricades.find((q) => q.side === side);
       if (!built) consider({ id: `b${side}`, kind: 'build', x, cost: B.cost, time: CFG.BUILD_TIME }, CFG.REACH);
-      else if (built.hp < B.hp) consider({ id: `b${side}`, kind: 'repair', x, cost: B.repair, time: CFG.BUILD_TIME }, CFG.REACH);
+      else if (built.hp < barricadeHp(j)) consider({ id: `b${side}`, kind: 'repair', x, cost: B.repair, time: CFG.BUILD_TIME }, CFG.REACH);
     }
   }
   if (j.phase === 'day') {
@@ -240,13 +241,13 @@ function perform(j: Journey, t: ActionTarget): void {
     }
     case 'build':
       if (!spend(j, t.cost, 'built', t.x)) return;
-      j.barricades.push({ side: t.x < j.cart.x ? -1 : 1, x: t.x, hp: CFG.BARRICADE.hp });
+      j.barricades.push({ side: t.x < j.cart.x ? -1 : 1, x: t.x, hp: barricadeHp(j) });
       j.events.push({ type: 'build', x: t.x });
       return;
     case 'repair': {
       const b = j.barricades.find((q) => `b${q.side}` === t.id);
       if (!b || !spend(j, t.cost, 'built', t.x)) return;
-      b.hp = CFG.BARRICADE.hp;
+      b.hp = barricadeHp(j);
       j.events.push({ type: 'build', x: t.x });
     }
   }

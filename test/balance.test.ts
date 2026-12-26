@@ -15,13 +15,20 @@ test('the balance report plays Ashford unless another Village is chosen', () => 
   assert.match(balance('2', 'hollowmere', 'hollowmere.emberDrop=0.3'), /Hollowmere, 2 Journeys/);
 });
 
+test('the balance report plays with the Improvements it is given', () => {
+  assert.match(balance('2'), /Ashford, 2 Journeys per style, no Improvements/);
+  assert.match(balance('torch', '2', 'hollowmere', 'barricades'), /Hollowmere, 2 Journeys per style, with Larger Torch and Sturdier barricades/);
+  const gathered = (...words: string[]): number => Number(/^does nothing(?:\s+\S+){5}\s+(\S+)/m.exec(balance('2', ...words))![1]);
+  assert.equal(gathered('torch') - gathered(), 3); // a fuller Torch at the start is all the difference to who does nothing
+});
+
 test('the balance report refuses a word it does not know', () => {
   const complaint = (...words: string[]): string => {
     try { balance(...words); } catch (error) { return String((error as { stderr: string }).stderr); }
     return '';
   };
-  assert.match(complaint('cairnwick', '2'), /no Village called cairnwick/);
-  assert.match(complaint('toString', '2'), /no Village called toString/);
+  assert.match(complaint('cairnwick', '2'), /no Village or Improvement called cairnwick/);
+  assert.match(complaint('toString', '2'), /no Village or Improvement called toString/);
   assert.match(complaint('hollowmere', '0'), /at least one Journey/);
   assert.match(complaint('2', 'hollowmere.embers=1'), /no numeric setting called hollowmere\.embers/);
 });

@@ -2,23 +2,25 @@ import { checkFall, updateBearer, updateThrown } from './bearer.ts';
 import { cartSpeed, isTravelling } from './cart.ts';
 import { CFG, DT } from './config.ts';
 import { removeDeadFollowers, updateFollowers } from './followers.ts';
+import { torchSize, type ImprovementId } from './improvements.ts';
 import { burnShades, random, updateLoneShades, updateShades, updateWaves, wakeLurkers } from './shades.ts';
 import type { FollowerKind, Input, Journey, Thing } from './types.ts';
 import { VILLAGES, type Village } from './villages.ts';
 
-export function createJourney(seed: number, village: Village = VILLAGES.ashford): Journey {
+export function createJourney(seed: number, village: Village = VILLAGES.ashford, improvements: readonly ImprovementId[] = []): Journey {
+  const torch = torchSize({ improvements });
   const j: Journey = {
-    village, road: village.road, seed, nextId: 1, time: 0, outcome: 'travelling', day: 1, phase: 'day', clock: 0, waveIn: 0,
+    village, road: village.road, improvements: [...improvements], seed, nextId: 1, time: 0, outcome: 'travelling', day: 1, phase: 'day', clock: 0, waveIn: 0,
     load: village.startLoad,
     cart: { x: 56, stoke: 0, camped: false },
     bearer: {
-      x: 88, face: 1, torch: CFG.TORCH_MAX, fallen: 0, mercy: 0, moving: false,
+      x: 88, face: 1, torch, fallen: 0, mercy: 0, moving: false,
       cooldown: { strike: 0, burst: 0, throw: 0 }, ready: { strike: true, burst: true, throw: true },
     },
     things: [], followers: [], shades: [], barricades: [], thrown: [],
     target: null, work: { target: null, time: 0, spent: false },
     events: [],
-    gathered: village.startLoad + CFG.TORCH_MAX,
+    gathered: village.startLoad + torch,
     losses: { hired: 0, built: 0, stoked: 0, moves: 0, struck: 0, dark: 0, falls: 0, stolen: 0 },
     tally: { shades: 0, falls: 0, followersLost: 0 },
   };

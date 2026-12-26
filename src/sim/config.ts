@@ -30,6 +30,7 @@ export const CFG = {
   // ---- Bearer
   BEARER_SPEED: 47,
   TORCH_MAX: 8,
+  TORCH_LARGER: 11, // the same, with the larger Torch
   TORCH_REFILL: 2, // Fire per second, taken from the Load
   TORCH_REFILL_RANGE: 36,
   TORCH_DARK_DRAIN: 0.12, // Fire per second outside the Cart's light
@@ -52,7 +53,7 @@ export const CFG = {
   CHOP_TIME: 1.8,
   WOOD_FIRE: 3,
 
-  BARRICADE: { cost: 2, repair: 1, hp: 110, distance: 64 },
+  BARRICADE: { cost: 2, repair: 1, hp: 110, sturdier: 2, distance: 64 }, // sturdier: hit points are multiplied by this, once bought
 
   FOLLOWERS: {
     guard: { cost: 3, hp: 60, damage: 8, rate: 0.8, range: 12, speed: 24, station: 42 },
@@ -75,4 +76,7 @@ export const CFG = {
   LURKER_WAKE_BEARER: 36,
 
   LATE_NIGHT_EXTRA: 2, // Shades added per side for each Night past the last one the Village lists
+
+  // ---- Improvements, in Delivered Fire. Provisional: about two are affordable after Ashford
+  PRICES: { barricades: 8, torch: 8 },
 };

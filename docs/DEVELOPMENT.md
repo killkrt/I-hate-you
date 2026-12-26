@@ -13,6 +13,7 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md). The design is in [C
 | `npm run check` | Type check |
 | `npm run balance` | Plays many Journeys to Ashford with scripted players and prints how they went |
 | `npm run balance -- hollowmere 100` | The same for another Village, with 100 Journeys per player |
+| `npm run balance -- hollowmere barricades torch` | The same with some Improvements already bought |
 | `npm run build` | Production build in `dist/` |
 | `npm run art` | Makes all the pictures again; needs Blender 5. Only for changing the art: the pictures are in the repository |
 | `npm run art -- cart rock0` | Makes only these pictures again |
@@ -39,8 +40,9 @@ This needs two settings on GitHub: *General → Default branch* set to `main`, a
 - A Village's own numbers are in `src/sim/villages.ts`: starting Load, Ember drops, Nights and their Shades, and its Road. Every number that is the same everywhere is in `src/sim/config.ts`.
 - Fire enters or leaves a Journey only through `src/sim/fire.ts` and a Fall, and every loss is recorded with its cause. A test checks that gathered Fire always equals Load + Torch + losses.
 - The simulation reports what happened as events; graphics react to them, and sound can use the same events later.
-- The rules of the Campaign are in `src/sim/campaign.ts`: which Villages are open, best results, Fire to spend. It only holds the best results; everything else is computed from them.
-- Whatever a save contains, the game starts: results that make no sense are dropped, and if the browser refuses to save, the Campaign screen says so.
+- The rules of the Campaign are in `src/sim/campaign.ts`: which Villages are open, best results, purchases, Fire to spend. It only holds the best results and the Improvements owned; everything else is computed from them.
+- The Improvements and what they do are in `src/sim/improvements.ts`; their prices and numbers are in `src/sim/config.ts`. A Journey copies the ones owned when it starts, so read them from the Journey (`torchSize`, `barricadeHp`), never from the Campaign.
+- Whatever a save contains, the game starts: results and Improvements that make no sense are dropped, and if the browser refuses to save, the Campaign screen says so.
 - On a screen, arrows or the gamepad's cross choose a button, Enter or A presses it, Escape or B goes back. `Screens.show`, in `src/ui/hud.ts`, does this for every screen; where going back makes sense, tell it what that means.
 - A rule that holds everywhere is tested once per Village: write it with `testEachVillage`, in `test/helpers.ts`.
 
@@ -73,9 +75,9 @@ Try a number without editing the code:
 npm run balance -- hollowmere 100 STRIKE.cost=0.3 hollowmere.emberDrop=0.2 hollowmere.nights.2.to=6
 ```
 
-- The words can come in any order. A Village's name chooses the Village; without one it is Ashford.
+- The words can come in any order. A Village's name chooses the Village; without one it is Ashford. An Improvement's name (`barricades`, `torch`) plays with it; without any, none is owned.
 - A Village's own numbers start with its name; lists count from 0, so `nights.2` is the third Night.
 - Minutes, nights and delivered describe the Journeys that arrive; the other columns are averages over all of them.
 - The report ends with what the Camp site is worth: every Night of the average player is played again, with the same Caravan, on the highest ground of the Road and in its deepest Hollow.
 
-During development the page accepts options after `#`, for example `#village=hollowmere&seed=1&bot=skilled&skip=120&speed=4`. `village` starts a Journey there at once, even if the Campaign has not opened it yet; `bot` lets a scripted player play, `skip` jumps ahead by that many seconds. Journeys that arrive this way are saved like any other.
+During development the page accepts options after `#`, for example `#village=hollowmere&seed=1&bot=skilled&skip=120&speed=4&improvements=torch,barricades`. `village` starts a Journey there at once, even if the Campaign has not opened it yet; `bot` lets a scripted player play, `skip` jumps ahead by that many seconds; `improvements` replaces the ones owned, without buying them. Journeys that arrive this way are saved like any other.

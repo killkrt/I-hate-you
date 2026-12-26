@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import { createJourney, step } from '../src/sim/journey.ts';
 import { DT } from '../src/sim/config.ts';
+import type { ImprovementId } from '../src/sim/improvements.ts';
 import { NO_INPUT, type GameEvent, type Input, type Journey } from '../src/sim/types.ts';
 import { VILLAGES, type Village } from '../src/sim/villages.ts';
 
@@ -10,8 +11,8 @@ export function testEachVillage(rule: string, check: (village: Village) => void)
 }
 
 /** A Journey on an empty Road, to test one rule at a time. */
-export function emptyJourney(village: Village, seed = 1): Journey {
-  const j = createJourney(seed, village);
+export function emptyJourney(village: Village, seed = 1, improvements: ImprovementId[] = []): Journey {
+  const j = createJourney(seed, village, improvements);
   j.things = [];
   return j;
 }

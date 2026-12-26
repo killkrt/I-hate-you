@@ -1,3 +1,4 @@
+import type { ImprovementId } from './improvements.ts';
 import type { Road } from './road.ts';
 import type { Village } from './villages.ts';
 
@@ -109,6 +110,7 @@ export type GameEvent =
 export interface Journey {
   village: Village;
   road: Road; // the Village's
+  improvements: readonly ImprovementId[]; // those owned when it started
   seed: number;
   nextId: number;
   time: number;

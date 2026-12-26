@@ -1,3 +1,5 @@
+import { CFG } from './config.ts';
+import { IMPROVEMENT_IDS, IMPROVEMENTS, type Improvement, type ImprovementId } from './improvements.ts';
 import { deliveredFire } from './journey.ts';
 import type { Journey } from './types.ts';
 import { VILLAGES } from './villages.ts';
@@ -11,6 +13,7 @@ const OUT_OF_REACH = 'Cairnwick';
 /** What outlasts a Journey. */
 export interface Campaign {
   best: Partial<Record<VillageId, number>>; // Delivered Fire; absent until the Village is relit
+  improvements: ImprovementId[]; // those owned; they count in every later Journey
 }
 
 /** A Village as the Campaign sees it. */
@@ -22,7 +25,15 @@ export interface Destination {
   best: number | undefined; // undefined until it is lit
 }
 
-export const createCampaign = (): Campaign => ({ best: {} });
+/** An Improvement as the Campaign offers it. */
+export interface Offer extends Improvement {
+  id: ImprovementId;
+  price: number;
+  owned: boolean;
+  buyable: boolean; // not owned, and there is Fire enough
+}
+
+export const createCampaign = (): Campaign => ({ best: {}, improvements: [] });
 
 /** The whole chain, in order. A Village opens when the one before it is relit, and never closes once lit itself. */
 export function villagesOf(c: Campaign): Destination[] {
@@ -38,5 +49,25 @@ export function recordJourney(c: Campaign, id: VillageId, j: Journey): void {
   if (j.outcome === 'arrived') c.best[id] = Math.max(c.best[id] ?? 0, deliveredFire(j));
 }
 
-/** Always computed from the results, never kept as an amount of its own. */
-export const fireToSpend = (c: Campaign): number => Object.values(c.best).reduce((sum, fire) => sum + fire, 0);
+/** Always computed from results and purchases, never kept as an amount of its own. */
+export function fireToSpend(c: Campaign): number {
+  const earned = Object.values(c.best).reduce((sum, fire) => sum + fire, 0);
+  const spent = c.improvements.reduce((sum, id) => sum + CFG.PRICES[id], 0);
+  return Math.max(0, earned - spent); // prices may have gone up since something was bought
+}
+
+/** Everything that can be bought, owned or not. */
+export function improvementsOf(c: Campaign): Offer[] {
+  const fire = fireToSpend(c);
+  return IMPROVEMENT_IDS.map((id) => {
+    const price = CFG.PRICES[id], owned = c.improvements.includes(id);
+    return { id, ...IMPROVEMENTS[id], price, owned, buyable: !owned && price <= fire };
+  });
+}
+
+/** Buys an Improvement for good. Refused, with nothing changed, if it costs too much or is already owned. */
+export function buy(c: Campaign, id: ImprovementId): boolean {
+  if (!improvementsOf(c).some((offer) => offer.id === id && offer.buyable)) return false;
+  c.improvements.push(id);
+  return true;
+}

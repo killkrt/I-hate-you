@@ -1,7 +1,8 @@
 import { isTravelling, lightRadius, type Forecast } from '../sim/cart.ts';
-import { fireToSpend, villagesOf, type Campaign, type Destination, type VillageId } from '../sim/campaign.ts';
+import { fireToSpend, improvementsOf, villagesOf, type Campaign, type Destination, type Offer, type VillageId } from '../sim/campaign.ts';
 import { CFG } from '../sim/config.ts';
 import { canSpend } from '../sim/fire.ts';
+import { torchSize, type ImprovementId } from '../sim/improvements.ts';
 import { deliveredFire } from '../sim/journey.ts';
 import { groundAt, heightAt } from '../sim/road.ts';
 import type { ActionTarget, GameEvent, Journey, LossCause } from '../sim/types.ts';
@@ -30,10 +31,6 @@ export class Hud {
   private messageTime = 0;
   private roadTime = 0;
 
-  constructor() {
-    for (let i = 0; i < CFG.TORCH_MAX; i++) this.torch.append(document.createElement('i'));
-  }
-
   say(text: string, seconds = 3): void {
     this.message.textContent = text;
     this.message.classList.add('on');
@@ -55,6 +52,8 @@ export class Hud {
     const load = Math.max(1, deliveredFire(j));
     setText(this.loadValue, String(j.load > 0 ? load : 0));
     this.load.classList.toggle('low', j.load < 8);
+    while (this.torch.childElementCount < torchSize(j)) this.torch.append(document.createElement('i'));
+    while (this.torch.childElementCount > torchSize(j)) this.torch.lastElementChild!.remove();
     [...this.torch.children].forEach((flame, i) => {
       const full = `${Math.round(Math.min(1, Math.max(0, j.bearer.torch - i)) * 10) * 10}%`;
       const style = (flame as HTMLElement).style;
@@ -181,13 +180,13 @@ export class Screens {
     this.show(`<h1>${question}</h1><p>${consequence}</p>`, [no, yes], no[1]);
   }
 
-  /** Between Journeys: the Villages, what they hold and where to go next. */
-  campaign(c: Campaign, refused: boolean, go: (id: VillageId) => void, erase: () => void): void {
+  /** Between Journeys: the Villages, what they hold, where to go next and what the Fire can buy. */
+  campaign(c: Campaign, refused: boolean, go: (id: VillageId) => void, buy: (id: ImprovementId) => void, erase: () => void, bought?: ImprovementId): void {
     const villages = villagesOf(c), endOfRoad = villages.filter((v) => v.id).at(-1)!.lit;
     const line = endOfRoad ? `The Road to ${villages.at(-1)!.name} is still dark.` : 'Choose the Village to bring the Fire to.';
     this.show(`<h1>The Campaign</h1>${refused ? '<p class="warning">This browser refuses to save: your progress will not be kept.</p>' : ''}
-      <p>${line}</p><div class="villages"></div><p><b>${fireToSpend(c)}</b> Fire to spend</p>`,
-      villages.some((v) => v.lit) ? [['Erase the Campaign', erase]] : []);
+      <p>${line}</p><div class="villages"></div><p><b>${fireToSpend(c)}</b> Fire to spend. An Improvement is yours for good.</p><div class="improvements"></div>`,
+      villages.some((v) => v.lit) || c.improvements.length ? [['Erase the Campaign', erase]] : []);
     this.root.querySelector('.actions')!.classList.add('quiet');
     const row = this.root.querySelector('.villages')!;
     villages.forEach((v, i) => {
@@ -195,7 +194,16 @@ export class Screens {
       button.classList.toggle('lit', v.lit);
       button.disabled = !v.open;
     });
-    [...row.querySelectorAll<HTMLButtonElement>('button:enabled')].at(-1)?.focus({ preventScroll: true }); // the furthest one
+    const shop = this.root.querySelector('.improvements')!;
+    for (const offer of improvementsOf(c)) {
+      const button = addButton(shop, `<strong>${offer.name}</strong><span>${offer.effect}</span><em>${priceLine(offer)}</em>`, () => { if (offer.buyable) buy(offer.id); });
+      button.classList.toggle('owned', offer.owned);
+      button.disabled = !offer.owned && !offer.buyable;
+      if (offer.id === bought) button.dataset.bought = '';
+    }
+    // The furthest Village; after a purchase the choice stays there, so that a second press does nothing.
+    const chosen = shop.querySelector<HTMLButtonElement>('[data-bought]') ?? [...row.querySelectorAll<HTMLButtonElement>('button:enabled')].at(-1);
+    chosen?.focus({ preventScroll: true });
   }
 
   title(touch: boolean, begin: () => void): void {
@@ -231,6 +239,8 @@ function villageLine(v: Destination, before: Destination | undefined): string {
   if (v.open) return 'Waiting in the dark';
   return v.id ? `Closed until ${before?.name} is lit` : 'Not reachable yet';
 }
+
+const priceLine = (o: Offer): string => (o.owned ? 'Yours' : `${o.price} Fire`);
 
 const keys = (): string => `<div class="keys">${[
   ['A D', 'Walk'], ['J', 'Strike'], ['K', 'Burst'], ['L', 'Throw'], ['Space', 'Act on the nearest thing'],

@@ -1,6 +1,7 @@
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { CFG } from '../src/sim/config.ts';
+import { IMPROVEMENTS, type ImprovementId } from '../src/sim/improvements.ts';
 import { createJourney, deliveredFire, step } from '../src/sim/journey.ts';
 import { groundAt, prominenceAt, type Ground } from '../src/sim/road.ts';
 import type { Journey, LossCause } from '../src/sim/types.ts';
@@ -9,9 +10,10 @@ import { createBot, STYLES } from './bot.ts';
 
 // Plays many Journeys with scripted players and prints how they went.
 // Each style runs in its own thread, leaving two cores free.
-// Usage: npm run balance -- [village] [journeys per style] [SETTING=value ...]
+// Usage: npm run balance -- [village] [improvement ...] [journeys per style] [SETTING=value ...]
 // e.g.   npm run balance -- hollowmere 100 STRIKE.cost=0.3 hollowmere.emberDrop=0.2 hollowmere.nights.2.to=6
-// Without a Village it plays Ashford. A setting is a number of config.ts, or of
+//        npm run balance -- hollowmere barricades torch
+// Without a Village it plays Ashford, and only with the Improvements it is given. A setting is a number of config.ts, or of
 // villages.ts when it starts with a Village.
 // Minutes, nights and delivered describe the Journeys that arrive; the other
 // columns are averages over all of them.
@@ -19,7 +21,7 @@ import { createBot, STYLES } from './bot.ts';
 // ground of the Road and in its deepest Hollow, to show what the Camp site is worth.
 
 /** What the command line asks for. */
-interface Order { village: keyof typeof VILLAGES; runs: number; settings: string[] }
+interface Order { village: keyof typeof VILLAGES; improvements: ImprovementId[]; runs: number; settings: string[] }
 /** How one Night went. */
 interface NightCost { fire: number; followers: number; out: boolean }
 
@@ -31,11 +33,12 @@ const cell = (v: string | number, width = 9): string => String(typeof v === 'num
 
 /** The words of the command line, in any order. */
 function readOrder(words: string[]): Order {
-  const order: Order = { village: 'ashford', runs: 60, settings: [] };
+  const order: Order = { village: 'ashford', improvements: [], runs: 60, settings: [] };
   for (const word of words) {
     if (word.includes('=')) order.settings.push(word);
     else if (Object.hasOwn(VILLAGES, word)) order.village = word as Order['village'];
-    else if (Number.isNaN(Number(word))) throw new Error(`no Village called ${word}`);
+    else if (Object.hasOwn(IMPROVEMENTS, word)) order.improvements.push(word as ImprovementId);
+    else if (Number.isNaN(Number(word))) throw new Error(`no Village or Improvement called ${word}`);
     else if (Number(word) >= 1) order.runs = Math.floor(Number(word));
     else throw new Error(`it takes at least one Journey per style, not ${word}`);
   }
@@ -51,11 +54,11 @@ function applySettings(settings: string[]): void {
   }
 }
 
-function report(name: string, { village, runs }: Order): string {
+function report(name: string, { village, improvements, runs }: Order): string {
   const ends: Journey[] = [], lostOn: Record<number, number> = {};
   const camps: Record<Ground, number> = { high: 0, level: 0, hollow: 0 };
   for (let seed = 1; seed <= runs; seed++) {
-    const j = createJourney(seed * 7919, VILLAGES[village]), bot = createBot(STYLES[name]);
+    const j = createJourney(seed * 7919, VILLAGES[village], improvements), bot = createBot(STYLES[name]);
     while (j.outcome === 'travelling' && j.time < 3600) {
       step(j, bot(j));
       if (j.events.some((e) => e.type === 'nightfall')) camps[groundAt(j.road, j.cart.x)]++;
@@ -85,14 +88,14 @@ function campAt(j: Journey, x: number): Journey {
 }
 
 /** The same Nights, with the same Caravans, on the highest ground of the Road and in its deepest Hollow. */
-function compareCamps({ village, runs }: Order): string {
+function compareCamps({ village, improvements, runs }: Order): string {
   const { road } = VILLAGES[village], style = STYLES[CAMPER];
   const places = Array.from({ length: Math.floor(road.length / 5) }, (_, i) => i * 5);
   const most = (sign: number): number => places.reduce((best, x) => (sign * prominenceAt(road, x) > sign * prominenceAt(road, best) ? x : best));
   const grounds = { 'High ground': most(1), Hollow: most(-1) };
   const nights: Array<Record<keyof typeof grounds, NightCost[]>> = []; // by Night, counted from 1
   for (let seed = 1; seed <= runs; seed++) {
-    const j = createJourney(seed * 7919, VILLAGES[village]), bot = createBot(style);
+    const j = createJourney(seed * 7919, VILLAGES[village], improvements), bot = createBot(style);
     while (j.outcome === 'travelling' && j.time < 3600) {
       step(j, bot(j));
       if (!j.events.some((e) => e.type === 'nightfall')) continue;
@@ -132,7 +135,8 @@ if (isMainThread) {
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, Math.min(names.length, availableParallelism() - 2)) }, lane));
-  console.log(`${VILLAGES[order.village].name}, ${order.runs} Journeys per style`);
+  const owned = [...new Set(order.improvements)].map((id) => IMPROVEMENTS[id].name);
+  console.log(`${VILLAGES[order.village].name}, ${order.runs} Journeys per style, ${owned.length ? `with ${owned.join(' and ')}` : 'no Improvements'}`);
   console.log(['style'.padEnd(14), ...['arrive %', 'minutes', 'nights', 'delivered', 'falls', 'gathered', ...CAUSES].map((h) => cell(h))].join(' '));
   console.log(rows.join('\n'));
 } else {

@@ -1,9 +1,10 @@
 import { loadPictures } from './render/art.ts';
 import { Scene } from './render/scene.ts';
 import { CampaignSave } from './save.ts';
-import { createCampaign, recordJourney, VILLAGE_IDS, type VillageId } from './sim/campaign.ts';
+import { buy, createCampaign, recordJourney, VILLAGE_IDS, type VillageId } from './sim/campaign.ts';
 import { forecast, type Forecast } from './sim/cart.ts';
 import { DT } from './sim/config.ts';
+import { IMPROVEMENT_IDS, type ImprovementId } from './sim/improvements.ts';
 import { createJourney, step } from './sim/journey.ts';
 import { NO_INPUT, type Input, type Journey } from './sim/types.ts';
 import { VILLAGES } from './sim/villages.ts';
@@ -23,6 +24,7 @@ let ahead: Forecast = forecast(journey);
 let mode: 'title' | 'campaign' | 'playing' | 'paused' | 'ending' | 'over' = 'title';
 let endingTime = 0;
 let player: ((j: Journey) => Input) | null = null; // a scripted player, during development only
+let trial: ImprovementId[] | null = null; // Improvements to try without buying them, during development only
 let speed = 1;
 
 const controls = new Controls(touchLayer), hud = new Hud(), screens = new Screens();
@@ -49,7 +51,8 @@ const isPlaying = (): boolean => mode === 'playing';
 function newSeed(): number { return (Math.random() * 2 ** 31) | 0; }
 
 function begin(seed = newSeed()): void {
-  journey = createJourney(seed, VILLAGES[village]);
+  campaign = save.latest(campaign); // another tab may have bought something
+  journey = createJourney(seed, VILLAGES[village], trial ?? campaign.improvements);
   ahead = forecast(journey);
   scene.reset(journey);
   controls.release();
@@ -57,21 +60,26 @@ function begin(seed = newSeed()): void {
   mode = 'playing';
   showControls();
 }
-function showCampaign(): void {
+function showCampaign(bought?: ImprovementId): void {
   mode = 'campaign';
   controls.release();
-  screens.campaign(campaign, save.refused, (id) => { village = id; begin(); }, askToErase);
+  screens.campaign(campaign, save.refused, (id) => { village = id; begin(); }, purchase, askToErase, bought);
   showControls();
 }
+function purchase(id: ImprovementId): void {
+  campaign = save.latest(campaign);
+  if (buy(campaign, id)) save.store(campaign);
+  showCampaign(id);
+}
 function askToErase(): void {
-  screens.confirm('Erase the Campaign?', 'Every result will be lost, and only Ashford will be open.', ['Keep it', showCampaign], ['Erase', () => {
+  screens.confirm('Erase the Campaign?', 'Every result and Improvement will be lost, and only Ashford will be open.', ['Keep it', () => showCampaign()], ['Erase', () => {
     campaign = createCampaign();
     save.store(campaign);
     showCampaign();
   }]);
 }
 function askToLeave(): void {
-  screens.confirm('Leave the Journey?', 'It will be given up, and its Fire with it.', ['Stay', showPause], ['Leave', showCampaign]);
+  screens.confirm('Leave the Journey?', 'It will be given up, and its Fire with it.', ['Stay', showPause], ['Leave', () => showCampaign()]);
 }
 function showControls(): void {
   document.body.classList.toggle('touch', touch);
@@ -138,7 +146,7 @@ function frame(now: number): void {
     endingTime -= elapsed;
     if (endingTime <= 0) {
       mode = 'over';
-      screens.end(journey, () => begin(), showCampaign);
+      screens.end(journey, () => begin(), () => showCampaign());
       showControls();
     }
   }
@@ -161,17 +169,18 @@ function watchSpeed(elapsed: number): void {
   if (slowTime >= 3) { slowTime = 0; scene.save(); }
 }
 
-screens.title(touch, showCampaign);
+screens.title(touch, () => showCampaign());
 showControls();
 requestAnimationFrame(frame);
 
 if (import.meta.env.DEV) {
-  // Development only: #village=hollowmere&seed=1&bot=skilled&skip=120&speed=4
+  // Development only: #village=hollowmere&seed=1&bot=skilled&skip=120&speed=4&improvements=torch,barricades
   const options = new URLSearchParams(location.hash.slice(1));
   const chosen = VILLAGE_IDS.find((id) => id === options.get('village'));
   if (chosen) village = chosen;
   const { createBot, STYLES } = await import('../tools/bot.ts');
   if (options.has('bot')) player = createBot(STYLES[options.get('bot')!] ?? STYLES.skilled);
+  if (options.has('improvements')) trial = IMPROVEMENT_IDS.filter((id) => options.get('improvements')!.split(',').includes(id));
   speed = Number(options.get('speed') ?? 1);
   if (options.has('seed') || options.has('bot')) begin(Number(options.get('seed') ?? 1));
   else if (chosen) begin();

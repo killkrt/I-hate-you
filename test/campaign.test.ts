@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createCampaign, fireToSpend, recordJourney, VILLAGE_IDS, villagesOf, type Campaign, type VillageId } from '../src/sim/campaign.ts';
+import { buy, createCampaign, fireToSpend, improvementsOf, recordJourney, VILLAGE_IDS, villagesOf, type Campaign, type VillageId } from '../src/sim/campaign.ts';
 import { createJourney } from '../src/sim/journey.ts';
+import { IMPROVEMENT_IDS } from '../src/sim/improvements.ts';
 import type { Journey } from '../src/sim/types.ts';
 import { VILLAGES, type Village } from '../src/sim/villages.ts';
 import { testEachVillage } from './helpers.ts';
@@ -74,4 +75,50 @@ test('the Fire to spend is the best result of each Village, added up', () => {
   end(c, 'ashford', 'arrived', 18); // only the difference is gained
   end(c, 'hollowmere', 'arrived', 4);
   assert.equal(fireToSpend(c), 27);
+});
+
+/** What the screen offers: [name, price, already owned, can be bought now]. */
+const offers = (c: Campaign) => improvementsOf(c).map((i) => [i.name, i.price, i.owned, i.buyable]);
+
+test('buying an Improvement lowers the Fire to spend by its price', () => {
+  const c = createCampaign();
+  end(c, 'ashford', 'arrived', 20);
+  assert.deepEqual(offers(c), [['Sturdier barricades', 8, false, true], ['Larger Torch', 8, false, true]]);
+  assert.equal(buy(c, 'torch'), true);
+  assert.equal(fireToSpend(c), 12);
+  assert.deepEqual(offers(c), [['Sturdier barricades', 8, false, true], ['Larger Torch', 8, true, false]]);
+});
+
+test('a purchase that costs too much is refused, one that takes the last Fire is not', () => {
+  const c = createCampaign();
+  end(c, 'ashford', 'arrived', 7);
+  assert.equal(improvementsOf(c)[0].buyable, false);
+  assert.equal(buy(c, 'barricades'), false);
+  assert.deepEqual(c.improvements, []);
+  assert.equal(fireToSpend(c), 7);
+  end(c, 'ashford', 'arrived', 8);
+  assert.equal(buy(c, 'barricades'), true);
+  assert.equal(fireToSpend(c), 0);
+});
+
+test('an Improvement already owned cannot be bought again', () => {
+  const c = createCampaign();
+  end(c, 'ashford', 'arrived', 40);
+  buy(c, 'torch');
+  assert.equal(buy(c, 'torch'), false);
+  assert.deepEqual(c.improvements, ['torch']);
+  assert.equal(fireToSpend(c), 32);
+});
+
+test('after a purchase a better result still adds just the difference', () => {
+  const c = createCampaign();
+  end(c, 'ashford', 'arrived', 16);
+  buy(c, 'torch');
+  end(c, 'ashford', 'arrived', 19);
+  assert.equal(fireToSpend(c), 11);
+});
+
+test('the Fire to spend is never below zero, even if the prices have gone up since', () => {
+  const c = { ...createCampaign(), improvements: [...IMPROVEMENT_IDS] };
+  assert.equal(fireToSpend(c), 0);
 });

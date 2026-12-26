@@ -1,4 +1,5 @@
 import { createCampaign, VILLAGE_IDS, type Campaign } from './sim/campaign.ts';
+import { IMPROVEMENT_IDS } from './sim/improvements.ts';
 
 const KEY = 'i-hate-you.campaign';
 
@@ -35,14 +36,16 @@ export class CampaignSave {
   }
 }
 
-/** Keeps every result that makes sense and drops the rest. */
+/** Keeps every result and Improvement that makes sense and drops the rest. */
 function restore(text: string | null): Campaign {
   const campaign = createCampaign();
-  let saved: { best?: Record<string, unknown> | null } | null = null;
+  let saved: { best?: Record<string, unknown> | null; improvements?: unknown } | null = null;
   try { saved = JSON.parse(text ?? 'null'); } catch { /* damaged: start again */ }
   for (const id of VILLAGE_IDS) {
     const fire = saved?.best?.[id];
     if (typeof fire === 'number' && Number.isSafeInteger(fire) && fire >= 0) campaign.best[id] = fire;
   }
+  const owned: unknown = saved?.improvements;
+  if (Array.isArray(owned)) campaign.improvements = IMPROVEMENT_IDS.filter((id) => owned.includes(id));
   return campaign;
 }
