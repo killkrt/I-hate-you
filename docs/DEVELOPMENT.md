@@ -16,6 +16,12 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md). The design is in [C
 | `npm run art` | Makes all the pictures again; needs Blender 5. Only for changing the art: the pictures are in the repository |
 | `npm run art -- cart rock0` | Makes only these pictures again |
 
+## Publishing
+
+Every push to `main` runs the tests, builds the game and publishes it at <https://killkrt.github.io/I-hate-you/> (`.github/workflows/pages.yml`). It can also be started by hand from the *Actions* tab on GitHub.
+
+This needs two settings on GitHub: *General → Default branch* set to `main`, and *Pages → Source* set to *GitHub Actions*.
+
 ## How the code is split
 
 | Folder | Role |
