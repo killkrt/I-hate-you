@@ -1,4 +1,5 @@
-// Every number that shapes the game. Distances are world units (a person is
+// Every number that is the same on every Journey; what changes from Village to
+// Village is in villages.ts. Distances are world units (a person is
 // about 24 tall), times are seconds, and every cost or loss is an amount of Fire.
 
 export const DT = 1 / 60; // the simulation always advances by this step
@@ -7,8 +8,6 @@ export const CFG = {
   DAY: 90,
   NIGHT: 100,
   LAST_WAVE_BEFORE_DAWN: 14,
-
-  START_LOAD: 30,
 
   // ---- Cart
   CART_SPEED_LIGHT: 10,
@@ -74,13 +73,6 @@ export const CFG = {
   SPAWN_SPREAD: 75,
   LURKER_WAKE_CART: 78,
   LURKER_WAKE_BEARER: 36,
-  EMBER_DROP: 0.2,
 
-  // A wave comes from BOTH sides every `gap` seconds; its size per side grows during the Night
-  NIGHTS: [
-    { gap: 13, from: 1, to: 3, thief: 0, brute: 0 },
-    { gap: 12, from: 2, to: 5, thief: 0.2, brute: 0.1 },
-    { gap: 11, from: 3, to: 8, thief: 0.22, brute: 0.18 },
-  ],
-  LATE_NIGHT_EXTRA: 2, // added per side for each Night past the last one listed
+  LATE_NIGHT_EXTRA: 2, // Shades added per side for each Night past the last one the Village lists
 };

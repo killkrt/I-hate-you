@@ -2,14 +2,14 @@ import { checkFall, updateBearer, updateThrown } from './bearer.ts';
 import { cartSpeed, isTravelling } from './cart.ts';
 import { CFG, DT } from './config.ts';
 import { removeDeadFollowers, updateFollowers } from './followers.ts';
-import { FIRST_ROAD, type Road } from './road.ts';
-import { burnShades, random, updateShades, updateWaves, wakeLurkers } from './shades.ts';
+import { burnShades, random, updateLoneShades, updateShades, updateWaves, wakeLurkers } from './shades.ts';
 import type { FollowerKind, Input, Journey, Thing } from './types.ts';
+import { VILLAGES, type Village } from './villages.ts';
 
-export function createJourney(seed: number, road: Road = FIRST_ROAD): Journey {
+export function createJourney(seed: number, village: Village = VILLAGES.ashford): Journey {
   const j: Journey = {
-    road, seed, nextId: 1, time: 0, outcome: 'travelling', day: 1, phase: 'day', clock: 0, waveIn: 0,
-    load: CFG.START_LOAD,
+    village, road: village.road, seed, nextId: 1, time: 0, outcome: 'travelling', day: 1, phase: 'day', clock: 0, waveIn: 0,
+    load: village.startLoad,
     cart: { x: 56, stoke: 0, camped: false },
     bearer: {
       x: 88, face: 1, torch: CFG.TORCH_MAX, fallen: 0, mercy: 0, moving: false,
@@ -18,7 +18,7 @@ export function createJourney(seed: number, road: Road = FIRST_ROAD): Journey {
     things: [], followers: [], shades: [], barricades: [], thrown: [],
     target: null, work: { target: null, time: 0, spent: false },
     events: [],
-    gathered: CFG.START_LOAD + CFG.TORCH_MAX,
+    gathered: village.startLoad + CFG.TORCH_MAX,
     losses: { hired: 0, built: 0, stoked: 0, moves: 0, struck: 0, dark: 0, falls: 0, stolen: 0 },
     tally: { shades: 0, falls: 0, followersLost: 0 },
   };
@@ -63,6 +63,7 @@ export function step(j: Journey, input: Input): void {
   updateThrown(j, DT);
   wakeLurkers(j);
   updateWaves(j, DT);
+  updateLoneShades(j, DT);
   updateFollowers(j, DT);
   updateShades(j, DT);
   removeDeadFollowers(j);

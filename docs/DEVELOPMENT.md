@@ -34,7 +34,7 @@ This needs two settings on GitHub: *General → Default branch* set to `main`, a
 | `tools/art/` | Models of everything that is drawn, as Python scripts for Blender |
 | `prototype/` | The two throwaway prototypes, kept for reference |
 
-- Every number that shapes the game is in `src/sim/config.ts`.
+- A Village's own numbers are in `src/sim/villages.ts`: starting Load, Ember drops, Nights and their Shades, and its Road. Every number that is the same everywhere is in `src/sim/config.ts`.
 - Fire enters or leaves a Journey only through `src/sim/fire.ts` and a Fall, and every loss is recorded with its cause. A test checks that gathered Fire always equals Load + Torch + losses.
 - The simulation reports what happened as events; graphics react to them, and sound can use the same events later.
 
@@ -63,7 +63,9 @@ Small screens load the pictures at half size. If the game stays under 48 fps, it
 Try a number without editing the code:
 
 ```
-npm run balance -- 100 STRIKE.cost=0.3 EMBER_DROP=0.1
+npm run balance -- 100 STRIKE.cost=0.3 ashford.emberDrop=0.2 ashford.nights.2.to=6
 ```
+
+A Village's own numbers start with its name; lists count from 0, so `nights.2` is the third Night.
 
 During development the page accepts options after `#`, for example `#seed=1&bot=skilled&skip=120&speed=4`. `bot` lets a scripted player play, `skip` jumps ahead by that many seconds.

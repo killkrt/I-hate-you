@@ -3,19 +3,9 @@ import { clamp } from './math.ts';
 
 /** The fixed shape of a Road: the same on every attempt, so that it can be learned. */
 export interface Road {
-  name: string;
   length: number; // where the Village begins
   points: ReadonlyArray<readonly [x: number, height: number]>;
 }
-
-export const FIRST_ROAD: Road = {
-  name: 'The First Village',
-  length: 2400,
-  points: [
-    [130, 0], [300, 14], [430, 6], [620, 34], [800, 4], [980, 30], [1130, 12], [1330, 42],
-    [1540, 2], [1700, 26], [1830, 14], [2040, 40], [2230, 8], [2350, 3],
-  ],
-};
 
 export function heightAt(road: Road, x: number): number {
   const P = road.points;

@@ -152,7 +152,7 @@ The prototype predates several decisions and differs from this concept: it has a
 
 ## What the first Journey showed
 
-The core Journey (branch `milestone-core-journey`, 2026-12-26) plays the agreed rules, without Sites, Weather, Campaign and sound. With the costs of the prototype almost every Journey collapsed: 2 or 3 arrivals in 100, even with good play. The costs were lowered, and `npm run balance` now gives:
+The core Journey (branch `milestone-core-journey`, 2026-12-26) plays the agreed rules, without Sites, Weather, Campaign and sound. With the costs of the prototype almost every Journey collapsed: 2 or 3 arrivals in 100, even with good play. The costs were lowered, and `npm run balance` then gave:
 
 | Scripted player | Arrives | Delivers |
 |---|---|---|
@@ -172,6 +172,8 @@ Taking the regular Brutes out of Ashford made spending pointless, so Ashford als
 | Before, with regular Brutes (200 Journeys) | 82% | 26% | 18 Fire |
 | One Brute on the third Night, nothing else changed | 97% | 97% | 36 Fire |
 | One Brute, start with 20 Fire instead of 30, Shades leave half as many Embers | 95% | 52% | 16 Fire |
+
+The trial sent that Brute on every Night from the third on. With the real rule, the third Night only, 400 Journeys per player gave: average arrives 94% and delivers 15 Fire, never spends arrives 55%.
 
 ## Open risks
 

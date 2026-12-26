@@ -3,10 +3,14 @@ import { test } from 'node:test';
 import { forecast, lightRadius } from '../src/sim/cart.ts';
 import { CFG } from '../src/sim/config.ts';
 import { createJourney, step } from '../src/sim/journey.ts';
-import { cartSpeedAt, FIRST_ROAD, groundAt } from '../src/sim/road.ts';
+import { cartSpeedAt, groundAt } from '../src/sim/road.ts';
 import { spawnShade } from '../src/sim/shades.ts';
+import { NO_INPUT } from '../src/sim/types.ts';
+import { VILLAGES } from '../src/sim/villages.ts';
 import { createBot, STYLES } from '../tools/bot.ts';
 import { emptyJourney, has, hold } from './helpers.ts';
+
+const ASHFORD = VILLAGES.ashford;
 
 test('all Fire is accounted for: gathered = Load + Torch + losses', () => {
   for (const name of ['skilled', 'never spends', 'does nothing']) {
@@ -40,12 +44,12 @@ test('Fire never drains by itself', () => {
   const j = emptyJourney();
   j.cart.camped = true; // so that the Bearer stays in the light
   hold(j, 60);
-  assert.equal(j.load + j.bearer.torch, CFG.START_LOAD + CFG.TORCH_MAX);
+  assert.equal(j.load + j.bearer.torch, j.village.startLoad + CFG.TORCH_MAX);
 });
 
 test('a heavy Load slows the Cart, most of all uphill', () => {
   const flat = 0, climb = 540;
-  const loss = (x: number) => 1 - cartSpeedAt(FIRST_ROAD, x, 60) / cartSpeedAt(FIRST_ROAD, x, 5);
+  const loss = (x: number) => 1 - cartSpeedAt(ASHFORD.road, x, 60) / cartSpeedAt(ASHFORD.road, x, 5);
   assert.ok(loss(flat) > 0.1);
   assert.ok(loss(climb) > loss(flat) + 0.05);
 });
@@ -57,8 +61,8 @@ test('a heavier Load means at least as many Nights', () => {
 
 test('the light reaches further from High ground than from a Hollow', () => {
   const at = (x: number) => { const j = emptyJourney(); j.cart.x = x; return lightRadius(j); };
-  assert.equal(groundAt(FIRST_ROAD, 1330), 'high');
-  assert.equal(groundAt(FIRST_ROAD, 1540), 'hollow');
+  assert.equal(groundAt(ASHFORD.road, 1330), 'high');
+  assert.equal(groundAt(ASHFORD.road, 1540), 'hollow');
   assert.ok(at(1330) > at(1540) + 30);
 });
 
@@ -83,6 +87,32 @@ test('waves come from both sides', () => {
   j.phase = 'night';
   hold(j, 1);
   assert.ok(j.shades.some((s) => s.x < j.cart.x) && j.shades.some((s) => s.x > j.cart.x));
+});
+
+test('Ashford sets out with 20 Fire', () => {
+  assert.equal(createJourney(1, ASHFORD).load, 20);
+});
+
+test('in Ashford one Brute comes on the third Night, and none on the others', () => {
+  const sides = new Set<number>();
+  for (let seed = 1; seed <= 12; seed++) {
+    const j = emptyJourney(seed), brutes = new Map<number, { night: number; clock: number }>();
+    j.cart.camped = true;
+    while (j.day <= 5) {
+      j.load = 500; // enough to outlast every Night
+      if (j.phase === 'day') j.clock = Math.max(j.clock, CFG.DAY - 1);
+      step(j, NO_INPUT);
+      for (const s of j.shades) {
+        if (s.kind !== 'brute' || brutes.has(s.id)) continue;
+        brutes.set(s.id, { night: j.day, clock: j.clock });
+        sides.add(Math.sign(s.x - j.cart.x));
+      }
+    }
+    const came = [...brutes.values()];
+    assert.deepEqual(came.map((b) => b.night), [3], `seed ${seed}`);
+    assert.ok(Math.abs(came[0].clock - 40) < 0.1);
+  }
+  assert.equal(sides.size, 2, 'it can come from either side');
 });
 
 test('the Journey is lost when Shades take the last Fire', () => {

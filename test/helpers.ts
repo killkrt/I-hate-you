@@ -3,8 +3,8 @@ import { DT } from '../src/sim/config.ts';
 import { NO_INPUT, type GameEvent, type Input, type Journey } from '../src/sim/types.ts';
 
 /** A Journey on an empty Road, to test one rule at a time. */
-export function emptyJourney(): Journey {
-  const j = createJourney(1);
+export function emptyJourney(seed = 1): Journey {
+  const j = createJourney(seed);
   j.things = [];
   return j;
 }

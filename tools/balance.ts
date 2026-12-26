@@ -4,12 +4,14 @@ import { CFG } from '../src/sim/config.ts';
 import { createJourney, deliveredFire, step } from '../src/sim/journey.ts';
 import { groundAt } from '../src/sim/road.ts';
 import type { Journey, LossCause } from '../src/sim/types.ts';
+import { VILLAGES } from '../src/sim/villages.ts';
 import { createBot, STYLES } from './bot.ts';
 
 // Plays many Journeys with scripted players and prints how they went.
 // Each style runs in its own thread, leaving two cores free.
 // Usage: npm run balance -- [journeys per style] [SETTING=value ...]
-// e.g.   npm run balance -- 100 STRIKE.cost=0.3 EMBER_DROP=0.2
+// e.g.   npm run balance -- 100 STRIKE.cost=0.3 ashford.emberDrop=0.2 ashford.nights.2.to=6
+// A setting is a number of config.ts, or of villages.ts when it starts with a Village.
 
 const CAUSES: LossCause[] = ['hired', 'built', 'stoked', 'moves', 'struck', 'dark', 'falls', 'stolen'];
 const mean = (v: number[]): number => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0);
@@ -18,7 +20,7 @@ const cell = (v: string | number, width = 9): string => String(typeof v === 'num
 function applySettings(settings: string[]): void {
   for (const setting of settings) {
     const [path, value] = setting.split('='), keys = path.split('.'), last = keys.pop()!;
-    const holder = keys.reduce<any>((o, k) => o?.[k], CFG);
+    const holder = keys.reduce<any>((o, k) => o?.[k], keys[0] in VILLAGES ? VILLAGES : CFG);
     if (typeof holder?.[last] !== 'number') throw new Error(`no numeric setting called ${path}`);
     holder[last] = Number(value);
   }

@@ -12,7 +12,7 @@ test('every Move is paid from the Torch, not from the Load', () => {
     spawnShade(j, 'brute', 660);
     hold(j, 1 / 60, { [move]: true });
     assert.ok(Math.abs(j.losses.moves - cost) < 1e-9, move);
-    assert.equal(j.load, CFG.START_LOAD);
+    assert.equal(j.load, j.village.startLoad);
   }
 });
 
@@ -44,7 +44,7 @@ test('the Torch burns outside the light and refills near the Cart from the Load'
   j.bearer.x = j.cart.x;
   hold(j, 2);
   assert.ok(Math.abs(j.bearer.torch - CFG.TORCH_MAX) < 1e-6);
-  assert.ok(j.load < CFG.START_LOAD);
+  assert.ok(j.load < j.village.startLoad);
 });
 
 test('refilling never takes the last Fire', () => {

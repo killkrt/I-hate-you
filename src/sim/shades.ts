@@ -28,7 +28,7 @@ export function hurtShade(j: Journey, s: Shade, damage: number, dir: number, pus
   if (s.hp > 0) return;
   j.tally.shades++;
   j.events.push({ type: 'shadeDies', x: s.x, kind: s.kind });
-  dropEmber(j, s.x, s.loot > 0 ? s.loot : random(j) < CFG.EMBER_DROP ? 1 : 0);
+  dropEmber(j, s.x, s.loot > 0 ? s.loot : random(j) < j.village.emberDrop ? 1 : 0);
 }
 
 /** At dawn every Shade burns away; whatever a Thief was carrying falls to the ground. */
@@ -40,19 +40,32 @@ export function burnShades(j: Journey): void {
   j.shades = [];
 }
 
+/** A Shade walks in from beyond the light, on the given side of the Cart. */
+function spawnFromDark(j: Journey, kind: ShadeKind, side: number): void {
+  spawnShade(j, kind, j.cart.x + side * (CFG.SPAWN_MIN + random(j) * CFG.SPAWN_SPREAD));
+}
+
 export function updateWaves(j: Journey, dt: number): void {
   const lastWave = CFG.NIGHT - CFG.LAST_WAVE_BEFORE_DAWN;
   if (j.phase !== 'night' || j.clock > lastWave) return;
   j.waveIn -= dt;
   if (j.waveIn > 0) return;
-  const listed = CFG.NIGHTS.length, night = CFG.NIGHTS[Math.min(j.day, listed) - 1];
+  const { nights } = j.village, listed = nights.length, night = nights[Math.min(j.day, listed) - 1];
   j.waveIn = night.gap;
   const size = Math.round(lerp(night.from, night.to, j.clock / lastWave)) + Math.max(0, j.day - listed) * CFG.LATE_NIGHT_EXTRA;
   for (const side of [-1, 1]) {
     for (let i = 0; i < size; i++) {
       const r = random(j), kind = r < night.brute ? 'brute' : r < night.brute + night.thief ? 'thief' : 'prowler';
-      spawnShade(j, kind, j.cart.x + side * (CFG.SPAWN_MIN + random(j) * CFG.SPAWN_SPREAD));
+      spawnFromDark(j, kind, side);
     }
+  }
+}
+
+export function updateLoneShades(j: Journey, dt: number): void {
+  if (j.phase !== 'night') return;
+  const steps = (seconds: number): number => Math.round(seconds / dt); // whole steps, so that it comes exactly once
+  for (const lone of j.village.loneShades) {
+    if (lone.night === j.day && steps(lone.at) === steps(j.clock)) spawnFromDark(j, lone.kind, random(j) < 0.5 ? -1 : 1);
   }
 }
 

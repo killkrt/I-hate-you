@@ -55,7 +55,7 @@ test('one press does one thing', () => {
   j.things = [{ id: 901, kind: 'wood', x: 600 }, { id: 902, kind: 'wood', x: 603 }];
   hold(j, 6, { action: true });
   assert.equal(j.things.length, 1);
-  assert.equal(j.load, CFG.START_LOAD + CFG.WOOD_FIRE);
+  assert.equal(j.load, j.village.startLoad + CFG.WOOD_FIRE);
 });
 
 test('hiring is refused when it would put the Fire out', () => {

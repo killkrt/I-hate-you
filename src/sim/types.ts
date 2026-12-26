@@ -1,4 +1,5 @@
 import type { Road } from './road.ts';
+import type { Village } from './villages.ts';
 
 export type Side = -1 | 1;
 export type FollowerKind = 'guard' | 'slinger';
@@ -106,7 +107,8 @@ export type GameEvent =
   | { type: 'lost' };
 
 export interface Journey {
-  road: Road;
+  village: Village;
+  road: Road; // the Village's
   seed: number;
   nextId: number;
   time: number;

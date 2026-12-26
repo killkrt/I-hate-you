@@ -1,6 +1,6 @@
 # 01 — Ashford with its own numbers
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: none
 Spec: `.scratch/mini-campaign/spec.md`
 
@@ -12,8 +12,12 @@ The trial behind the numbers in the spec sent the single Brute on every Night fr
 
 ## Done when
 
-- [ ] The Journey plays with Ashford's values, and its Road is unchanged
-- [ ] A test checks that exactly one Brute comes on the third Night and none on the others
-- [ ] `npm run balance` can still change any number from the command line, the Village's own included
-- [ ] With at least 100 Journeys per player: average arrives about 95%, never spends about 50%
-- [ ] `docs/DEVELOPMENT.md` says where a Village's numbers live
+- [x] The Journey plays with Ashford's values, and its Road is unchanged
+- [x] A test checks that exactly one Brute comes on the third Night and none on the others
+- [x] `npm run balance` can still change any number from the command line, the Village's own included
+- [x] With at least 100 Journeys per player: average arrives about 95%, never spends about 50%
+- [x] `docs/DEVELOPMENT.md` says where a Village's numbers live
+
+## Comments
+
+**2026-12-26** — Done. Measured with 400 Journeys per player: average arrives 93.5% and delivers 15.4 Fire, never spends arrives 55.3%. The second is slightly above its target; ticket 09 can correct it if wanted. A Village's numbers are in `src/sim/villages.ts`; on the command line they start with its name, as in `ashford.emberDrop=0.2`.
