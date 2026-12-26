@@ -13,6 +13,7 @@ import { Batch, type DrawOptions } from './batch.ts';
 import { drawGlyph, paintGlyphs } from './glyphs.ts';
 import { FireList, Gpu, type View } from './gpu.ts';
 import { lookOf, sunAt } from './look.ts';
+import { placeOf } from './places.ts';
 
 interface Particle { smoke: boolean; x: number; y: number; vx: number; vy: number; wobble: number; seed: number; life: number; max: number }
 interface Floating { text: string; x: number; y: number; life: number; colour: [number, number, number] }
@@ -105,14 +106,14 @@ export class Scene {
     this.canvas = canvas;
     this.road = j.road;
     this.groundAt = touch ? 0.7 : 0.76;
-    this.backdrop = new Backdrop(j.road);
+    this.backdrop = new Backdrop(j.village);
     this.gpu = new Gpu(canvas, pictures, paintGlyphs());
     this.reset(j);
     this.resize();
   }
 
   reset(j: Journey): void {
-    if (this.road !== j.road) this.backdrop = new Backdrop(j.road);
+    if (this.road !== j.road) this.backdrop = new Backdrop(j.village);
     this.road = j.road;
     this.camX = j.bearer.x;
     this.camY = heightAt(j.road, j.bearer.x);
@@ -238,9 +239,9 @@ export class Scene {
     this.backdrop.drawFront(sprites, view);
     this.drawSigns(j, forecast);
     this.drawParticles();
-    // the moon crosses the sky once per Journey, a little to the right of the Cart's way
-    const moon = [view.w * (0.77 - 0.12 * clamp(j.cart.x / j.road.length, 0, 1)), 44, 8.2] as const, [east, up] = sunAt(j);
-    this.gpu.draw(sprites, overlay, fires, view, { time: this.time, hurt: this.hurt * 0.8, fog: 0.5 * look.mist[0] ** 1.5, smoke: j.load > 0 ? 0.35 + 0.65 * clamp(j.load / 30, 0, 1) : 0, look, moon, sun: [view.w * east, view.horizon * up, 6.5] });
+    // the moon crosses its part of the sky once per Journey
+    const { moon: m, fog } = placeOf(j.village), moon = [view.w * (m.x + m.way * clamp(j.cart.x / j.road.length, 0, 1)), m.y, m.radius] as const, [east, up] = sunAt(j);
+    this.gpu.draw(sprites, overlay, fires, view, { time: this.time, hurt: this.hurt * 0.8, fog: 0.5 * fog * look.mist[0] ** 1.5, smoke: j.load > 0 ? 0.35 + 0.65 * clamp(j.load / 30, 0, 1) : 0, look, moon, sun: [view.w * east, view.horizon * up, 6.5] });
   }
 
   private sx(x: number): number { return x - this.camX + this.view.w / 2; }

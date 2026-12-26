@@ -5,7 +5,7 @@ export const STRIDE = 18; // numbers per quad
 export interface DrawOptions {
   flip?: boolean;
   scale?: number;
-  squash?: number; // height only: breathing
+  squash?: number; // height only: breathing, or steeper hills
   slope?: number; // leans along the ground; positive rises to the right
   turn?: number; // radians, clockwise, around the point it stands on
   haze?: number; // 0 near, 1 lost in the distance

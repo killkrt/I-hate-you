@@ -9,7 +9,7 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md). The design is in [C
 | `npm install` | Once, after cloning (Node 24 or later) |
 | `npm run dev` | Play on this computer |
 | `npm run phone` | Same, and prints the address to open on a phone on the same Wi-Fi |
-| `npm test` | Tests of the rules and of the balance report |
+| `npm test` | Tests of the rules, of the balance report and of the light of Day and Night |
 | `npm run check` | Type check |
 | `npm run balance` | Plays many Journeys to Ashford with scripted players and prints how they went |
 | `npm run balance -- hollowmere 100` | The same for another Village, with 100 Journeys per player |
@@ -62,12 +62,13 @@ Small screens load the pictures at half size. If the game stays under 48 fps, it
 
 ## Changing the art
 
-- `people.py` has the Bearer, the Followers and the Shades; `props.py` the Cart, trees and the Village; `land.py` the ground, the hills and the castle; `kit.py` what they share.
+- `people.py` has the Bearer, the Followers and the Shades; `props.py` the Cart, trees and the Village; `land.py` the ground, the hills, the castle and the viaduct; `kit.py` what they share.
 - Every file ends with the list of its sprites. A new entry there becomes available in the game as `sprite('name')`.
 - Things face right and stand on (0, 0). One Blender unit is one unit of the game.
 - A material with `glow` becomes a separate picture, `nameGlow`, so that the game can light it up or put it out. Its `mid` colour is what is seen when it is out, black for none.
 - The Lamplighter carries its light in `lamplighter0` and `lamplighterWalk`: the glow is the glass of the lantern, and the point `flame` is where its light comes from.
-- The colours of Day, dusk and Night are in `src/render/look.ts`, with the three skies a Day can have and the order they come in.
+- What makes each Village's Road look different is in `src/render/places.ts`: the skies a Day can have and the order they come in, dusk and Night, fog, moon, hills, how many of the trees are pines, and the landmark, the one picture on the horizon that no other Village has. A new Village needs an entry there. `src/render/look.ts` only blends these colours through the Day and the Night.
+- `npm test` checks that every Village's Day is bright and has no moon.
 - The lettering is Cinzel for titles and buttons and EB Garamond for everything else, numbers in the scene included. The two files are in `src/ui/fonts/`, each beside its licence (SIL Open Font License), and hold Latin letters only. They are named once, at the top of `src/ui/style.css`.
 - Movements are functions of time in `people.py`, listed with `cycle` (repeats) or `action` (runs once) and a number of frames. The game plays however many frames it finds; when lowering a number, delete the frames left over in `node_modules/.cache/art`.
 - How long the Followers' blows last is in `FIGHT`, in `src/render/scene.ts`. A kind that does not fight, such as the Lamplighter, is not there.

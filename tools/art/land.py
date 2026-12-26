@@ -1,11 +1,11 @@
-"""The strip of ground the Road runs on, the wooded hills behind it and the ruined castle.
+"""The strip of ground the Road runs on, the wooded hills behind it, the ruined castle and the broken viaduct.
 
 Strips repeat along x: whatever crosses one end is drawn again at the other.
 """
 import math
 
 import numpy as np
-from kit import blob, fbm, join, material, mesh, noise, plank, rotation, sheet, triangles
+from kit import blob, fbm, join, material, mesh, noise, plank, plank_geometry, rotation, sheet, triangles
 from props import blades, palette, stones
 
 GROUND_WIDTH = 480
@@ -78,6 +78,10 @@ def ground():
     return {}
 
 
+def hillside():
+    return material('hill', '#0c100f', '#1b211e', '#2d332d', scale=0.12, bump=0.8, bump_scale=3)
+
+
 def forest(rng, x, y, z, sizes, tint, lean=0.0):
     """Many small conifers as one mesh. Far away only their ragged outline matters."""
     tris = []
@@ -101,7 +105,7 @@ def forest(rng, x, y, z, sizes, tint, lean=0.0):
 def hill(width, tall, depth, seed, trees, tree_size, shape):
     """A wooded slope that repeats along x."""
     m = palette()
-    earth = material('hill', '#0c100f', '#1b211e', '#2d332d', scale=0.12, bump=0.8, bump_scale=3)
+    earth = hillside()
     rng = np.random.default_rng(seed)
 
     def height(x, y):
@@ -158,13 +162,79 @@ def castle():
     for x0, x1, h, s in ((-14, -6, 9, 6), (-29, -20, 6.5, 7), (13, 24, 7, 8), (-45, -35, 4, 9), (30, 40, 4, 10)):
         tower((x0 + x1) / 2, 0, x1 - x0, 2.5, h, 0.75, s)
     join(out, m['wall'])
-    earth = material('hill', '#0c100f', '#1b211e', '#2d332d', scale=0.12, bump=0.8, bump_scale=3)
+    earth = hillside()
     x, y = np.meshgrid(np.linspace(-110, 110, 260), np.linspace(-46, 14, 60))
     z = 1.2 - 20 * np.abs(x / 90) ** 1.7 - 0.9 * np.clip(-y - 6, 0, 99) + (fbm(np.stack([x, y, 0 * x], 2).reshape(-1, 3) * 0.16, 5, 4, True).reshape(x.shape) - 0.5) * 4
     sheet(np.stack([x, y, z], 2), earth)
     tx, ty = rng.uniform(-108, 108, 620), rng.uniform(-45, -7, 620)
     tz = 1.2 - 20 * np.abs(tx / 90) ** 1.7 - 0.9 * np.clip(-ty - 6, 0, 99)
     g = forest(rng, tx, ty, tz - 1, rng.uniform(3, 6.5, 620), None)
+    triangles(g, m['needle'], np.repeat(rng.uniform(0, 60, (len(g), 1, 3)), 3, 1))
+    return {}
+
+
+def viaduct():
+    """Tall arches from one side of a valley to the other. The middle has fallen: one pier still stands there."""
+    m = palette()
+    rng = np.random.default_rng(21)
+    out = []
+    span, thick, deck, count = 15.0, 3.6, 42.0, 11
+    end, radius = span * count / 2, (span - thick) / 2
+    spring = deck - 4.2 - radius  # where the arches begin
+    gap = (-1.5 * span, 0.5 * span)  # the piers on either side of what has fallen
+
+    def ground(x):
+        past_end = np.abs(x) - end - 6  # negative over the valley
+        far = np.abs(past_end)
+        valley = 41 * (1 - np.exp(-(far / 36) ** 1.5))
+        outer = 95 * (1 - np.exp(-(far / np.where(x < 0, 52, 45)) ** 1.5))
+        bumps = (noise(np.stack([x * 0.07, 0 * x, 0 * x], -1).reshape(-1, 3), 8).reshape(np.shape(x)) - 0.5) * 5
+        return deck - 1.2 - np.where(past_end < 0, valley, outer) + bumps * np.clip(far / 12, 0, 1)
+
+    ragged = lambda v, line: noise(np.array([[v * 0.45, line, 3.7]]), 6)[0]
+
+    def standing(x, z):
+        """Is there masonry here, seen from the front?"""
+        c = (x + end) % span - span / 2
+        if z > deck + 1.4 and (abs(x) > end or ragged(x, 40) < 0.45):
+            return False  # the parapet has lost pieces
+        if abs(c) < radius and z < spring + math.sqrt(radius ** 2 - c ** 2) + 0.4:
+            return False
+        if gap[0] < x < gap[1]:
+            reach = thick / 2 + 3.6 * max(0, (z - spring) / (deck - spring)) ** 1.5 + 2.4 * (ragged(z, 10 + (x > -span / 2)) - 0.5)
+            alone = abs(x + span / 2) < thick / 2 + 0.3 and z < spring + 4.5 - 6 * ragged(x, 20)
+            return alone or x - gap[0] < reach or gap[1] - x < reach
+        return True
+
+    for row, z in enumerate(np.arange(-2, deck + 2.6, 1.0)):
+        for x in np.arange(-end - 6, end + 6, 1.2) + (row % 2) * 0.6:
+            if z > ground(np.array([x]))[0] - 2 and standing(x, z):
+                proud = 0.35 if abs(z - deck) < 0.5 or abs(z - spring) < 0.5 else 0  # a ledge along the deck and on every pier
+                stones([(x, -3 - proud, z)], 1, 0.74, m, rng, out, 1)
+                if z < deck + 1.3:  # what fills the wall behind its face
+                    out.append(plank_geometry((x, 0, z), (1.3, 5, 1.2), row, None, 0))
+    for k in range(count):  # the ring of wedge stones around every arch
+        middle = -end + span * (k + 0.5)
+        for a in np.linspace(0.04, math.pi - 0.04, 19):
+            x, z = middle + math.cos(a) * (radius + 0.7), spring + math.sin(a) * (radius + 0.7)
+            if standing(middle + math.cos(a) * (radius + 1.4), spring + math.sin(a) * (radius + 1.4)):
+                stones([(x, -3.3, z)], 1, 0.7, m, rng, out, 1)
+    for _ in range(70):  # what fell
+        x = rng.uniform(gap[0] + 2, gap[1] - 2)
+        stones([(x, rng.uniform(-9, 3), float(ground(np.array([x]))[0]) + rng.uniform(0, 2))], 1, rng.uniform(0.8, 1.7), m, rng, out, 1)
+    solid, boxes = [p for p in out if p[1].shape[1] == 3], [p for p in out if p[1].shape[1] == 4]
+    join(solid, m['wall'])
+    join(boxes, m['wall'])
+
+    earth = hillside()
+    slope = lambda x, y: ground(x) - 0.9 * np.clip(-y - 6, 0, 99)
+    x, y = np.meshgrid(np.linspace(-172, 172, 410), np.linspace(-84, 14, 108))
+    z = slope(x, y) + (fbm(np.stack([x, y, 0 * x], 2).reshape(-1, 3) * 0.16, 5, 4, True).reshape(x.shape) - 0.5) * 4
+    sheet(np.stack([x, y, z], 2), earth)
+    tx, ty = rng.uniform(-170, 170, 2300), rng.uniform(-82, 10, 2300)
+    clear = (np.abs(tx) > end + 9) | (ty < -9)
+    tx, ty = tx[clear], ty[clear]
+    g = forest(rng, tx, ty, slope(tx, ty) - 1, rng.uniform(3, 6.5, len(tx)), None)
     triangles(g, m['needle'], np.repeat(rng.uniform(0, 60, (len(g), 1, 3)), 3, 1))
     return {}
 
@@ -179,4 +249,5 @@ SPRITES = {
     'hillMid': (lambda: hill(620, 46, 70, 9, 5200, 8.5, wave(620, (0.22, 1, 3.4), (0.14, 3, 0.4), (0.05, 7, 2.0))), 4, {'tilt': HILL_TILT, 'frame': strip(620, -7, 66), 'samples': 5}),
     'hillNear': (lambda: hill(560, 22, 50, 14, 1500, 17.0, wave(560, (0.24, 2, 1.2), (0.12, 5, 4.0))), 4.5, {'tilt': HILL_TILT, 'frame': strip(560, -6, 48), 'samples': 5}),
     'castle': (castle, 5, {'tilt': HILL_TILT}),
+    'viaduct': (viaduct, 4, {'tilt': HILL_TILT, 'frame': (-170, -50, 170, 50)}),
 }

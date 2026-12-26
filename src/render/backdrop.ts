@@ -1,14 +1,16 @@
 import { randomFrom } from '../sim/math.ts';
 import { heightAt, type Road } from '../sim/road.ts';
+import type { Village } from '../sim/villages.ts';
 import { sprite, type Sprite } from './art.ts';
 import type { Batch, DrawOptions } from './batch.ts';
 import type { View } from './gpu.ts';
+import { placeOf, type HillPlan } from './places.ts';
 
 /** Height of the drawn ground: the Road plus a little roughness. Up is negative, as on screen. */
 export const groundY = (road: Road, x: number): number =>
   -(heightAt(road, x) + 1.2 * Math.sin(x * 0.117 + 0.4) + 0.9 * Math.sin(x * 0.043 + 1.1));
 
-interface Hills { picture: Sprite; parallax: number; scale: number; foot: number; shift: number; haze: number; mist: number }
+interface Hills { picture: Sprite; plan: HillPlan }
 interface Standing { picture: Sprite; x: number; parallax: number; sink: number; look: DrawOptions }
 
 const STEP = 8; // the ground is bent along the Road in pieces this wide
@@ -17,24 +19,23 @@ const STEP = 8; // the ground is bent along the Road in pieces this wide
 export class Backdrop {
   private readonly road: Road;
   private readonly ground = sprite('ground');
-  private readonly hills: Hills[] = [
-    { picture: sprite('hillFar'), parallax: 0.06, scale: 1.45, foot: 4, shift: -250, haze: 0.64, mist: 0.5 },
-    { picture: sprite('hillMid'), parallax: 0.13, scale: 1.25, foot: 6, shift: 170, haze: 0.46, mist: 0.8 },
-    { picture: sprite('hillNear'), parallax: 0.3, scale: 1.15, foot: 6, shift: 40, haze: 0.28, mist: 0.95 },
-  ];
-  private readonly castle: Standing = { picture: sprite('castle'), x: 2, parallax: 0.09, sink: -64, look: { haze: 0.56, mist: 0.9, scale: 0.95, seed: 0.09 } };
+  private readonly hills: Hills[];
+  private readonly landmark: Standing;
   private readonly trees: Standing[] = [];
   private readonly props: Standing[] = [];
   private readonly front: Standing[] = [];
 
-  constructor(road: Road) {
+  constructor(village: Village) {
+    const { road } = village, { hills, landmark, pineShare } = placeOf(village), { x, parallax, sink, scale, haze, mist } = landmark;
     this.road = road;
+    this.hills = hills.map((plan) => ({ picture: sprite(plan.picture), plan }));
+    this.landmark = { picture: sprite(landmark.picture), x, parallax, sink, look: { haze, mist, scale, seed: parallax } };
     const random = randomFrom(road.length), pick = (names: string[]): Sprite => sprite(names[Math.floor(random() * names.length)]);
     const pines = ['pine0', 'pine1', 'pine2'], dead = ['tree0', 'tree1', 'tree2'];
     const row = (from: number, to: number, gap: number, spread: number, put: (x: number) => void): void => { for (let x = from; x < to; x += gap + random() * spread) put(x); };
     // a wood in the mist, then the trees beside the Road
     row(-260, road.length * 0.62 + 300, 13, 46, (x) => {
-      const pine = random() < 0.8;
+      const pine = random() < pineShare;
       this.trees.push({ picture: pick(pine ? pines : dead), x, parallax: 0.62, sink: 7, look: { flip: random() < 0.5, scale: 0.62 + random() * 0.34, haze: 0.22 + random() * 0.12, mist: 0.75, shade: 0.8, seed: 0.62 } });
     });
     row(-150, road.length - 40, 62, 150, (x) => {
@@ -58,13 +59,13 @@ export class Backdrop {
 
   /** What lies behind the Road, from far to near. */
   drawBehind(out: Batch, v: View): void {
-    this.hills.forEach((h, i) => {
-      const width = h.picture.w * h.scale, middle = h.shift - v.camX * h.parallax + v.w / 2;
+    this.hills.forEach(({ picture, plan: h }, i) => {
+      const width = picture.w * h.scale, middle = h.shift - v.camX * h.parallax + v.w / 2;
       const y = v.horizon + h.foot + v.camY * h.parallax * 0.5;
       for (let x = middle - Math.ceil((middle + width / 2) / width) * width; x - width / 2 < v.w; x += width) {
-        if (x + width / 2 > 0) out.sprite(h.picture, x, y, { scale: h.scale, haze: h.haze, mist: h.mist, seed: h.parallax });
+        if (x + width / 2 > 0) out.sprite(picture, x, y, { flip: h.flip, scale: h.scale, squash: h.squash, haze: h.haze, mist: h.mist, seed: h.parallax });
       }
-      if (i === 0) this.stand(out, v, this.castle, v.horizon + v.camY * 0.045);
+      if (i === 0) this.stand(out, v, this.landmark, v.horizon + v.camY * this.landmark.parallax * 0.5);
     });
     for (const t of this.trees) this.stand(out, v, t, t.parallax === 1 ? groundY(this.road, t.x) + v.camY + v.horizon : v.horizon + v.camY * 0.3);
   }

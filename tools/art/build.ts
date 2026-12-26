@@ -33,7 +33,7 @@ if (unknown.length) throw new Error(`Unknown sprites: ${unknown.join(', ')}. Kno
 const names = asked.length ? asked.filter((name) => name !== 'pack') : all;
 
 // The big pictures first, one queue per worker; every worker keeps a few cores.
-const big = ['ground', 'hillFar', 'hillMid', 'hillNear', 'castle', 'house2', 'house0', 'cart', 'house1', 'tree0'];
+const big = ['ground', 'hillFar', 'hillMid', 'hillNear', 'castle', 'viaduct', 'house2', 'house0', 'cart', 'house1', 'tree0'];
 const order = [...names].sort((a, b) => (big.indexOf(a) + 1 || 99) - (big.indexOf(b) + 1 || 99));
 const cores = Math.max(1, cpus().length - 1), workers = Math.min(3, cores, order.length);
 const queues = Array.from({ length: workers }, (_, i) => order.filter((_, k) => k % workers === i));
