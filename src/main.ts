@@ -1,10 +1,12 @@
 import { loadPictures } from './render/art.ts';
 import { Scene } from './render/scene.ts';
+import { CampaignSave } from './save.ts';
+import { createCampaign, recordJourney, VILLAGE_IDS, type VillageId } from './sim/campaign.ts';
 import { forecast, type Forecast } from './sim/cart.ts';
 import { DT } from './sim/config.ts';
 import { createJourney, step } from './sim/journey.ts';
 import { NO_INPUT, type Input, type Journey } from './sim/types.ts';
-import { VILLAGES, type Village } from './sim/villages.ts';
+import { VILLAGES } from './sim/villages.ts';
 import { Controls } from './ui/controls.ts';
 import { Hud, Screens } from './ui/hud.ts';
 
@@ -13,10 +15,12 @@ const hudLayer = document.querySelector<HTMLElement>('#hud')!;
 const touchLayer = document.querySelector<HTMLElement>('#touch')!;
 
 let touch = matchMedia('(pointer: coarse)').matches;
-let village: Village = VILLAGES.ashford; // where the next Journey goes
-let journey: Journey = createJourney(newSeed(), village);
+const save = new CampaignSave(() => localStorage);
+let campaign = save.load();
+let village: VillageId = 'ashford'; // where the Journey goes
+let journey: Journey = createJourney(newSeed(), VILLAGES[village]);
 let ahead: Forecast = forecast(journey);
-let mode: 'title' | 'playing' | 'paused' | 'ending' | 'over' = 'title';
+let mode: 'title' | 'campaign' | 'playing' | 'paused' | 'ending' | 'over' = 'title';
 let endingTime = 0;
 let player: ((j: Journey) => Input) | null = null; // a scripted player, during development only
 let speed = 1;
@@ -45,7 +49,7 @@ const isPlaying = (): boolean => mode === 'playing';
 function newSeed(): number { return (Math.random() * 2 ** 31) | 0; }
 
 function begin(seed = newSeed()): void {
-  journey = createJourney(seed, village);
+  journey = createJourney(seed, VILLAGES[village]);
   ahead = forecast(journey);
   scene.reset(journey);
   controls.release();
@@ -53,18 +57,35 @@ function begin(seed = newSeed()): void {
   mode = 'playing';
   showControls();
 }
+function showCampaign(): void {
+  mode = 'campaign';
+  controls.release();
+  screens.campaign(campaign, save.refused, (id) => { village = id; begin(); }, askToErase);
+  showControls();
+}
+function askToErase(): void {
+  screens.confirm('Erase the Campaign?', 'Every result will be lost, and only Ashford will be open.', ['Keep it', showCampaign], ['Erase', () => {
+    campaign = createCampaign();
+    save.store(campaign);
+    showCampaign();
+  }]);
+}
+function askToLeave(): void {
+  screens.confirm('Leave the Journey?', 'It will be given up, and its Fire with it.', ['Stay', showPause], ['Leave', showCampaign]);
+}
 function showControls(): void {
   document.body.classList.toggle('touch', touch);
-  hudLayer.hidden = mode === 'title' || mode === 'over';
+  hudLayer.hidden = mode === 'title' || mode === 'campaign' || mode === 'over';
   touchLayer.hidden = !touch || mode !== 'playing';
 }
 function pause(): void {
   if (mode !== 'playing') return;
   mode = 'paused';
   controls.release();
-  screens.pause(touch, resume, () => begin());
+  showPause();
   showControls();
 }
+function showPause(): void { screens.pause(touch, resume, () => begin(), askToLeave); }
 function resume(): void {
   if (mode !== 'paused') return;
   screens.hide();
@@ -73,7 +94,8 @@ function resume(): void {
   showControls();
 }
 
-controls.onPause = () => (mode === 'paused' ? resume() : pause());
+controls.onPause = () => (screens.open ? screens.steer('back') : pause());
+controls.onMenu = (command) => screens.steer(command);
 controls.onTouch = () => {
   if (touch) return;
   touch = true;
@@ -90,6 +112,11 @@ function advance(input: Input): void {
   hud.react(journey, journey.events);
   if (journey.outcome !== 'travelling' && mode === 'playing') {
     mode = 'ending';
+    if (journey.outcome === 'arrived') { // saved now, in case the page is closed before the next screen
+      campaign = save.latest(campaign);
+      recordJourney(campaign, village, journey);
+      save.store(campaign);
+    }
     endingTime = journey.outcome === 'arrived' ? 4.5 : 2;
     showControls();
   }
@@ -111,7 +138,7 @@ function frame(now: number): void {
     endingTime -= elapsed;
     if (endingTime <= 0) {
       mode = 'over';
-      screens.end(journey, () => begin());
+      screens.end(journey, () => begin(), showCampaign);
       showControls();
     }
   }
@@ -134,24 +161,20 @@ function watchSpeed(elapsed: number): void {
   if (slowTime >= 3) { slowTime = 0; scene.save(); }
 }
 
-screens.title(touch, () => begin());
+screens.title(touch, showCampaign);
 showControls();
 requestAnimationFrame(frame);
 
 if (import.meta.env.DEV) {
   // Development only: #village=hollowmere&seed=1&bot=skilled&skip=120&speed=4
   const options = new URLSearchParams(location.hash.slice(1));
-  const chosen = Object.entries(VILLAGES).find(([name]) => name === options.get('village'));
-  if (chosen) {
-    village = chosen[1];
-    journey = createJourney(newSeed(), village); // so that the title already shows its Road
-    ahead = forecast(journey);
-    scene.reset(journey);
-  }
+  const chosen = VILLAGE_IDS.find((id) => id === options.get('village'));
+  if (chosen) village = chosen;
   const { createBot, STYLES } = await import('../tools/bot.ts');
   if (options.has('bot')) player = createBot(STYLES[options.get('bot')!] ?? STYLES.skilled);
   speed = Number(options.get('speed') ?? 1);
   if (options.has('seed') || options.has('bot')) begin(Number(options.get('seed') ?? 1));
+  else if (chosen) begin();
   for (let t = Number(options.get('skip') ?? 0); t > 0 && isPlaying(); t -= DT) advance(player ? player(journey) : NO_INPUT);
   if (options.has('skip')) scene.reset(journey);
   Object.assign(window, { game: { get journey() { return journey; }, get mode() { return mode; }, scene, begin } });

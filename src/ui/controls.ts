@@ -10,6 +10,14 @@ const KEYS: Record<string, Hold> = {
 // Standard gamepad: A acts, X strikes, B bursts, Y throws, left and right on the cross.
 const PAD: Record<number, Hold> = { 0: 'action', 2: 'strike', 1: 'burst', 3: 'throw', 14: 'left', 15: 'right' };
 
+/** What the same controls do while a screen is open. */
+export type MenuCommand = 'previous' | 'next' | 'press' | 'back';
+// Enter and Space are missing because the browser already presses the chosen button with them.
+const MENU_KEYS: Record<string, MenuCommand> = {
+  ArrowLeft: 'previous', ArrowUp: 'previous', KeyA: 'previous', KeyW: 'previous',
+  ArrowRight: 'next', ArrowDown: 'next', KeyD: 'next', KeyS: 'next',
+};
+
 /** One control scheme for keyboard, touch and gamepad. */
 export class Controls {
   private readonly keys = new Set<Hold>();
@@ -18,13 +26,21 @@ export class Controls {
   private readonly pad: HTMLElement;
   private readonly buttons: HTMLElement[];
   private startWasDown = false;
+  private padHolds = new Set<Hold>();
+  private padMenu = new Set<MenuCommand>();
+  private stale = new Set<Hold>(); // gamepad buttons that answered a screen: they count again once lifted
   onTouch: () => void = () => {};
   onPause: () => void = () => {};
+  onMenu: (command: MenuCommand) => void = () => {};
 
   constructor(touchLayer: HTMLElement) {
     addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) this.onPause(); return; }
+      // a key kept down must not press one screen after another
+      if (e.repeat && e.target instanceof HTMLButtonElement && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space')) { e.preventDefault(); return; }
+      const command = MENU_KEYS[e.code];
+      if (command && !e.repeat) this.onMenu(command);
       const hold = KEYS[e.code];
       if (!hold || (e.target instanceof HTMLButtonElement && e.code === 'Space')) return;
       e.preventDefault();
@@ -73,6 +89,7 @@ export class Controls {
     this.keys.clear();
     this.fingers.clear();
     this.mouse = undefined;
+    for (const hold of ['action', 'burst'] as const) if (this.padHolds.has(hold)) this.stale.add(hold);
     this.show();
   }
 
@@ -89,17 +106,29 @@ export class Controls {
   }
 
   read(): Input {
-    const held = new Set<Hold>([...this.keys, ...this.pressed()]);
+    const holds = new Set<Hold>(), menu = new Set<MenuCommand>();
     let start = false;
     for (const pad of navigator.getGamepads?.() ?? []) {
       if (!pad?.connected) continue;
-      for (const [index, hold] of Object.entries(PAD)) if (pad.buttons[Number(index)]?.pressed) held.add(hold);
-      if (pad.axes[0] < -0.4) held.add('left');
-      if (pad.axes[0] > 0.4) held.add('right');
+      for (const [index, hold] of Object.entries(PAD)) if (pad.buttons[Number(index)]?.pressed) holds.add(hold);
+      if (pad.axes[0] < -0.4) holds.add('left');
+      if (pad.axes[0] > 0.4) holds.add('right');
+      if (pad.axes[1] < -0.4 || pad.buttons[12]?.pressed) menu.add('previous');
+      if (pad.axes[1] > 0.4 || pad.buttons[13]?.pressed) menu.add('next');
       start ||= !!pad.buttons[9]?.pressed;
     }
+    if (holds.has('left')) menu.add('previous');
+    if (holds.has('right')) menu.add('next');
+    if (holds.has('action')) menu.add('press');
+    if (holds.has('burst')) menu.add('back');
+    const pressed = [...menu].filter((command) => !this.padMenu.has(command));
+    this.padHolds = holds;
+    this.padMenu = menu;
+    for (const hold of this.stale) if (!holds.has(hold)) this.stale.delete(hold);
+    for (const command of pressed) this.onMenu(command);
     if (start && !this.startWasDown) this.onPause();
     this.startWasDown = start;
+    const held = new Set<Hold>([...this.keys, ...this.pressed(), ...[...holds].filter((hold) => !this.stale.has(hold))]);
     const move = Number(held.has('right')) - Number(held.has('left')) as Input['move'];
     return { move, strike: held.has('strike'), burst: held.has('burst'), throw: held.has('throw'), action: held.has('action') };
   }

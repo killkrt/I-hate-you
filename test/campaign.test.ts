@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createCampaign, fireToSpend, recordJourney, VILLAGE_IDS, villagesOf, type Campaign, type VillageId } from '../src/sim/campaign.ts';
+import { createJourney } from '../src/sim/journey.ts';
+import type { Journey } from '../src/sim/types.ts';
+import { VILLAGES, type Village } from '../src/sim/villages.ts';
+import { testEachVillage } from './helpers.ts';
+
+/** Plays no Journey: only says how it ended, and with how much Fire on the Cart. */
+function end(c: Campaign, id: VillageId, outcome: Journey['outcome'], load: number): void {
+  recordJourney(c, id, { ...createJourney(1, VILLAGES[id]), outcome, load });
+}
+const idOf = (village: Village): VillageId => VILLAGE_IDS.find((id) => VILLAGES[id] === village)!;
+const openVillages = (c: Campaign): string[] => villagesOf(c).filter((v) => v.open).map((v) => v.name);
+
+test('a new Campaign shows three Villages and only Ashford is open', () => {
+  const c = createCampaign();
+  assert.deepEqual(villagesOf(c).map((v) => v.name), ['Ashford', 'Hollowmere', 'Cairnwick']);
+  assert.deepEqual(openVillages(c), ['Ashford']);
+});
+
+test('relighting Ashford opens Hollowmere', () => {
+  const c = createCampaign();
+  end(c, 'ashford', 'arrived', 16);
+  assert.deepEqual(openVillages(c), ['Ashford', 'Hollowmere']);
+});
+
+test('a Village relit with less than one whole Fire is relit all the same', () => {
+  const c = createCampaign();
+  end(c, 'ashford', 'arrived', 0.4);
+  assert.deepEqual(openVillages(c), ['Ashford', 'Hollowmere']);
+});
+
+test('Cairnwick stays closed when every other Village is relit', () => {
+  const c = createCampaign();
+  end(c, 'ashford', 'arrived', 16);
+  end(c, 'hollowmere', 'arrived', 9);
+  assert.deepEqual(openVillages(c), ['Ashford', 'Hollowmere']);
+});
+
+testEachVillage('only a better result replaces the previous one', (village) => {
+  const c = createCampaign(), id = idOf(village);
+  end(c, id, 'arrived', 16.7);
+  assert.equal(c.best[id], 16);
+  end(c, id, 'arrived', 12);
+  assert.equal(c.best[id], 16);
+  end(c, id, 'arrived', 21);
+  assert.equal(c.best[id], 21);
+});
+
+testEachVillage('a Journey that is lost or given up changes nothing', (village) => {
+  const c = createCampaign(), id = idOf(village);
+  end(c, id, 'lost', 0);
+  end(c, id, 'travelling', 30);
+  assert.deepEqual(c, createCampaign());
+  end(c, id, 'arrived', 16);
+  end(c, id, 'lost', 0);
+  assert.equal(c.best[id], 16);
+});
+
+testEachVillage('a Village that is lit is open, whatever became of the one before', (village) => {
+  const c = createCampaign();
+  end(c, idOf(village), 'arrived', 9);
+  const seen = villagesOf(c).find((v) => v.name === village.name)!;
+  assert.equal(seen.lit, true);
+  assert.equal(seen.open, true);
+});
+
+test('the Fire to spend is the best result of each Village, added up', () => {
+  const c = createCampaign();
+  assert.equal(fireToSpend(c), 0);
+  end(c, 'ashford', 'arrived', 16);
+  end(c, 'hollowmere', 'arrived', 9);
+  end(c, 'ashford', 'arrived', 18); // only the difference is gained
+  end(c, 'hollowmere', 'arrived', 4);
+  assert.equal(fireToSpend(c), 27);
+});

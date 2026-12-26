@@ -7,7 +7,7 @@ A single-player game about escorting a cart of fire across a dark land to a vill
 ### The Journey
 
 **Journey**:
-One complete playthrough: the Caravan's trip along a Road to its Village, ending when the Cart arrives or the Fire goes out.
+One complete playthrough: the Caravan's trip along a Road to its Village, ending when the Cart arrives, the Fire goes out or the player gives it up.
 _Avoid_: Run, level, match, expedition
 
 **Road**:

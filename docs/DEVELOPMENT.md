@@ -31,6 +31,7 @@ This needs two settings on GitHub: *General → Default branch* set to `main`, a
 | `src/render/` | Draws a Journey. Reads the simulation, never changes it |
 | `src/art/` | The pictures, made by `tools/art/`. Do not edit them by hand |
 | `src/ui/` | Controls (keyboard, touch, gamepad), HUD and screens |
+| `src/save.ts` | Keeps the Campaign in the browser |
 | `tools/` | Scripted players and the balance report |
 | `tools/art/` | Models of everything that is drawn, as Python scripts for Blender |
 | `prototype/` | The two throwaway prototypes, kept for reference |
@@ -38,6 +39,9 @@ This needs two settings on GitHub: *General → Default branch* set to `main`, a
 - A Village's own numbers are in `src/sim/villages.ts`: starting Load, Ember drops, Nights and their Shades, and its Road. Every number that is the same everywhere is in `src/sim/config.ts`.
 - Fire enters or leaves a Journey only through `src/sim/fire.ts` and a Fall, and every loss is recorded with its cause. A test checks that gathered Fire always equals Load + Torch + losses.
 - The simulation reports what happened as events; graphics react to them, and sound can use the same events later.
+- The rules of the Campaign are in `src/sim/campaign.ts`: which Villages are open, best results, Fire to spend. It only holds the best results; everything else is computed from them.
+- Whatever a save contains, the game starts: results that make no sense are dropped, and if the browser refuses to save, the Campaign screen says so.
+- On a screen, arrows or the gamepad's cross choose a button, Enter or A presses it, Escape or B goes back. `Screens.show`, in `src/ui/hud.ts`, does this for every screen; where going back makes sense, tell it what that means.
 - A rule that holds everywhere is tested once per Village: write it with `testEachVillage`, in `test/helpers.ts`.
 
 ## How a frame is drawn
@@ -74,4 +78,4 @@ npm run balance -- hollowmere 100 STRIKE.cost=0.3 hollowmere.emberDrop=0.2 hollo
 - Minutes, nights and delivered describe the Journeys that arrive; the other columns are averages over all of them.
 - The report ends with what the Camp site is worth: every Night of the average player is played again, with the same Caravan, on the highest ground of the Road and in its deepest Hollow.
 
-During development the page accepts options after `#`, for example `#village=hollowmere&seed=1&bot=skilled&skip=120&speed=4`. `village` chooses where the Journey goes, `bot` lets a scripted player play, `skip` jumps ahead by that many seconds. Until the Campaign screen exists, this is the only way to Hollowmere.
+During development the page accepts options after `#`, for example `#village=hollowmere&seed=1&bot=skilled&skip=120&speed=4`. `village` starts a Journey there at once, even if the Campaign has not opened it yet; `bot` lets a scripted player play, `skip` jumps ahead by that many seconds. Journeys that arrive this way are saved like any other.

@@ -1,9 +1,11 @@
 import { isTravelling, lightRadius, type Forecast } from '../sim/cart.ts';
+import { fireToSpend, villagesOf, type Campaign, type Destination, type VillageId } from '../sim/campaign.ts';
 import { CFG } from '../sim/config.ts';
 import { canSpend } from '../sim/fire.ts';
 import { deliveredFire } from '../sim/journey.ts';
 import { groundAt, heightAt } from '../sim/road.ts';
 import type { ActionTarget, GameEvent, Journey, LossCause } from '../sim/types.ts';
+import type { MenuCommand } from './controls.ts';
 
 const $ = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
 
@@ -144,34 +146,67 @@ function setText(el: HTMLElement, text: string): void { if (el.textContent !== t
 
 // ---------------------------------------------------------------- screens
 
+type Action = [label: string, run: () => void];
+
 export class Screens {
   private readonly root = $('#screen');
+  private onBack: (() => void) | null = null;
 
   get open(): boolean { return this.root.classList.contains('on'); }
-  hide(): void { this.root.classList.remove('on'); this.root.replaceChildren(); }
+  hide(): void { this.root.classList.remove('on'); this.root.replaceChildren(); this.onBack = null; }
 
-  private show(html: string, actions: Array<[string, () => void]>): void {
+  /** What keyboard and gamepad do here; a mouse or a finger goes straight to the buttons. */
+  steer(command: MenuCommand): void {
+    if (!this.open) return;
+    if (command === 'back') { this.onBack?.(); return; }
+    const buttons = [...this.root.querySelectorAll<HTMLButtonElement>('button:enabled')];
+    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    this.root.classList.add('steered');
+    if (at < 0) buttons[0]?.focus();
+    else if (command === 'press') buttons[at].click();
+    else buttons[Math.min(buttons.length - 1, Math.max(0, at + (command === 'next' ? 1 : -1)))].focus();
+  }
+
+  private show(html: string, actions: Action[], onBack: (() => void) | null = null): void {
     this.root.innerHTML = `<div>${html}<div class="actions"></div></div>`;
     const bar = this.root.querySelector('.actions')!;
-    for (const [label, run] of actions) {
-      const button = document.createElement('button');
-      button.textContent = label;
-      button.onclick = run;
-      bar.append(button);
-    }
+    for (const [label, run] of actions) addButton(bar, label, run);
+    this.onBack = onBack;
     this.root.classList.add('on');
     bar.querySelector('button')?.focus({ preventScroll: true });
+  }
+
+  /** The harmless answer comes first, and is also what going back means. */
+  confirm(question: string, consequence: string, no: Action, yes: Action): void {
+    this.show(`<h1>${question}</h1><p>${consequence}</p>`, [no, yes], no[1]);
+  }
+
+  /** Between Journeys: the Villages, what they hold and where to go next. */
+  campaign(c: Campaign, refused: boolean, go: (id: VillageId) => void, erase: () => void): void {
+    const villages = villagesOf(c), endOfRoad = villages.filter((v) => v.id).at(-1)!.lit;
+    const line = endOfRoad ? `The Road to ${villages.at(-1)!.name} is still dark.` : 'Choose the Village to bring the Fire to.';
+    this.show(`<h1>The Campaign</h1>${refused ? '<p class="warning">This browser refuses to save: your progress will not be kept.</p>' : ''}
+      <p>${line}</p><div class="villages"></div><p><b>${fireToSpend(c)}</b> Fire to spend</p>`,
+      villages.some((v) => v.lit) ? [['Erase the Campaign', erase]] : []);
+    this.root.querySelector('.actions')!.classList.add('quiet');
+    const row = this.root.querySelector('.villages')!;
+    villages.forEach((v, i) => {
+      const button = addButton(row, `<strong>${v.name}</strong><span>${villageLine(v, villages[i - 1])}</span>`, () => { if (v.id) go(v.id); });
+      button.classList.toggle('lit', v.lit);
+      button.disabled = !v.open;
+    });
+    [...row.querySelectorAll<HTMLButtonElement>('button:enabled')].at(-1)?.focus({ preventScroll: true }); // the furthest one
   }
 
   title(touch: boolean, begin: () => void): void {
     this.show(`<h1>I Hate You</h1><p>Bring the Fire to the Village. Whatever you spend never arrives.</p>${touch ? '' : keys()}`, [['Begin', begin]]);
   }
 
-  pause(touch: boolean, resume: () => void, restart: () => void): void {
-    this.show(`<h1>Paused</h1>${touch ? '' : keys()}`, [['Resume', resume], ['Start over', restart]]);
+  pause(touch: boolean, resume: () => void, restart: () => void, leave: () => void): void {
+    this.show(`<h1>Paused</h1>${touch ? '' : keys()}`, [['Resume', resume], ['Start over', restart], ['Leave', leave]], resume);
   }
 
-  end(j: Journey, again: () => void): void {
+  end(j: Journey, again: () => void, campaign: () => void): void {
     const won = j.outcome === 'arrived';
     const rows = LOSSES.filter(([cause]) => j.losses[cause] >= 0.5).map(([cause, label]) => `<dt>${label}</dt><dd>${Math.round(j.losses[cause])}</dd>`).join('');
     const nights = j.day - 1;
@@ -179,8 +214,22 @@ export class Screens {
       ? `You delivered ${deliveredFire(j)} Fire after ${nights} Night${nights === 1 ? '' : 's'}.`
       : `The Fire went out on ${j.phase === 'day' ? 'Day' : 'Night'} ${j.day}, ${Math.round((100 * j.cart.x) / j.road.length)}% of the way.`;
     this.show(`<h1>${won ? `${j.village.name} is lit` : 'Darkness'}</h1><p>${line}</p><p class="dim">You gathered ${Math.round(j.gathered)} Fire. This is where the rest went:</p><dl>${rows}</dl>`,
-      [[won ? 'Play again' : 'Try again', again]]);
+      won ? [['Continue', campaign]] : [['Try again', again], ['The Campaign', campaign]]);
   }
+}
+
+function addButton(to: Element, html: string, run: () => void): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.innerHTML = html;
+  button.onclick = run;
+  to.append(button);
+  return button;
+}
+
+function villageLine(v: Destination, before: Destination | undefined): string {
+  if (v.lit) return `Lit. Best: ${v.best} Fire`;
+  if (v.open) return 'Waiting in the dark';
+  return v.id ? `Closed until ${before?.name} is lit` : 'Not reachable yet';
 }
 
 const keys = (): string => `<div class="keys">${[

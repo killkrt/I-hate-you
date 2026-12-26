@@ -61,19 +61,29 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: none; }
 #act.poor { color: var(--danger); }
 #pad .on, #moves .on { background: rgb(255 179 71 / .32); }
 
-/* ---- title, pause and end of a Journey */
+/* ---- title, Campaign, pause and end of a Journey */
 #screen { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 16px; background: radial-gradient(rgb(0 0 0 / .45), rgb(0 0 0 / .86)); overflow: auto; }
 #screen.on { display: grid; }
 #screen h1 { margin: 0 0 6px; font: 700 clamp(28px, 8.5vh, 58px)/1.05 var(--title); letter-spacing: .04em; color: var(--fire); }
 #screen p { margin: 0 auto 14px; max-width: 66ch; }
 #screen .dim { color: var(--dim); }
 #screen button { min-width: 170px; min-height: 48px; margin: 4px; padding: 10px 22px; background: var(--fire); color: #1a0f04; border: 0; border-radius: 8px; font: 700 20px/1.2 var(--title); letter-spacing: .04em; }
-#screen button:focus-visible { outline: 3px solid var(--pale); outline-offset: 3px; }
+#screen button:focus-visible, #screen.steered button:focus { outline: 3px solid var(--pale); outline-offset: 3px; }
+#screen .actions.quiet button, #screen .villages button { background: rgb(12 10 16 / .6); color: var(--pale); border: 1px solid rgb(255 255 255 / .3); }
+#screen .actions.quiet button { font: 400 18px/1.2 var(--text); letter-spacing: 0; color: var(--dim); }
+#screen .villages { display: grid; grid-template-columns: repeat(3, minmax(0, 230px)); gap: 12px; justify-content: center; margin: 0 0 14px; }
+#screen .villages button { min-width: 0; min-height: 96px; margin: 0; padding: 10px 12px; }
+#screen .villages strong { display: block; font-weight: 700; font-size: clamp(17px, 2.8vw, 22px); }
+#screen .villages span { display: block; margin-top: 6px; font: 400 17px/1.25 var(--text); letter-spacing: 0; }
+#screen .villages .lit { border-color: var(--fire); }
+#screen .villages .lit strong, #screen p b { color: var(--fire); }
+#screen .villages button:disabled { cursor: default; border-style: dashed; color: var(--dim); }
+#screen .warning { color: var(--danger); }
 #screen dl { display: grid; grid-template-columns: repeat(2, auto auto); gap: 4px 14px; justify-content: center; margin: 0 0 14px; }
 #screen dt { text-align: left; color: var(--dim); }
 #screen dd { margin: 0 14px 0 0; text-align: right; }
 #screen .keys { display: grid; grid-template-columns: auto auto; gap: 2px 18px; justify-content: center; text-align: left; margin: 0 0 16px; }
 #turn { position: fixed; inset: 0; display: none; place-items: center; background: #000; font-size: 22px; }
 @media (orientation: portrait) and (pointer: coarse) { #turn { display: grid; } }
-@media (max-height: 420px) { body { font-size: 16px; } #fire, #journey { top: 10px; } #pause { top: 4px; } #phase, #prompt { font-size: 17px; } #torch i { width: 10px; height: 16px; } #message { font-size: 21px; } #load b { font-size: 28px; } #load span { font-size: 19px; } #screen p { margin-bottom: 8px; } #screen button { font-size: 18px; } }
+@media (max-height: 420px) { body { font-size: 16px; } #fire, #journey { top: 10px; } #pause { top: 4px; } #phase, #prompt { font-size: 17px; } #torch i { width: 10px; height: 16px; } #message { font-size: 21px; } #load b { font-size: 28px; } #load span { font-size: 19px; } #screen p { margin-bottom: 8px; } #screen button { font-size: 18px; } #screen .villages { margin-bottom: 8px; } #screen .villages button { min-height: 80px; padding: 8px; } }
 @media (prefers-reduced-motion: reduce) { #torch.burning { animation: none; outline: 1px solid var(--danger); outline-offset: 4px; } }
