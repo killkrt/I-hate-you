@@ -1,13 +1,16 @@
 import { checkFall, updateBearer, updateThrown } from './bearer.ts';
 import { cartSpeed, isTravelling } from './cart.ts';
 import { CFG, DT } from './config.ts';
-import { removeDeadFollowers, updateFollowers } from './followers.ts';
-import { torchSize, type ImprovementId } from './improvements.ts';
+import { addFollower, FIRST_COMPANION, FOLLOWER_KINDS, removeDeadFollowers, updateFollowers } from './followers.ts';
+import { hasCompanion, torchSize, type ImprovementId } from './improvements.ts';
 import { burnShades, random, updateLoneShades, updateShades, updateWaves, wakeLurkers } from './shades.ts';
 import type { FollowerKind, Input, Journey, Thing } from './types.ts';
 import { VILLAGES, type Village } from './villages.ts';
 
-export function createJourney(seed: number, village: Village = VILLAGES.ashford, improvements: readonly ImprovementId[] = []): Journey {
+/** The Companion comes only with its Improvement; without it the choice does not count. */
+export function createJourney(
+  seed: number, village: Village = VILLAGES.ashford, improvements: readonly ImprovementId[] = [], companion: FollowerKind = FIRST_COMPANION,
+): Journey {
   const torch = torchSize({ improvements });
   const j: Journey = {
     village, road: village.road, improvements: [...improvements], seed, nextId: 1, time: 0, outcome: 'travelling', day: 1, phase: 'day', clock: 0, waveIn: 0,
@@ -25,6 +28,7 @@ export function createJourney(seed: number, village: Village = VILLAGES.ashford,
     tally: { shades: 0, falls: 0, followersLost: 0 },
   };
   placeThings(j);
+  if (hasCompanion(j)) addFollower(j, companion);
   return j;
 }
 
@@ -39,8 +43,8 @@ function placeThings(j: Journey): void {
   };
   along(145, end - 80, 39, 53, (x) => add({ kind: 'ember', x, fire: 1 }));
   along(250, end - 110, 145, 117, (x) => add({ kind: 'wood', x }));
-  const kinds: FollowerKind[] = random(j) < 0.5 ? ['guard', 'slinger'] : ['slinger', 'guard'];
-  along(195, end - 250, 222, 111, (x, i) => add({ kind: 'wanderer', x, follower: kinds[i % 2] }));
+  const kinds = random(j) < 0.5 ? FOLLOWER_KINDS : [...FOLLOWER_KINDS].reverse();
+  along(195, end - 250, 222, 111, (x, i) => add({ kind: 'wanderer', x, follower: kinds[i % kinds.length] }));
   along(475, end - 140, 264, 180, (x) => add({ kind: 'lurker', x }));
 }
 

@@ -10,6 +10,7 @@ export interface Improvement {
 export const IMPROVEMENTS = {
   barricades: { name: 'Sturdier barricades', effect: 'Barricades take twice the blows' },
   torch: { name: 'Larger Torch', effect: `The Torch holds ${CFG.TORCH_LARGER} Fire, not ${CFG.TORCH_MAX}` },
+  companion: { name: 'Companion', effect: 'Set out with a Follower you choose' },
 } satisfies Record<string, Improvement>;
 
 export type ImprovementId = keyof typeof IMPROVEMENTS;
@@ -22,3 +23,6 @@ export const torchSize = (j: Equipped): number => (j.improvements.includes('torc
 
 /** The hit points of a barricade in this Journey, when it is new. */
 export const barricadeHp = (j: Equipped): number => CFG.BARRICADE.hp * (j.improvements.includes('barricades') ? CFG.BARRICADE.sturdier : 1);
+
+/** Whether a Companion sets out with the Bearer. */
+export const hasCompanion = (j: Equipped): boolean => j.improvements.includes('companion');

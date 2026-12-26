@@ -32,6 +32,19 @@ test('Improvements are still there after closing the page', () => {
   assert.deepEqual(new CampaignSave(() => shelf).load(), campaign);
 });
 
+test('the last Companion chosen is still there after closing the page', () => {
+  const shelf = new FakeShelf(), campaign: Campaign = { ...lit(16), improvements: ['companion'], companion: 'slinger' };
+  new CampaignSave(() => shelf).store(campaign);
+  assert.deepEqual(new CampaignSave(() => shelf).load(), campaign);
+});
+
+test('a missing or damaged Companion becomes the usual one, and the rest is kept', () => {
+  for (const saved of ['', ',"companion":null', ',"companion":7', ',"companion":"dragon"', ',"companion":"toString"', ',"companion":["slinger"]']) {
+    const save = new CampaignSave(() => new FakeShelf(`{"best":{"ashford":16},"improvements":["companion"]${saved}}`));
+    assert.deepEqual(save.load(), { ...lit(16), improvements: ['companion'], companion: 'guard' }, saved);
+  }
+});
+
 test('a damaged list of Improvements keeps those that make sense, once each', () => {
   for (const [saved, kept] of [
     ['null', []], ['7', []], ['"torch"', []], ['{"torch":true}', []],

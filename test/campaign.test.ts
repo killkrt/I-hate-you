@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buy, createCampaign, fireToSpend, improvementsOf, recordJourney, VILLAGE_IDS, villagesOf, type Campaign, type VillageId } from '../src/sim/campaign.ts';
+import { buy, chooseCompanion, companionsOf, createCampaign, fireToSpend, improvementsOf, recordJourney, VILLAGE_IDS, villagesOf, type Campaign, type VillageId } from '../src/sim/campaign.ts';
 import { createJourney } from '../src/sim/journey.ts';
 import { IMPROVEMENT_IDS } from '../src/sim/improvements.ts';
 import type { Journey } from '../src/sim/types.ts';
@@ -83,10 +83,10 @@ const offers = (c: Campaign) => improvementsOf(c).map((i) => [i.name, i.price, i
 test('buying an Improvement lowers the Fire to spend by its price', () => {
   const c = createCampaign();
   end(c, 'ashford', 'arrived', 20);
-  assert.deepEqual(offers(c), [['Sturdier barricades', 8, false, true], ['Larger Torch', 8, false, true]]);
+  assert.deepEqual(offers(c), [['Sturdier barricades', 8, false, true], ['Larger Torch', 8, false, true], ['Companion', 8, false, true]]);
   assert.equal(buy(c, 'torch'), true);
   assert.equal(fireToSpend(c), 12);
-  assert.deepEqual(offers(c), [['Sturdier barricades', 8, false, true], ['Larger Torch', 8, true, false]]);
+  assert.deepEqual(offers(c), [['Sturdier barricades', 8, false, true], ['Larger Torch', 8, true, false], ['Companion', 8, false, true]]);
 });
 
 test('a purchase that costs too much is refused, one that takes the last Fire is not', () => {
@@ -121,4 +121,35 @@ test('after a purchase a better result still adds just the difference', () => {
 test('the Fire to spend is never below zero, even if the prices have gone up since', () => {
   const c = { ...createCampaign(), improvements: [...IMPROVEMENT_IDS] };
   assert.equal(fireToSpend(c), 0);
+});
+
+/** What the screen offers: [kind, chosen]. */
+const companions = (c: Campaign) => companionsOf(c).map((o) => [o.kind, o.chosen]);
+
+test('there is no Companion to choose until its Improvement is bought', () => {
+  const c = createCampaign();
+  end(c, 'ashford', 'arrived', 16);
+  assert.deepEqual(companions(c), []);
+  assert.equal(chooseCompanion(c, 'slinger'), false);
+  buy(c, 'companion');
+  assert.deepEqual(companions(c), [['guard', true], ['slinger', false]]);
+});
+
+test('the Companion can be changed before every Journey, at no cost', () => {
+  const c = createCampaign();
+  end(c, 'ashford', 'arrived', 16);
+  buy(c, 'companion');
+  assert.equal(chooseCompanion(c, 'slinger'), true);
+  assert.deepEqual(companions(c), [['guard', false], ['slinger', true]]);
+  assert.equal(chooseCompanion(c, 'guard'), true);
+  assert.deepEqual(companions(c), [['guard', true], ['slinger', false]]);
+  assert.equal(fireToSpend(c), 8);
+});
+
+test('every kind of Wanderer met along the Road can be chosen as a Companion', () => {
+  const c = createCampaign();
+  end(c, 'ashford', 'arrived', 16);
+  buy(c, 'companion');
+  const met = new Set(createJourney(1, VILLAGES.ashford).things.flatMap((t) => (t.kind === 'wanderer' ? [t.follower] : [])));
+  assert.deepEqual(companionsOf(c).map((o) => o.kind).sort(), [...met].sort());
 });

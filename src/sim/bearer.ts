@@ -1,6 +1,7 @@
 import { isTravelling, lightRadius } from './cart.ts';
 import { CFG } from './config.ts';
 import { burnTorch, gain, refillTorch, spend } from './fire.ts';
+import { addFollower } from './followers.ts';
 import { barricadeHp, torchSize } from './improvements.ts';
 import { clamp } from './math.ts';
 import { hurtShade } from './shades.ts';
@@ -236,7 +237,8 @@ function perform(j: Journey, t: ActionTarget): void {
     case 'hire': {
       if (!spend(j, t.cost, 'hired', t.x)) return;
       take();
-      hire(j, t);
+      addFollower(j, t.follower!, t.x);
+      j.events.push({ type: 'hire', x: t.x, follower: t.follower! });
       return;
     }
     case 'build':
@@ -251,14 +253,4 @@ function perform(j: Journey, t: ActionTarget): void {
       j.events.push({ type: 'build', x: t.x });
     }
   }
-}
-
-function hire(j: Journey, t: ActionTarget): void {
-  const kind = t.follower!;
-  const on = (side: Side) => j.followers.filter((f) => f.kind === kind && f.side === side).length;
-  const side: Side = on(-1) < on(1) ? -1 : 1;
-  j.followers.push({
-    id: j.nextId++, kind, x: t.x, hp: CFG.FOLLOWERS[kind].hp, side, rank: on(side), cooldown: 0, face: 1, moving: false, aiming: false,
-  });
-  j.events.push({ type: 'hire', x: t.x, follower: kind });
 }

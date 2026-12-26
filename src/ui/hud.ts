@@ -1,11 +1,11 @@
 import { isTravelling, lightRadius, type Forecast } from '../sim/cart.ts';
-import { fireToSpend, improvementsOf, villagesOf, type Campaign, type Destination, type Offer, type VillageId } from '../sim/campaign.ts';
+import { companionsOf, fireToSpend, improvementsOf, villagesOf, type Campaign, type Destination, type Offer, type VillageId } from '../sim/campaign.ts';
 import { CFG } from '../sim/config.ts';
 import { canSpend } from '../sim/fire.ts';
 import { torchSize, type ImprovementId } from '../sim/improvements.ts';
 import { deliveredFire } from '../sim/journey.ts';
 import { groundAt, heightAt } from '../sim/road.ts';
-import type { ActionTarget, GameEvent, Journey, LossCause } from '../sim/types.ts';
+import type { ActionTarget, FollowerKind, GameEvent, Journey, LossCause } from '../sim/types.ts';
 import type { MenuCommand } from './controls.ts';
 
 const $ = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
@@ -14,7 +14,7 @@ const LOSSES: Array<[LossCause, string]> = [
   ['hired', 'Hiring'], ['built', 'Barricades'], ['stoked', 'Stoking'], ['moves', 'Your Moves'],
   ['struck', 'Blows taken'], ['dark', 'Walking in the dark'], ['falls', 'Falls'], ['stolen', 'Stolen by Shades'],
 ];
-const FOLLOWER = { guard: 'Guard', slinger: 'Slinger' };
+const FOLLOWER: Record<FollowerKind, string> = { guard: 'Guard', slinger: 'Slinger' };
 const GROUND = { high: 'High ground', level: 'level ground', hollow: 'a Hollow' };
 
 /** Text only where the scene itself cannot say it. */
@@ -147,6 +147,14 @@ function setText(el: HTMLElement, text: string): void { if (el.textContent !== t
 
 type Action = [label: string, run: () => void];
 
+/** What the player can do on the Campaign screen. */
+export interface CampaignActions {
+  go: (id: VillageId) => void;
+  buy: (id: ImprovementId) => void;
+  choose: (kind: FollowerKind) => void;
+  erase: () => void;
+}
+
 export class Screens {
   private readonly root = $('#screen');
   private onBack: (() => void) | null = null;
@@ -180,30 +188,38 @@ export class Screens {
     this.show(`<h1>${question}</h1><p>${consequence}</p>`, [no, yes], no[1]);
   }
 
-  /** Between Journeys: the Villages, what they hold, where to go next and what the Fire can buy. */
-  campaign(c: Campaign, refused: boolean, go: (id: VillageId) => void, buy: (id: ImprovementId) => void, erase: () => void, bought?: ImprovementId): void {
+  /** Between Journeys: the Villages, what they hold, where to go next, with whom, and what the Fire can buy. */
+  campaign(c: Campaign, refused: boolean, on: CampaignActions, pressed?: ImprovementId | FollowerKind): void {
     const villages = villagesOf(c), endOfRoad = villages.filter((v) => v.id).at(-1)!.lit;
     const line = endOfRoad ? `The Road to ${villages.at(-1)!.name} is still dark.` : 'Choose the Village to bring the Fire to.';
     this.show(`<h1>The Campaign</h1>${refused ? '<p class="warning">This browser refuses to save: your progress will not be kept.</p>' : ''}
-      <p>${line}</p><div class="villages"></div><p><b>${fireToSpend(c)}</b> Fire to spend. An Improvement is yours for good.</p><div class="improvements"></div>`,
-      villages.some((v) => v.lit) || c.improvements.length ? [['Erase the Campaign', erase]] : []);
+      <p>${line}</p><div class="villages"></div><div class="companions" role="group" aria-label="Companion"></div><p><b>${fireToSpend(c)}</b> Fire to spend. An Improvement is yours for good.</p><div class="improvements"></div>`,
+      villages.some((v) => v.lit) || c.improvements.length ? [['Erase the Campaign', on.erase]] : []);
     this.root.querySelector('.actions')!.classList.add('quiet');
     const row = this.root.querySelector('.villages')!;
     villages.forEach((v, i) => {
-      const button = addButton(row, `<strong>${v.name}</strong><span>${villageLine(v, villages[i - 1])}</span>`, () => { if (v.id) go(v.id); });
+      const button = addButton(row, `<strong>${v.name}</strong><span>${villageLine(v, villages[i - 1])}</span>`, () => { if (v.id) on.go(v.id); });
       button.classList.toggle('lit', v.lit);
       button.disabled = !v.open;
     });
+    const choices = companionsOf(c), company = this.root.querySelector<HTMLElement>('.companions')!;
+    company.hidden = !choices.length;
+    company.innerHTML = '<span>Your Companion:</span>';
+    for (const { kind, chosen } of choices) {
+      const button = addButton(company, FOLLOWER[kind], () => on.choose(kind));
+      button.setAttribute('aria-pressed', String(chosen));
+      if (kind === pressed) button.dataset.pressed = '';
+    }
     const shop = this.root.querySelector('.improvements')!;
     for (const offer of improvementsOf(c)) {
-      const button = addButton(shop, `<strong>${offer.name}</strong><span>${offer.effect}</span><em>${priceLine(offer)}</em>`, () => { if (offer.buyable) buy(offer.id); });
+      const button = addButton(shop, `<strong>${offer.name}</strong><span>${offer.effect}</span><em>${priceLine(offer)}</em>`, () => { if (offer.buyable) on.buy(offer.id); });
       button.classList.toggle('owned', offer.owned);
       button.disabled = !offer.owned && !offer.buyable;
-      if (offer.id === bought) button.dataset.bought = '';
+      if (offer.id === pressed) button.dataset.pressed = '';
     }
-    // The furthest Village; after a purchase the choice stays there, so that a second press does nothing.
-    const chosen = shop.querySelector<HTMLButtonElement>('[data-bought]') ?? [...row.querySelectorAll<HTMLButtonElement>('button:enabled')].at(-1);
-    chosen?.focus({ preventScroll: true });
+    // The furthest Village; after a purchase or a choice it stays there, so that a second press does nothing.
+    const start = this.root.querySelector<HTMLButtonElement>('[data-pressed]') ?? [...row.querySelectorAll<HTMLButtonElement>('button:enabled')].at(-1);
+    start?.focus({ preventScroll: true });
   }
 
   title(touch: boolean, begin: () => void): void {

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { CFG } from '../src/sim/config.ts';
+import { FOLLOWER_KINDS } from '../src/sim/followers.ts';
 import type { ImprovementId } from '../src/sim/improvements.ts';
 import { createJourney } from '../src/sim/journey.ts';
 import { spawnShade } from '../src/sim/shades.ts';
+import type { FollowerKind } from '../src/sim/types.ts';
 import type { Village } from '../src/sim/villages.ts';
 import { emptyJourney, has, hold, testEachVillage } from './helpers.ts';
 
@@ -57,4 +59,37 @@ testEachVillage('Improvements are fixed when the Journey starts', (village) => {
   j.bearer.x = j.cart.x;
   hold(j, 5);
   assert.equal(j.bearer.torch, 8);
+});
+
+/** Who is with the Caravan at the very start. */
+const settingOut = (village: Village, improvements: ImprovementId[], companion?: FollowerKind) =>
+  createJourney(1, village, improvements, companion).followers.map((f) => f.kind);
+
+testEachVillage('without the Companion Improvement every Journey starts alone, whoever was chosen', (village) => {
+  assert.deepEqual(settingOut(village, []), []);
+  assert.deepEqual(settingOut(village, ['barricades', 'torch'], 'slinger'), []);
+});
+
+testEachVillage('the Companion chosen is there from the first moment, and costs no Fire', (village) => {
+  for (const kind of FOLLOWER_KINDS) {
+    assert.deepEqual(settingOut(village, ['companion'], kind), [kind]);
+    const j = createJourney(1, village, ['companion'], kind), alone = createJourney(1, village);
+    assert.deepEqual([j.load, j.bearer.torch, j.gathered, j.losses], [alone.load, alone.bearer.torch, alone.gathered, alone.losses]);
+    assert.deepEqual(j.things, alone.things, 'the Road offers the same as without it');
+    const x = j.followers[0].x;
+    hold(j, 0.1);
+    assert.ok(Math.abs(j.followers[0].x - x) < 2, 'it is already in its place');
+  }
+});
+
+testEachVillage('a Companion can die like any Follower', (village) => {
+  const j = emptyJourney(village, 1, ['companion'], 'slinger');
+  j.phase = 'night';
+  j.waveIn = Infinity;
+  j.load = 500;
+  j.bearer.x = j.cart.x - 40;
+  for (let i = 0; i < 3; i++) spawnShade(j, 'brute', j.followers[0].x + 5);
+  assert.ok(has(hold(j, 20), 'followerDies'));
+  assert.deepEqual(j.followers, []);
+  assert.equal(j.tally.followersLost, 1);
 });

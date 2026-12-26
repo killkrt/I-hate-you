@@ -1,12 +1,13 @@
 import { loadPictures } from './render/art.ts';
 import { Scene } from './render/scene.ts';
 import { CampaignSave } from './save.ts';
-import { buy, createCampaign, recordJourney, VILLAGE_IDS, type VillageId } from './sim/campaign.ts';
+import { buy, chooseCompanion, createCampaign, recordJourney, VILLAGE_IDS, type VillageId } from './sim/campaign.ts';
 import { forecast, type Forecast } from './sim/cart.ts';
 import { DT } from './sim/config.ts';
+import { FOLLOWER_KINDS } from './sim/followers.ts';
 import { IMPROVEMENT_IDS, type ImprovementId } from './sim/improvements.ts';
 import { createJourney, step } from './sim/journey.ts';
-import { NO_INPUT, type Input, type Journey } from './sim/types.ts';
+import { NO_INPUT, type FollowerKind, type Input, type Journey } from './sim/types.ts';
 import { VILLAGES } from './sim/villages.ts';
 import { Controls } from './ui/controls.ts';
 import { Hud, Screens } from './ui/hud.ts';
@@ -25,6 +26,7 @@ let mode: 'title' | 'campaign' | 'playing' | 'paused' | 'ending' | 'over' = 'tit
 let endingTime = 0;
 let player: ((j: Journey) => Input) | null = null; // a scripted player, during development only
 let trial: ImprovementId[] | null = null; // Improvements to try without buying them, during development only
+let trialCompanion: FollowerKind | undefined; // the Companion of such a trial
 let speed = 1;
 
 const controls = new Controls(touchLayer), hud = new Hud(), screens = new Screens();
@@ -52,7 +54,7 @@ function newSeed(): number { return (Math.random() * 2 ** 31) | 0; }
 
 function begin(seed = newSeed()): void {
   campaign = save.latest(campaign); // another tab may have bought something
-  journey = createJourney(seed, VILLAGES[village], trial ?? campaign.improvements);
+  journey = createJourney(seed, VILLAGES[village], trial ?? campaign.improvements, trialCompanion ?? campaign.companion);
   ahead = forecast(journey);
   scene.reset(journey);
   controls.release();
@@ -60,16 +62,22 @@ function begin(seed = newSeed()): void {
   mode = 'playing';
   showControls();
 }
-function showCampaign(bought?: ImprovementId): void {
+/** `pressed` is what was just bought or chosen there. */
+function showCampaign(pressed?: ImprovementId | FollowerKind): void {
   mode = 'campaign';
   controls.release();
-  screens.campaign(campaign, save.refused, (id) => { village = id; begin(); }, purchase, askToErase, bought);
+  screens.campaign(campaign, save.refused, { go: (id) => { village = id; begin(); }, buy: purchase, choose, erase: askToErase }, pressed);
   showControls();
 }
 function purchase(id: ImprovementId): void {
   campaign = save.latest(campaign);
   if (buy(campaign, id)) save.store(campaign);
   showCampaign(id);
+}
+function choose(kind: FollowerKind): void {
+  campaign = save.latest(campaign);
+  if (chooseCompanion(campaign, kind)) save.store(campaign);
+  showCampaign(kind);
 }
 function askToErase(): void {
   screens.confirm('Erase the Campaign?', 'Every result and Improvement will be lost, and only Ashford will be open.', ['Keep it', () => showCampaign()], ['Erase', () => {
@@ -174,13 +182,14 @@ showControls();
 requestAnimationFrame(frame);
 
 if (import.meta.env.DEV) {
-  // Development only: #village=hollowmere&seed=1&bot=skilled&skip=120&speed=4&improvements=torch,barricades
+  // Development only: #village=hollowmere&seed=1&bot=skilled&skip=120&speed=4&improvements=torch,companion&companion=slinger
   const options = new URLSearchParams(location.hash.slice(1));
   const chosen = VILLAGE_IDS.find((id) => id === options.get('village'));
   if (chosen) village = chosen;
   const { createBot, STYLES } = await import('../tools/bot.ts');
   if (options.has('bot')) player = createBot(STYLES[options.get('bot')!] ?? STYLES.skilled);
   if (options.has('improvements')) trial = IMPROVEMENT_IDS.filter((id) => options.get('improvements')!.split(',').includes(id));
+  trialCompanion = FOLLOWER_KINDS.find((kind) => kind === options.get('companion'));
   speed = Number(options.get('speed') ?? 1);
   if (options.has('seed') || options.has('bot')) begin(Number(options.get('seed') ?? 1));
   else if (chosen) begin();

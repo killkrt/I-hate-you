@@ -1,7 +1,8 @@
 import { CFG } from './config.ts';
-import { IMPROVEMENT_IDS, IMPROVEMENTS, type Improvement, type ImprovementId } from './improvements.ts';
+import { FIRST_COMPANION, FOLLOWER_KINDS } from './followers.ts';
+import { hasCompanion, IMPROVEMENT_IDS, IMPROVEMENTS, type Improvement, type ImprovementId } from './improvements.ts';
 import { deliveredFire } from './journey.ts';
-import type { Journey } from './types.ts';
+import type { FollowerKind, Journey } from './types.ts';
 import { VILLAGES } from './villages.ts';
 
 export type VillageId = keyof typeof VILLAGES;
@@ -14,6 +15,7 @@ const OUT_OF_REACH = 'Cairnwick';
 export interface Campaign {
   best: Partial<Record<VillageId, number>>; // Delivered Fire; absent until the Village is relit
   improvements: ImprovementId[]; // those owned; they count in every later Journey
+  companion: FollowerKind; // the last one chosen; it counts only once its Improvement is owned
 }
 
 /** A Village as the Campaign sees it. */
@@ -25,6 +27,12 @@ export interface Destination {
   best: number | undefined; // undefined until it is lit
 }
 
+/** A kind of Follower that can set out as the Companion. */
+export interface CompanionChoice {
+  kind: FollowerKind;
+  chosen: boolean;
+}
+
 /** An Improvement as the Campaign offers it. */
 export interface Offer extends Improvement {
   id: ImprovementId;
@@ -33,7 +41,7 @@ export interface Offer extends Improvement {
   buyable: boolean; // not owned, and there is Fire enough
 }
 
-export const createCampaign = (): Campaign => ({ best: {}, improvements: [] });
+export const createCampaign = (): Campaign => ({ best: {}, improvements: [], companion: FIRST_COMPANION });
 
 /** The whole chain, in order. A Village opens when the one before it is relit, and never closes once lit itself. */
 export function villagesOf(c: Campaign): Destination[] {
@@ -69,5 +77,18 @@ export function improvementsOf(c: Campaign): Offer[] {
 export function buy(c: Campaign, id: ImprovementId): boolean {
   if (!improvementsOf(c).some((offer) => offer.id === id && offer.buyable)) return false;
   c.improvements.push(id);
+  return true;
+}
+
+/** Who can set out as the Companion; nobody until its Improvement is owned. */
+export function companionsOf(c: Campaign): CompanionChoice[] {
+  if (!hasCompanion(c)) return [];
+  return FOLLOWER_KINDS.map((kind) => ({ kind, chosen: kind === c.companion }));
+}
+
+/** Chooses the Companion of the next Journeys. Refused, with nothing changed, if it is not on offer. */
+export function chooseCompanion(c: Campaign, kind: FollowerKind): boolean {
+  if (!companionsOf(c).some((choice) => choice.kind === kind)) return false;
+  c.companion = kind;
   return true;
 }

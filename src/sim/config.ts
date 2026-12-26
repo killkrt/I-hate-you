@@ -78,5 +78,5 @@ export const CFG = {
   LATE_NIGHT_EXTRA: 2, // Shades added per side for each Night past the last one the Village lists
 
   // ---- Improvements, in Delivered Fire. Provisional: about two are affordable after Ashford
-  PRICES: { barricades: 8, torch: 8 },
+  PRICES: { barricades: 8, torch: 8, companion: 8 },
 };

@@ -1,9 +1,10 @@
+import type { CFG } from './config.ts';
 import type { ImprovementId } from './improvements.ts';
 import type { Road } from './road.ts';
 import type { Village } from './villages.ts';
 
 export type Side = -1 | 1;
-export type FollowerKind = 'guard' | 'slinger';
+export type FollowerKind = keyof typeof CFG.FOLLOWERS;
 export type ShadeKind = 'prowler' | 'thief' | 'brute' | 'lurker';
 export type MoveKind = 'strike' | 'burst' | 'throw';
 
