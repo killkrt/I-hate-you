@@ -5,7 +5,15 @@ import numpy as np
 from kit import (blob, bpy, fbm, material, mesh, noise, plank, project, rotation, sheet, smooth_path, triangles, tube, unit)
 
 TURN = math.radians(-24)  # everybody is turned a little towards the camera
-WALK = 8
+
+
+def pose(t, *keys):
+    """The pose at moment t, easing from one key to the next. A key: its moment, then numbers or points."""
+    k = next((i for i in range(1, len(keys)) if t <= keys[i][0]), len(keys) - 1)
+    (t0, *a), (t1, *b) = keys[k - 1], keys[k]
+    f = min(1, max(0, (t - t0) / (t1 - t0)))
+    f = f * f * (3 - 2 * f)
+    return [np.asarray(u, float) * (1 - f) + np.asarray(v, float) * f for u, v in zip(a, b)]
 
 
 def cloth(name, dark, mid, light):
@@ -106,8 +114,8 @@ def hood(mat, centre, size=1.0, seed=0):
     return sheet(grid + c, mat, closed=True, solid=0.22)
 
 
-def legs(mat, boots, phase, hip=11.6, stride=0.46, spread=1.05, seed=0):
-    """Two legs in step. Returns how far the body must move so that a foot stands on the ground."""
+def legs(mat, boots, phase, hip=11.6, stride=0.46, spread=1.05, seed=0, step=1):
+    """Two legs in step; step 0 is standing still, 1 the full step. Returns how far the body must move so that a foot stands on the ground."""
     feet = []
     built = []
     for side in (-1, 1):
@@ -115,8 +123,8 @@ def legs(mat, boots, phase, hip=11.6, stride=0.46, spread=1.05, seed=0):
             thigh, bend = 0.10 * -side, 0.10
         else:
             a = phase + (0 if side < 0 else math.pi)
-            thigh = stride * math.sin(a) + 0.08
-            bend = 0.12 + 0.95 * max(0, math.cos(a)) ** 1.4
+            thigh = (stride * math.sin(a) + 0.08) * step - 0.10 * side * (1 - step)
+            bend = (0.12 + 0.95 * max(0, math.cos(a)) ** 1.4) * step + 0.10 * (1 - step)
         knee = np.array([math.sin(thigh) * 5.6, side * spread, hip - math.cos(thigh) * 5.6])
         shin = thigh - bend
         ankle = knee + np.array([math.sin(shin) * 5.2, 0, -math.cos(shin) * 5.2])
@@ -154,11 +162,13 @@ def torch(m, low, high):
 
 
 def bearer(phase=None, strike=None):
+    """strike: 0..1, from rest over the shoulder, down in front and back to rest."""
     m = palette()
     up = legs(m['brown'], m['leather'], phase, seed=1)
     lean = 0.35 if phase is not None else 0.1
     if strike is not None:
-        lean = 0.9
+        rest, down = (0.1, (4.6, -2.6, 15.4), (1.7, -4.0, 15.0), 87, 9.5), (1.3, (6.4, -2.4, 16.2), (3.4, -3.6, 16.6), -6, 4.5)
+        lean, reach, elbow, angle, below = pose(strike, (0, *rest), (0.16, -0.1, (2.6, -2.6, 19.8), (2.0, -4.3, 17.6), 112, 5.5), (0.42, *down), (0.55, *down), (1, *rest))
     c = np.array([lean, 0, up])
     skirt(m['brown'], 19 + up, 7.2 + up, (1.5, 2.5), (2.6, 3.0), phase, 2)
     limb([c + (1.6, -2.4, 11.9), c + (2.1, 0, 11.7), c + (1.6, 2.4, 11.9)], [0.42, 0.42, 0.42], m['leather'], 6)
@@ -174,12 +184,11 @@ def bearer(phase=None, strike=None):
         hand = c + (4.6, -2.6, 15.4 + swing)
         arm(c + (0.6, -3.0, 18.6), c + (1.7, -4.0, 15.0), hand, m['wine'], m['skin'], seed=5)
         flame = torch(m, hand + (-0.55, 0, -9.5 if phase is None else -7.5), hand + (0.5, 0, 9.2))
-    else:  # 0: raised behind the shoulder, 1: brought down in front
-        angle = (math.radians(62), math.radians(2))[strike]
-        hand = c + ((3.6, -2.6, 19.4), (6.2, -2.4, 16.6))[strike]
-        arm(c + (0.8, -2.9, 18.8), c + ((2.6, -4.2, 17.4), (3.4, -3.6, 16.6))[strike], hand, m['wine'], m['skin'], seed=5)
+    else:
+        hand, angle = c + reach, math.radians(angle)
+        arm(c + (0.7, -3.0, 18.7), c + elbow, hand, m['wine'], m['skin'], seed=5)
         d = np.array([math.cos(angle), 0, math.sin(angle)])
-        flame = torch(m, hand - d * 4.5, hand + d * 9.5)
+        flame = torch(m, hand - d * below, hand + d * 9.4)
     return {'flame': project(turn_all(TURN, [flame])[0])}
 
 
@@ -205,10 +214,15 @@ def bearer_fallen():
     return {}
 
 
-def guard(phase=None, thrust=False):
+def guard(phase=None, level=0, thrust=0):
+    """level: 0 the spear stands upright, 1 it points at the enemy, drawn back. thrust: 1 all the way out."""
     m = palette()
-    up = legs(m['brown'], m['leather'], phase if not thrust else 0.9, seed=11, spread=1.25)
-    lean = 1.0 if thrust else 0.35 if phase is not None else 0.0
+    walks = phase is not None
+    up = legs(m['brown'], m['leather'], phase if walks else 0.35 + 0.65 * thrust, seed=11, spread=1.25, step=1 if walks else level, stride=0.36 if walks else 0.46)
+    swing = math.sin(phase * 2) * 0.25 if walks else 0
+    lean, reach, elbow, angle, below, above, shield = pose(level,
+        (0, 0.35 if walks else 0.0, (4.2, 2.6, 14.8 + swing), (1.6, 4.0, 15.0), 87, 14.4 + up, 12.5, (1.7, -4.4, 13.0)),
+        (1, -0.5 + 1.8 * thrust, (0.6 + 6.8 * thrust, -1.2, 15.0 + 0.6 * thrust), (-2.4 + 6.0 * thrust, 3.4 - 1.2 * thrust, 15.4), 3 - 6.5 * thrust, 10, 12, (2.6, -3.9, 13.8)))
     c = np.array([lean, 0, up])
     skirt(m['mail'], 19.4 + up, 8.4 + up, (1.9, 2.9), (2.9, 3.5), phase, 5)
     limb([c + (1.5, -2.8, 12.2), c + (2.5, 0, 12.0), c + (1.5, 2.8, 12.2)], [0.45] * 3, m['leather'], 6)
@@ -223,17 +237,16 @@ def guard(phase=None, thrust=False):
     dome = np.array([np.stack([np.cos(a) * r, np.sin(a) * r * 0.92, np.full(40, h)], 1) for h, r in [(0.25, 1.78), (0.45, 1.72), (1.0, 1.55), (1.6, 1.15), (2.1, 0.6), (2.45, 0.05)]])
     sheet(dome + head, m['iron'], closed=True, solid=0.12)
     limb([head + (1.55, 0, 0.5), head + (1.75, 0, -0.1), head + (1.72, 0, -0.75)], [0.2, 0.2, 0.17], m['iron'], 5, 5, 0)
-    swing = 0 if phase is None else math.sin(phase * 2) * 0.25
-    hand = c + ((7.4, -1.2, 15.6) if thrust else (4.2, 2.6, 14.8 + swing))
-    arm(c + (0.4, 2.9, 18.6), c + ((3.6, 2.2, 15.6) if thrust else (1.6, 4.0, 15.0)), hand, m['mail'], m['leather'], seed=17)
-    d = unit([1, 0, -0.06]) if thrust else unit([0.05, 0, 1])
-    low, high = hand - d * (10 if thrust else 14.4 + up), hand + d * (12 if thrust else 12.5)
+    hand, angle = c + reach, math.radians(angle)
+    arm(c + (0.4, 2.9, 18.6), c + elbow, hand, m['mail'], m['leather'], seed=17)
+    d = np.array([math.cos(angle), 0, math.sin(angle)])
+    low, high = hand - d * below, hand + d * above
     limb([low, hand, high], [0.3, 0.32, 0.28], m['wood'], 8, 14, 0.15)
     side = np.cross(d, (0, 1, 0))
     tip = np.array([high, high + d * 0.9 + side * 0.62, high + d * 3.6, high + d * 0.9 - side * 0.62, high + d * 1.2 + np.array([0, -0.22, 0]), high + d * 1.2 + np.array([0, 0.22, 0])])
     mesh(tip, [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (1, 0, 5), (2, 1, 5), (3, 2, 5), (0, 3, 5)], m['iron'], smooth=False)
     # the shield hangs on the near arm
-    s = c + ((2.6, -3.9, 13.8) if thrust else (1.7, -4.4, 13.0))
+    s = c + shield
     r = np.linspace(0, 1, 12)
     a = np.linspace(0, 2 * math.pi, 48, endpoint=False)
     face = np.array([np.stack([np.cos(a) * k * 4.0, np.full(48, -0.9 * (1 - k * k)), np.sin(a) * k * 4.0], 1) for k in r])
@@ -247,10 +260,19 @@ def guard(phase=None, thrust=False):
     return {}
 
 
-def slinger(phase=None, cast=False):
+def slinger(phase=None, ready=0, whirl=0, cast=None):
+    """ready: 0 the sling hangs, 1 it is up overhead. whirl: its angle there. cast: 0..1, the
+    stone flies at once, the arm follows through and comes back up."""
     m = palette()
-    up = legs(m['brown'], m['leather'], phase, seed=21)
-    lean = 0.3 if phase is not None else 0.0
+    walks = phase is not None
+    swing = math.sin(phase) * 1.4 if walks else 0
+    out = np.array([math.cos(whirl), math.sin(whirl), 0])
+    overhead = (0.0, 0, (1.4, -2.6, 25.4) + out * 0.5, (1.9, -4.3, 21.8), out * 6.5 + (0, 0, 0.8), 1)
+    if cast is None:
+        lean, step, reach, elbow, sling, big = pose(ready, (0, 0.3 if walks else 0.0, 0, (2.4 + swing, -3.5, 11.6), (0.4 + swing * 0.4, -4.1, 14.8), (0.1, 0, -5.1), 0), (0.55, 0.0, 0, (4.4, -3.4, 18.6), (2.0, -4.6, 17.4), (4.4, 0, -2.6), 1), (1, *overhead))
+    else:
+        lean, step, reach, elbow, sling, big = pose(cast, (0, 0.6, 0.7, (4.4, -2.6, 24.4), (2.6, -4.1, 21.4), (4.6, 0, 3.4), 1), (0.16, 1.1, 1, (5.8, -2.6, 22.4), (3.0, -3.8, 20.6), (6.0, 0, 0.4), 1), (0.45, 0.8, 1, (5.4, -2.4, 14.6), (3.2, -3.9, 17.0), (3.2, 0, -5.0), 1), (0.72, 0.4, 0.5, (4.6, -3.2, 19.6), (2.4, -4.5, 18.4), (5.4, 0, -2.2), 1), (1, *overhead))
+    up = legs(m['brown'], m['leather'], phase if walks else 0.9, seed=21, step=1 if walks else step, stride=0.36 if walks else 0.46)
     c = np.array([lean, 0, up - 0.9])
     skirt(m['brown'], 19 + up, 8.6 + up, (1.5, 2.3), (2.4, 2.8), phase, 7)
     limb([c + (1.6, -2.3, 12.6), c + (2.0, 0, 12.4), c + (1.6, 2.3, 12.6)], [0.4] * 3, m['leather'], 6)
@@ -261,20 +283,12 @@ def slinger(phase=None, cast=False):
     hood(m['green'], head, 0.98, 9)
     blob(c + (-0.4, -3.7, 11.4), (1.7, 0.9, 1.6), m['leather'], 4, 0.3, 0.8, 3)  # a bag of stones
     limb([c + (-0.4, -3.6, 12.6), c + (0.8, -2.9, 16.5), c + (0.6, 0.5, 20.0)], [0.2] * 3, m['leather'], 5)
-    if cast:
-        hand = c + (3.0, -2.6, 25.6)
-        arm(c + (0.5, -2.7, 18.7), c + (2.4, -4.2, 21.6), hand, m['brown'], m['skin'], 0.9)
-        ends = [(hand, hand + (-3.6, 0, 1.8), hand + (-6.6, 0, 0.6)), (hand, hand + (-3.4, 0.4, 1.2), hand + (-6.4, 0.3, 0.2))]
-        pouch = hand + (-6.8, 0.1, 0.3)
-    else:
-        swing = 0 if phase is None else math.sin(phase) * 1.4
-        hand = c + (2.4 + swing, -3.5, 11.6)
-        arm(c + (0.3, -2.8, 18.4), c + (0.4 + swing * 0.4, -4.1, 14.8), hand, m['brown'], m['skin'], 0.9)
-        ends = [(hand, hand + (0.5, 0, -2.4), hand + (0.2, 0, -4.8)), (hand, hand + (-0.4, 0, -2.4), hand + (0, 0, -4.8))]
-        pouch = hand + (0.1, 0, -5.1)
-    for e in ends:
-        limb(e, [0.12] * 3, m['leather'], 5, 10, 0)
-    blob(pouch, (0.75, 0.6, 0.55), m['leather'], 3, 0.15, 1)
+    hand = c + reach
+    arm(c + (0.4, -2.75, 18.6), c + elbow, hand, m['brown'], m['skin'], 0.9)
+    pouch, sag = hand + sling, np.array([0, 0, 0.5])
+    for side in (-1, 1):  # two straps; a fighting sling is thicker, to be seen from afar
+        limb([hand, hand + sling * 0.5 + sag + (0.25 * side, 0, 0.2 * side), pouch], [0.12 + 0.12 * big] * 3, m['leather'], 5, 10, 0)
+    blob(pouch, np.array((0.75, 0.6, 0.55)) * (1 + 0.5 * big), m['leather'], 3, 0.15, 1)
     turn_all(TURN)
     return {}
 
@@ -381,17 +395,34 @@ def shade(kind, phase):
     return {}
 
 
+def cycle(name, count, build, density):
+    """An animation that ends where it begins."""
+    return {f'{name}{i}': (lambda i=i: build(2 * math.pi * i / count), density) for i in range(count)}
+
+
+def action(name, count, build, density):
+    """An animation from 0 to 1, both included."""
+    return {f'{name}{i}': (lambda i=i: build(i / (count - 1)), density) for i in range(count)}
+
+
+def spear(t):
+    """How far the spear is out during a blow. The same keys as `lunge` in scene.ts."""
+    return float(pose(t, (0, 0.3), (0.15, 1), (0.4, 1), (1, 0))[0])
+
+
 SPRITES = {
     'bearer0': (lambda: bearer(), 8),
-    **{f'bearerWalk{i}': (lambda i=i: bearer(2 * math.pi * i / WALK), 8) for i in range(WALK)},
-    'bearerStrike0': (lambda: bearer(strike=0), 8),
-    'bearerStrike1': (lambda: bearer(strike=1), 8),
+    **cycle('bearerWalk', 24, lambda a: bearer(a), 8),
+    **action('bearerStrike', 12, lambda t: bearer(strike=t), 8),
     'bearerFallen0': (bearer_fallen, 8),
     'guard0': (lambda: guard(), 7),
-    **{f'guardWalk{i}': (lambda i=i: guard(2 * math.pi * i / 6), 7) for i in range(6)},
-    'guardAttack0': (lambda: guard(thrust=True), 7),
+    **cycle('guardWalk', 32, lambda a: guard(a), 7),
+    **action('guardReady', 8, lambda t: guard(level=t), 7),
+    **action('guardAttack', 12, lambda t: guard(level=1, thrust=spear(t)), 7),
     'slinger0': (lambda: slinger(), 7),
-    **{f'slingerWalk{i}': (lambda i=i: slinger(2 * math.pi * i / 6), 7) for i in range(6)},
-    'slingerAttack0': (lambda: slinger(cast=True), 7),
-    **{f'{kind}{i}': (lambda kind=kind, i=i: shade(kind, 2 * math.pi * i / 6), 6.5) for kind in ('prowler', 'thief', 'brute') for i in range(6)},
+    **cycle('slingerWalk', 32, lambda a: slinger(a), 7),
+    **action('slingerReady', 8, lambda t: slinger(ready=t), 7),
+    **cycle('slingerWhirl', 16, lambda a: slinger(ready=1, whirl=-a), 7),
+    **action('slingerAttack', 12, lambda t: slinger(cast=t), 7),
+    **{k: v for kind in ('prowler', 'thief', 'brute') for k, v in cycle(kind, 24, lambda a, kind=kind: shade(kind, a), 6.5).items()},
 }

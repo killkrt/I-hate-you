@@ -2,7 +2,7 @@ import type { Batch } from './batch.ts';
 
 // Soft dots, puffs, numbers and signs: small shapes painted once when the game starts.
 
-const CELL = 64, NAMES = ['dot', 'puff', 'marker', 'moon', 'aim', ...'0123456789+-'] as const;
+const CELL = 64, NAMES = ['dot', 'puff', 'marker', 'moon', 'aim', 'hammer', ...'0123456789+-'] as const;
 export type Glyph = (typeof NAMES)[number] | string;
 
 export function paintGlyphs(): HTMLCanvasElement {
@@ -38,6 +38,10 @@ export function paintGlyphs(): HTMLCanvasElement {
     } else if (name === 'aim') {
       c.lineWidth = 5;
       for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(0, 0, 18, k * 1.571 + 0.35, k * 1.571 + 1.22); c.stroke(); }
+    } else if (name === 'hammer') {
+      c.rotate(0.6);
+      c.fillRect(-3.5, -8, 7, 30);
+      c.fillRect(-15, -20, 30, 13);
     } else c.fillText(name === '-' ? '\u2212' : name, 0, 3);
     c.restore();
   });

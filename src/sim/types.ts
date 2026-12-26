@@ -32,6 +32,7 @@ export interface Follower {
   cooldown: number;
   face: Side;
   moving: boolean;
+  aiming: boolean; // a Shade is within reach: the next blow is on its way
 }
 
 export interface Shade {

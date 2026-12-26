@@ -68,6 +68,16 @@ test('hiring is refused when it would put the Fire out', () => {
   assert.equal(j.things.length, 1);
 });
 
+test('a Follower keeps walking while it keeps pace with the Cart, and stops with it', () => {
+  const j = emptyJourney();
+  j.followers = [{ id: 1, kind: 'guard', x: j.cart.x - CFG.FOLLOWERS.guard.station, hp: 60, side: -1, rank: 0, cooldown: 0, face: 1, moving: false, aiming: false }];
+  hold(j, 1);
+  assert.equal(j.followers[0].moving, true);
+  j.cart.camped = true;
+  hold(j, 1);
+  assert.equal(j.followers[0].moving, false);
+});
+
 test('barricades can be built only in Camp, one per side', () => {
   const j = emptyJourney();
   j.bearer.x = j.cart.x + CFG.BARRICADE.distance;

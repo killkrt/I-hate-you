@@ -30,7 +30,7 @@ export class FireList {
 
 /** What part of the world is on screen, in world units. */
 export interface View { w: number; h: number; horizon: number; camX: number; camY: number }
-export interface FrameSettings { time: number; hurt: number; fog: number; smoke: number; look: Look; moon: readonly [x: number, y: number, radius: number] }
+export interface FrameSettings { time: number; hurt: number; fog: number; smoke: number; look: Look; moon: readonly [x: number, y: number, radius: number]; sun: readonly [x: number, y: number, radius: number] }
 
 interface Program { program: WebGLProgram; u: Record<string, WebGLUniformLocation | null> }
 interface Target { buffer: WebGLFramebuffer; textures: WebGLTexture[]; w: number; h: number }
@@ -217,6 +217,11 @@ export class Gpu {
     gl.uniform1f(u.uTime, time);
     gl.uniform1f(u.uHorizon, view.horizon);
     gl.uniform1f(u.uStars, look.stars[0]);
+    gl.uniform4f(u.uSun, f.sun[0], f.sun[1], f.sun[2], look.disc[0]);
+    gl.uniform3fv(u.uSunlight, look.sunlight);
+    gl.uniform1f(u.uDay, look.day[0]);
+    gl.uniform1f(u.uClear, look.clear[0]);
+    gl.uniform1f(u.uMist, look.mist[0]);
     gl.uniform1f(u.uHurt, f.hurt);
     gl.uniform1f(u.uSmoke, f.smoke);
     gl.uniform4f(u.uMoon, f.moon[0], f.moon[1], f.moon[2], look.moon[0]);

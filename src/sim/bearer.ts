@@ -257,7 +257,7 @@ function hire(j: Journey, t: ActionTarget): void {
   const on = (side: Side) => j.followers.filter((f) => f.kind === kind && f.side === side).length;
   const side: Side = on(-1) < on(1) ? -1 : 1;
   j.followers.push({
-    id: j.nextId++, kind, x: t.x, hp: CFG.FOLLOWERS[kind].hp, side, rank: on(side), cooldown: 0, face: 1, moving: false,
+    id: j.nextId++, kind, x: t.x, hp: CFG.FOLLOWERS[kind].hp, side, rank: on(side), cooldown: 0, face: 1, moving: false, aiming: false,
   });
   j.events.push({ type: 'hire', x: t.x, follower: kind });
 }

@@ -2,14 +2,15 @@ import { throwTarget } from '../sim/bearer.ts';
 import { cartSpeed, isTravelling, lightRadius, type Forecast } from '../sim/cart.ts';
 import { CFG } from '../sim/config.ts';
 import { clamp } from '../sim/math.ts';
+import { canSpend } from '../sim/fire.ts';
 import { heightAt, slopeAt } from '../sim/road.ts';
-import type { GameEvent, Journey, ShadeKind, Side } from '../sim/types.ts';
+import type { Follower, GameEvent, Journey, ShadeKind, Side } from '../sim/types.ts';
 import { frames, glowOf, sprite, type Pictures, type Point, type Sprite } from './art.ts';
 import { Backdrop, groundY } from './backdrop.ts';
 import { Batch, type DrawOptions } from './batch.ts';
 import { drawGlyph, paintGlyphs } from './glyphs.ts';
 import { FireList, Gpu, type View } from './gpu.ts';
-import { lookOf } from './look.ts';
+import { lookOf, sunAt } from './look.ts';
 
 interface Particle { smoke: boolean; x: number; y: number; vx: number; vy: number; wobble: number; seed: number; life: number; max: number }
 interface Floating { text: string; x: number; y: number; life: number; colour: [number, number, number] }
@@ -32,10 +33,25 @@ const SHADES: Record<ShadeKind, { frames: Sprite[]; stride: number; tall: number
 };
 const PEOPLE = {
   bearer: { still: sprite('bearer0'), walk: frames('bearerWalk'), stride: 23 },
-  guard: { still: sprite('guard0'), walk: frames('guardWalk'), stride: 19 },
-  slinger: { still: sprite('slinger0'), walk: frames('slingerWalk'), stride: 19 },
+  guard: { still: sprite('guard0'), walk: frames('guardWalk'), stride: 15.2 },
+  slinger: { still: sprite('slinger0'), walk: frames('slingerWalk'), stride: 15.2 },
 };
-const ATTACK = { guard: sprite('guardAttack0'), slinger: sprite('slingerAttack0') };
+// How a Follower fights: it raises its weapon, holds it ready between blows (the sling
+// keeps turning, that many times a second), and strikes from the moment the Shade is hit.
+const FIGHT = {
+  guard: { raise: frames('guardReady'), hold: frames('guardAttack').slice(-1), turns: 0, blow: frames('guardAttack'), time: 0.42 },
+  slinger: { raise: frames('slingerReady'), hold: frames('slingerWhirl'), turns: 2.4, blow: frames('slingerAttack'), time: 0.42 },
+};
+const RAISE_TIME = 0.22; // to bring a weapon up, or down again
+const STRIKE_TIME = 0.34;
+interface Stance { up: number; turn: number; blow: number } // weapon up 0..1, turns of the sling, seconds since the last blow
+/** The frame at moment t (0..1) of an animation that runs once. */
+const at = (all: Sprite[], t: number): Sprite => all[clamp(Math.floor(t * all.length), 0, all.length - 1)];
+/** The frame at moment t of an animation that repeats every 1. */
+const around = (all: Sprite[], t: number): Sprite => all[Math.floor((t - Math.floor(t)) * all.length) % all.length];
+const ease = (t: number): number => t * t * (3 - 2 * t);
+/** How far a guard steps into its blow, 0..1. The same keys as `spear` in tools/art/people.py. */
+const lunge = (t: number): number => (t < 0.15 ? 0.3 + 0.7 * ease(t / 0.15) : t < 0.4 ? 1 : 1 - ease((t - 0.4) / 0.6));
 const STRIKE = frames('bearerStrike');
 
 const wave = (t: number, seed: number): number =>
@@ -73,7 +89,7 @@ export class Scene {
   private remains: Remains[] = [];
   private pebbles: Pebble[] = [];
   private hitTimes = new Map<number, number>(); // Shade or Follower id -> flash time left
-  private lunges = new Map<number, number>();
+  private stances = new Map<number, Stance>(); // by Follower id
 
   constructor(canvas: HTMLCanvasElement, pictures: Pictures, j: Journey, touch: boolean) {
     this.canvas = canvas;
@@ -99,7 +115,7 @@ export class Scene {
     this.remains = [];
     this.pebbles = [];
     this.hitTimes.clear();
-    this.lunges.clear();
+    this.stances.clear();
   }
 
   setTouch(touch: boolean): void {
@@ -136,7 +152,7 @@ export class Scene {
         case 'gain': this.float(`+${format(e.fire)}`, e.x, y(e.x) - 30, [255, 190, 80]); this.sparks(e.x, y(e.x) - 4, 6, 0.6); break;
         case 'spend': this.float(`-${format(e.fire)}`, e.x, y(e.x) - 34, [255, 236, 200]); break;
         case 'steal': this.float(`-${format(e.fire)}`, e.x, y(e.x) - 62, [255, 70, 50]); break;
-        case 'strike': this.strikeTime = 0.18; this.sparks(e.x + e.face * 16, y(e.x) - 15, 7, 0.7, e.face * 45); break;
+        case 'strike': this.strikeTime = STRIKE_TIME; this.sparks(e.x + e.face * 16, y(e.x) - 15, 7, 0.7, e.face * 45); break;
         case 'burst':
           this.burstTime = 0.45;
           this.flashes.push({ x: e.x, y: y(e.x) - 16, radius: 130, life: 0.5, max: 0.5, power: 3.2 });
@@ -154,7 +170,7 @@ export class Scene {
         }
         case 'lurkerWakes': for (let i = 0; i < 10; i++) this.smoke(e.x + (Math.random() - 0.5) * 16, y(e.x) - 6); break;
         case 'followerHit': this.hitTimes.set(e.id, 0.14); break;
-        case 'followerAttacks': this.lunges.set(e.id, 0.16); if (e.kind === 'slinger') this.pebbles.push({ from: e.x, to: e.to, life: 0 }); break;
+        case 'followerAttacks': this.stances.set(e.id, { up: 1, turn: 0, blow: 0 }); if (e.kind === 'slinger') this.pebbles.push({ from: e.x, to: e.to, life: 0 }); break;
         case 'followerDies': for (let i = 0; i < 12; i++) this.smoke(e.x + (Math.random() - 0.5) * 8, y(e.x) - Math.random() * 18); break;
         case 'barricadeHit': this.sparks(e.x, y(e.x) - 10, 3, 0.5); break;
         case 'barricadeBreaks': this.sparks(e.x, y(e.x) - 8, 18, 0.9); break;
@@ -203,8 +219,8 @@ export class Scene {
     this.drawThings(j, dt);
     this.drawCamp(j);
     this.drawCart(j, dt);
-    this.drawFollowers(j);
     this.drawShades(j, dt);
+    this.drawFollowers(j); // in front of the Shades, so that their blows can be seen
     this.drawBearer(j, dt);
     this.drawThrown(j);
     this.drawEmbers(j);
@@ -212,8 +228,8 @@ export class Scene {
     this.drawSigns(j, forecast);
     this.drawParticles();
     // the moon crosses the sky once per Journey, a little to the right of the Cart's way
-    const moon = [view.w * (0.77 - 0.12 * clamp(j.cart.x / j.road.length, 0, 1)), 44, 8.2] as const;
-    this.gpu.draw(sprites, overlay, fires, view, { time: this.time, hurt: this.hurt * 0.8, fog: 0.5, smoke: j.load > 0 ? 0.35 + 0.65 * clamp(j.load / 30, 0, 1) : 0, look, moon });
+    const moon = [view.w * (0.77 - 0.12 * clamp(j.cart.x / j.road.length, 0, 1)), 44, 8.2] as const, [east, up] = sunAt(j);
+    this.gpu.draw(sprites, overlay, fires, view, { time: this.time, hurt: this.hurt * 0.8, fog: 0.5 * look.mist[0] ** 1.5, smoke: j.load > 0 ? 0.35 + 0.65 * clamp(j.load / 30, 0, 1) : 0, look, moon, sun: [view.w * east, view.horizon * up, 6.5] });
   }
 
   private sx(x: number): number { return x - this.camX + this.view.w / 2; }
@@ -233,8 +249,7 @@ export class Scene {
     this.sprites.sprite(s, this.sx(x), this.sy(groundY(this.road, x) - raise), { scale: wide, squash: 0.2, slope: slopeAt(this.road, x) * 5 });
   }
   private shadeFrame(kind: ShadeKind, x: number): Sprite {
-    const s = SHADES[kind], n = s.frames.length;
-    return s.frames[((Math.floor((Math.abs(x) / s.stride) * n) % n) + n) % n];
+    return around(SHADES[kind].frames, Math.abs(x) / SHADES[kind].stride);
   }
 
   private advance(j: Journey, dt: number): void {
@@ -245,7 +260,7 @@ export class Scene {
     for (let d = -90; d <= 90; d += 30) height += heightAt(this.road, this.camX + d) / 7;
     this.camY += (height - this.camY) * (1 - Math.exp(-dt * 4));
 
-    if (b.moving) this.walk += Math.min(4, Math.abs(b.x - this.lastBearerX));
+    this.walk = b.moving ? this.walk + Math.min(4, Math.abs(b.x - this.lastBearerX)) : 0; // every walk starts with the legs together
     this.lastBearerX = b.x;
     this.wheel += (j.cart.x - this.lastCartX) / WHEEL;
     this.lastCartX = j.cart.x;
@@ -253,7 +268,17 @@ export class Scene {
     this.burstTime = Math.max(0, this.burstTime - dt);
     this.hurt = Math.max(0, this.hurt - dt * 2.5);
     if (j.outcome === 'arrived') this.relit += dt;
-    for (const map of [this.hitTimes, this.lunges]) for (const [id, t] of map) { if (t <= dt) map.delete(id); else map.set(id, t - dt); }
+    for (const [id, t] of this.hitTimes) { if (t <= dt) this.hitTimes.delete(id); else this.hitTimes.set(id, t - dt); }
+    for (const f of j.followers) {
+      const s = this.stances.get(f.id) ?? { up: 0, turn: 0, blow: Infinity }, fight = FIGHT[f.kind];
+      s.blow += dt;
+      if (s.blow >= fight.time) {
+        if (s.up === 1) s.turn += dt * fight.turns;
+        s.up = clamp(s.up + (f.aiming && !f.moving ? dt : -dt) / RAISE_TIME, 0, 1);
+        if (s.up < 1) s.turn = 0;
+      }
+      this.stances.set(f.id, s);
+    }
     for (const p of this.particles) {
       p.life += dt;
       p.x += (p.vx + Math.sin(this.time * 3 + p.seed) * p.wobble) * dt;
@@ -329,8 +354,11 @@ export class Scene {
     }
     // where a barricade could stand
     if (!isTravelling(j)) for (const side of [-1, 1] as Side[]) {
-      const x = j.cart.x + side * CFG.BARRICADE.distance;
-      if (!j.barricades.some((b) => b.side === side)) for (const dx of [-8, 8]) this.glint(x + dx, 0.5, 4, 0.9, 0.55, 0.25, 0.5);
+      if (j.barricades.some((b) => b.side === side)) continue;
+      const x = j.cart.x + side * CFG.BARRICADE.distance, pulse = 0.5 + 0.5 * Math.sin(this.time * 3), can = canSpend(j, CFG.BARRICADE.cost) ? 1 : 0.45;
+      this.place(stakes, x, { flip: side < 0, ghost: (0.42 + 0.2 * pulse) * can, glow: 0.35 * can }, -1);
+      this.glint(x, -1, 46, 1, 0.55, 0.2, (0.3 + 0.2 * pulse) * can);
+      if (j.target?.id !== `b${side}`) drawGlyph(this.overlay, 'hammer', this.sx(x), this.sy(groundY(this.road, x) - 24 - pulse * 1.5), 10, 10, 0.98, 0.8, 0.48, 0.95 * can, 1);
     }
   }
 
@@ -365,12 +393,19 @@ export class Scene {
     for (const side of [-1, 1]) this.glint(x + side * lightRadius(j), 0, 7, 1, 0.55, 0.2, 0.55);
   }
 
+  private followerPose(f: Follower): { picture: Sprite; lunge: number } {
+    const who = PEOPLE[f.kind], fight = FIGHT[f.kind], s = this.stances.get(f.id), reach = f.kind === 'guard' ? 6.5 : 0, back = f.kind === 'guard' ? -4 : 0;
+    if (s && s.blow < fight.time) return { picture: at(fight.blow, s.blow / fight.time), lunge: back + reach * lunge(s.blow / fight.time) };
+    if (f.moving) return { picture: around(who.walk, (f.x * f.face) / who.stride), lunge: 0 };
+    if (!s || s.up === 0) return { picture: who.still, lunge: 0 };
+    return { picture: s.up < 1 ? at(fight.raise, s.up) : around(fight.hold, s.turn), lunge: back * ease(s.up) };
+  }
+
   private drawFollowers(j: Journey): void {
     for (const f of j.followers) {
-      const striking = this.lunges.has(f.id), who = PEOPLE[f.kind], n = who.walk.length;
-      const picture = striking ? ATTACK[f.kind] : f.moving ? who.walk[Math.floor((((f.x * f.face) / who.stride) % 1 + 1) * n) % n] : who.still;
-      this.shadow(f.x, 13);
-      this.place(picture, f.x + (striking && f.kind === 'guard' ? f.face * 2.5 : 0), {
+      const { picture, lunge } = this.followerPose(f), x = f.x + f.face * lunge;
+      this.shadow(x, 13);
+      this.place(picture, x, {
         flip: f.face < 0, squash: f.moving ? 1 : this.breath(f.id), flash: this.hitTimes.has(f.id) ? 1 : 0, block: 0.4,
         shade: 0.6 + 0.4 * clamp(f.hp / CFG.FOLLOWERS[f.kind].hp, 0, 1),
       }, -NEAR);
@@ -417,17 +452,21 @@ export class Scene {
       return;
     }
     const striking = this.strikeTime > 0, { walk, still, stride } = PEOPLE.bearer;
-    const picture = striking ? STRIKE[this.strikeTime > 0.13 ? 0 : 1] : b.moving ? walk[Math.floor((this.walk / stride) * walk.length) % walk.length] : still;
+    const picture = striking ? at(STRIKE, 1 - this.strikeTime / STRIKE_TIME) : b.moving ? around(walk, this.walk / stride) : still;
     const torch = this.place(picture, b.x, {
       flip: b.face < 0, squash: b.moving || striking ? 1 : this.breath(1), block: 0.4,
       flash: b.mercy > CFG.STRUCK_MERCY - 0.12 && this.hurt > 0 ? 1 : 0,
     }, -NEAR);
     // The Torch is the Bearer's life: its flame and its light are the only gauge in the world.
-    const full = b.torch / CFG.TORCH_MAX, burst = this.burstTime / 0.45, f = 1 + 0.14 * wave(this.time, 3.7);
-    this.fires.flame(torch.x, torch.y + 1.2, 4 + 7.5 * full + (striking ? 6 : 0), 1.1 + 0.9 * full + (striking ? 2 : 0));
+    // The flame is as long as the life that is left; near the end it also sputters and smokes.
+    const full = b.torch / CFG.TORCH_MAX, dying = clamp(1 - full / 0.3, 0, 1), burst = this.burstTime / 0.45;
+    const f = 1 + (0.1 + 0.3 * dying) * wave(this.time, 3.7), swing = striking ? Math.sin(Math.PI * (this.strikeTime / STRIKE_TIME)) : 0;
+    this.fires.flame(torch.x, torch.y + 1.2, (2 + 18 * full) * (1 + 0.25 * dying * wave(this.time, 1.3)) + 5 * swing * full, 0.8 + 1.5 * full + 1.5 * swing * full);
+    drawGlyph(this.overlay, 'dot', torch.x, torch.y, 7, 7, 1, 0.42, 0.1, 0.5 * f, 0); // embers: still alive, however short the flame
+    if (chance(5 * dying, dt)) this.smoke(b.x + b.face * 4, groundY(this.road, b.x) - 31);
     if (burst > 0) this.fires.flame(this.sx(b.x), this.sy(groundY(this.road, b.x) + NEAR), 30 + 40 * (1 - burst), 14 + 30 * (1 - burst) * burst * 2);
-    const power = (0.5 + 0.8 * full) * f * (striking ? 1.5 : 1);
-    this.fires.setLight(1, torch.x, torch.y - 4, (48 + 58 * full) * (1 + 0.04 * wave(this.time, 2)), 2.4 * power, 1.15 * power, 0.42 * power);
+    const power = (0.3 + 1.0 * full) * f * (1 + 0.5 * swing);
+    this.fires.setLight(1, torch.x, torch.y - 4, (34 + 72 * full) * (1 + 0.04 * wave(this.time, 2)), 2.4 * power, 1.15 * power, 0.42 * power);
     if (chance(1.5 + 3 * full, dt)) this.sparks(b.x + b.face * 4, groundY(this.road, b.x) - 28, 1, 0.5);
   }
 

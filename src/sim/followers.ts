@@ -21,6 +21,7 @@ export function updateFollowers(j: Journey, dt: number): void {
     }
 
     let goal = station;
+    f.aiming = target !== null && distance <= kind.range;
     if (target) {
       const dir = target.x >= f.x ? 1 : -1;
       f.face = dir;
@@ -32,8 +33,8 @@ export function updateFollowers(j: Journey, dt: number): void {
       }
     }
     const left = goal - f.x, step = kind.speed * dt;
-    f.moving = Math.abs(left) > step;
-    f.x += f.moving ? Math.sign(left) * step : left;
+    f.moving = Math.abs(left) > 1e-3; // also true when keeping pace with the Cart
+    f.x += Math.abs(left) > step ? Math.sign(left) * step : left;
     if (!target) f.face = f.moving ? (left > 0 ? 1 : -1) : j.phase === 'night' ? f.side : 1;
   }
 }

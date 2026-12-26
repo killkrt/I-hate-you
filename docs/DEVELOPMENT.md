@@ -48,7 +48,9 @@ Small screens load the pictures at half size. If the game stays under 48 fps, it
 - Every file ends with the list of its sprites. A new entry there becomes available in the game as `sprite('name')`.
 - Things face right and stand on (0, 0). One Blender unit is one unit of the game.
 - A material with `glow` becomes a separate picture, `nameGlow`, so that the game can light it up or put it out.
-- The colours of Day, dusk and Night are in `src/render/look.ts`.
+- The colours of Day, dusk and Night are in `src/render/look.ts`, with the three skies a Day can have and the order they come in.
+- Movements are functions of time in `people.py`, listed with `cycle` (repeats) or `action` (runs once) and a number of frames. The game plays however many frames it finds; when lowering a number, delete the frames left over in `node_modules/.cache/art`.
+- How long the Followers' blows last is in `FIGHT`, in `src/render/scene.ts`.
 
 ## Tuning
 

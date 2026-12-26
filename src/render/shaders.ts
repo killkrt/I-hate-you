@@ -50,6 +50,10 @@ void main(){
     c.rgb = mix(c.rgb * smoothstep(0., .3, left), vec3(1., .5, .16) * c.a, edge);
     glow = max(glow, edge);
   }
+  if (B.x < 0.) {                                    // not there yet: see-through, in the colour of the Fire
+    c.rgb = mix(c.rgb, vec3(1., .66, .30) * c.a, .6);
+    c *= -B.x;
+  }
   if (hit) c.rgb = mix(c.rgb, vec3(1., .62, .3) * c.a, .55);
   vec2 n = (r.xy * 2. - 1.) * vec2(across.z, 1);     // turned and mirrored together with the picture
   n = vec2(across.x * n.x - across.y * n.y, across.y * n.x + across.x * n.y);
@@ -109,8 +113,9 @@ export const LIGHT = `#version 300 es
 precision highp float;
 uniform sampler2D uColour, uRelief, uHaze, uSoft, uAir;
 uniform vec2 uRes, uView, uCam;
-uniform float uTime, uHorizon, uStars, uHurt, uSmoke;
-uniform vec4 uMoon;                 // x, y, radius, strength
+uniform float uTime, uHorizon, uStars, uHurt, uSmoke, uDay, uClear, uMist;
+uniform vec4 uMoon, uSun;           // x, y, radius, strength
+uniform vec3 uSunlight;
 uniform int uLights, uFlames;
 uniform vec4 uLight[${MAX_LIGHTS}];
 uniform vec3 uLightColour[${MAX_LIGHTS}];
@@ -122,7 +127,14 @@ float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32);
 
 float scatter(vec2 c){ return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
 
-float moonGlow(vec2 p){ float m = length((p - uMoon.xy) * vec2(1, 1.15)); return exp(-m / 17.) * .75 + exp(-m / 58.) * .24; }
+// A low sun is orange.
+vec3 sunColour(){ return mix(vec3(1., .90, .70), vec3(1., .46, .16), smoothstep(.34, .60, uSun.y / uHorizon)); }
+// Light in the sky: tight around the moon, wide around the sun even when clouds hide it.
+vec3 skyGlow(vec2 p){
+  float m = length((p - uMoon.xy) * vec2(1, 1.15)), s = length(p - uSun.xy);
+  return MOONLIGHT * ((exp(-m / 17.) * .75 + exp(-m / 58.) * .24) * uMoon.w + exp(-s / 95.) * .34 * uDay)
+    + sunColour() * (exp(-s / 12.) * 1.1 + exp(-s / 48.) * .42) * uSun.w;
+}
 
 // Two sheets of cloud. Their thin edges catch the moon, their bellies stay dark.
 vec3 sky(vec2 p){
@@ -131,27 +143,31 @@ vec3 sky(vec2 p){
   vec2 q2 = vec2((p.x + uCam.x * .05) * .0041 + uTime * .0024, p.y * .0078 + .31);
   float wide = texture(uAir, q).r, fine = texture(uAir, q2).r, wisps = texture(uAir, q2 * 2.3 + wide * .10).b;
   float body = wide * .62 + fine * .27 + wisps * .13;
-  vec2 to = normalize(uMoon.xy - p + .001);
+  vec2 to = normalize(mix(uMoon.xy, uSun.xy, uDay) - p + .001);
   float ahead = texture(uAir, q + to * vec2(.011, .022)).r * .62 + texture(uAir, q2 + to * vec2(.014, .028)).r * .27 + wisps * .13;
   float lit = clamp(.5 + (body - ahead) * 3.4, 0., 1.);
-  float cover = smoothstep(.30, .60, body), thick = smoothstep(.42, .80, body);
-  cover *= 1. - .42 * exp(-dot(p - uMoon.xy, p - uMoon.xy) / 130.);
-  float glow = moonGlow(p) * uMoon.w;
-  vec3 clear = mix(uSkyTop, uSkyLow, pow(t, 1.3)) * 1.05 + MOONLIGHT * glow * .30;
+  float cover = smoothstep(.30, .60, body - uClear * .27), thick = smoothstep(.42, .80, body - uClear * .10);
+  cover *= 1. - .42 * (1. - uDay) * exp(-dot(p - uMoon.xy, p - uMoon.xy) / 130.);
+  vec3 glow = skyGlow(p);
+  vec3 clear = mix(uSkyTop, uSkyLow, pow(t, 1.3)) * 1.05 + glow * mix(.30, .75, uDay);
   vec2 cell = floor(p / 7.);
   float h = scatter(cell), g = scatter(cell + 71.);
   float star = smoothstep(.34, .0, length(p - (cell + .15 + .7 * vec2(g, fract(g * 57.3))) * 7.)) * step(.62, h);
   clear += vec3(.8, .86, 1.) * star * uStars * (1. - t) * h * h * (.45 + .3 * sin(uTime * (1. + h * 3.) + h * 90.));
   float m = length(p - uMoon.xy) / uMoon.z;
-  if (m < 1.1) {
+  if (m < 1.1 && uMoon.w > 0.) {
     vec2 face = (p - uMoon.xy) / uMoon.z;
     float seas = texture(uAir, face * .10 + .37).r * .65 + texture(uAir, face * .21 + .1).b * .35;
     seas = smoothstep(.25, .75, seas);
     clear = mix(clear, vec3(1.0, .97, .89) * (.42 + .62 * seas) * (1. - .28 * m * m), smoothstep(1.03, .95, m) * min(1., uMoon.w * 1.2));
   }
-  vec3 cloud = mix(uSkyTop, uSkyLow, .25 + .6 * t) * mix(.30, 1.5, lit * (1. - .62 * thick) + .14 * wisps);
-  cloud += MOONLIGHT * glow * (.05 + .95 * lit * lit) * (1. - .8 * thick);
-  return mix(clear, cloud, cover * .94);
+  float shape = lit * (1. - .62 * thick) + .14 * wisps;
+  vec3 cloud = mix(uSkyTop, uSkyLow, .25 + .6 * t + .3 * uClear) * mix(mix(.30, .75, uClear), 1.5, shape) + uSunlight * .10 * shape;
+  cloud += glow * (.05 + .95 * lit * lit) * (1. - .8 * thick);
+  // the sun itself: too bright to have an edge, and it burns through thin cloud
+  float s = length(p - uSun.xy) / uSun.z;
+  vec3 sun = sunColour() * (14. * exp(-s * s * 2.2) + 1.6 * exp(-s * 1.1)) * uSun.w * (1. - .75 * cover * thick);
+  return mix(clear, cloud, cover * .94) + sun;
 }
 
 // Tongues of fire: noise that rises and tears apart, inside a soft envelope.
@@ -166,6 +182,7 @@ vec4 fire(vec2 p, vec4 F, float seed){
   vec2 bend = vec2(texture(uAir, vec2(q.x * .21 + seed, q.y * .13 - t * .19)).g, texture(uAir, vec2(q.x * .23 - seed, q.y * .15 - t * .23)).g) - .5;
   q += bend * (.35 + 1.1 * y);
   float big = texture(uAir, vec2(q.x * .30 + seed * .7, q.y * .105 - t * .21)).r;
+  big = mix(big, .5, .7 * smoothstep(6., 3.5, W));       // small flames keep their length: the Torch is read by it
   float mid = texture(uAir, vec2(q.x * .62 + seed * .3, q.y * .20 - t * .36)).b;
   float small = texture(uAir, vec2(q.x * 1.5, q.y * .55 - t * .62)).b;
   float x = (s.x - sway) / W;
@@ -197,8 +214,8 @@ void main(){
   float cover = colour.a;
   vec2 w = vec2(p.x + uCam.x, p.y - uCam.y);
 
-  vec3 mist = uFogColour * (1. + 1.6 * moonGlow(p) * uMoon.w);
-  vec3 back = mix(cover > .998 ? vec3(0.) : sky(p), mist, smoothstep(uHorizon * .62, uHorizon, p.y) * .9);
+  vec3 mist = uFogColour * (1. + 1.6 * skyGlow(p) * (1. - .7 * uDay));
+  vec3 back = mix(cover > .998 ? vec3(0.) : sky(p), mist, smoothstep(uHorizon * .62, uHorizon, p.y) * .9 * uMist);
   vec3 air = vec3(0.), col = back;
   float seenCart = soft.r, seenTorch = soft.g;
 
@@ -206,6 +223,7 @@ void main(){
   vec3 N = vec3(0, 0, 1); vec4 haze = vec4(0.); vec3 rel = vec3(.5);
   if (cover > .002) {
     rel = texture(uRelief, st).rgb / cover; haze = texture(uHaze, st) / cover;
+    haze.r *= mix(.28, 1., uMist);
     N.xy = rel.xy * 2. - 1.;
     N.z = sqrt(max(.02, 1. - dot(N.xy, N.xy)));
     N = normalize(N);
@@ -228,7 +246,9 @@ void main(){
     vec3 alb = pow(colour.rgb / cover, vec3(2.2));
     float open = rel.z / .55, near = (1. - haze.r); near *= near;
     float rim = max(dot(N, normalize(vec3((uMoon.xy - p) * .012, .25))), 0.);
-    vec3 c = alb * (uAmbient * open * (.75 + .5 * max(-N.y, 0.)) + MOONLIGHT * uMoon.w * rim * rim * open * .16 + lit * near * (.45 + .55 * open));
+    // the sun stands behind the land, but high enough to reach the side that is seen
+    float sunny = .75 * max(dot(N, normalize(vec3((uSun.xy - p) * vec2(.012, .012) - vec2(0., .5), .8))), 0.);
+    vec3 c = alb * (uAmbient * open * (.75 + .5 * max(-N.y, 0.)) + MOONLIGHT * uMoon.w * rim * rim * open * .16 + uSunlight * sunColour() * sunny * open + lit * near * (.45 + .55 * open));
     c += shine * wet * near * .34 + MOONLIGHT * uMoon.w * wet * .035;
     c = mix(c, mist, haze.r);
     c += alb * haze.g * 3.2;
