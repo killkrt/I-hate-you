@@ -134,6 +134,7 @@ At the Cart, a press let go halfway between tap and hold does nothing, and walki
   - **The land:** wooded hills in layers of mist, a ruined castle, dead trees, heavy clouds; the moon shows only from dusk to dawn.
   - **Colour of the dark:** muted, almost grey, against the orange of the Fire. Day is clearly daylight, with no moon, and its sky changes from one Day to the next: half are sunny, the others half cloudy or overcast (changed on 2026-12-26: it used to be as dark as the reference). This is only a look; Weather that changes the rules is still to come. Night is dark, as in the reference, and slightly blue.
   - **Scale:** the screen is 200 units tall; a person is about 24.
+  - **Lettering:** Cinzel, capitals as if cut in stone, for titles and buttons; EB Garamond for texts and numbers (2026-12-26: they replaced a terminal font).
 - Sound is ambience first: wind, steps, and a fire whose crackle tells how much Load is left. Dark ambient music follows what is happening rather than playing as a fixed soundtrack.
 - The first Village teaches by playing, without tutorial text.
 

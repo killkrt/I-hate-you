@@ -30,11 +30,16 @@ async function start(): Promise<Scene> {
   screen.classList.add('on');
   try {
     const small = Math.min(window.screen.width, window.screen.height) * Math.min(devicePixelRatio || 1, 2) < 900;
-    return new Scene(canvas, await loadPictures(small), journey, touch);
+    const [pictures] = await Promise.all([loadPictures(small), loadFont()]);
+    return new Scene(canvas, pictures, journey, touch);
   } catch (error) {
     screen.textContent = error instanceof Error ? error.message : String(error);
     throw error;
   }
+}
+/** The numbers in the scene are painted once, so their font has to be there before the Scene is made. */
+async function loadFont(): Promise<void> {
+  try { await document.fonts.load(`700 1em ${getComputedStyle(document.body).fontFamily}`, '0123456789'); } catch { /* the device's own serif will do */ }
 }
 const isPlaying = (): boolean => mode === 'playing';
 function newSeed(): number { return (Math.random() * 2 ** 31) | 0; }

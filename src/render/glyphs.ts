@@ -13,7 +13,7 @@ export function paintGlyphs(): HTMLCanvasElement {
   c.fillStyle = c.strokeStyle = '#fff';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  c.font = `700 ${CELL * 0.8}px ui-monospace, Menlo, Consolas, monospace`;
+  c.font = `700 ${CELL * 0.8}px ${getComputedStyle(document.body).fontFamily}`; // the font of the rest of the game
   NAMES.forEach((name, i) => {
     c.save();
     c.translate(i * CELL + half, half);

@@ -57,6 +57,7 @@ Small screens load the pictures at half size. If the game stays under 48 fps, it
 - Things face right and stand on (0, 0). One Blender unit is one unit of the game.
 - A material with `glow` becomes a separate picture, `nameGlow`, so that the game can light it up or put it out.
 - The colours of Day, dusk and Night are in `src/render/look.ts`, with the three skies a Day can have and the order they come in.
+- The lettering is Cinzel for titles and buttons and EB Garamond for everything else, numbers in the scene included. The two files are in `src/ui/fonts/`, each beside its licence (SIL Open Font License), and hold Latin letters only. They are named once, at the top of `src/ui/style.css`.
 - Movements are functions of time in `people.py`, listed with `cycle` (repeats) or `action` (runs once) and a number of frames. The game plays however many frames it finds; when lowering a number, delete the frames left over in `node_modules/.cache/art`.
 - How long the Followers' blows last is in `FIGHT`, in `src/render/scene.ts`.
 
