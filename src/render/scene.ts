@@ -500,7 +500,14 @@ export class Scene {
       drawGlyph(this.overlay, glyph, this.sx(x), this.sy(groundY(this.road, x) - raise - bob), size, size, r, g, b, alpha, 1);
     if (t) {
       const cart = t.kind === 'cart';
-      sign('marker', cart ? j.cart.x + 25 : t.x, cart ? 22 : t.kind === 'hire' ? 34 : t.kind === 'chop' ? 21 : 25, 7, 0.96, 0.82, 0.55, 0.95);
+      const done = j.work.target && !j.work.spent ? j.work.time / j.work.target.time : 0, dots = 20;
+      if (done <= 0) sign('marker', cart ? j.cart.x + 25 : t.x, cart ? 22 : t.kind === 'hire' ? 34 : t.kind === 'chop' ? 21 : 25, 7, 0.96, 0.82, 0.55, 0.95);
+      // while the button is held a ring closes above the Torch, where no finger hides it
+      else for (let i = 0; i < dots; i++) {
+        const a = (i / dots) * Math.PI * 2, lit = i / dots < done, x = j.bearer.x + Math.sin(a) * 8, high = 62 + Math.cos(a) * 8;
+        sign('dot', x, high, 5, 0, 0, 0, 0.35);
+        sign('dot', x, high, lit ? 4.6 : 2.6, 1, lit ? 0.7 : 0.85, lit ? 0.25 : 0.65, lit ? 1 : 0.6);
+      }
     }
     const aimed = j.shades.length && j.bearer.fallen <= 0 ? throwTarget(j) : null;
     if (aimed && Math.abs(aimed.x - j.bearer.x) > CFG.STRIKE.range) sign('aim', aimed.x, SHADES[aimed.kind].tall + 5, 5.5, 1, 0.5, 0.25, 0.9);

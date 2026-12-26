@@ -50,8 +50,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: none; }
 #moves [data-hold=burst] { right: 82px; bottom: 0; }
 #moves [data-hold=throw] { right: 0; bottom: 82px; width: 64px; height: 64px; right: 5px; }
 #moves #act { right: 164px; bottom: 0; width: 84px; height: 74px; border-radius: 14px; overflow: hidden; }
+#act em, #act i { pointer-events: none; }
 #act em { font-style: normal; white-space: pre-line; line-height: 1.25; display: block; }
-#act i { position: absolute; left: 0; bottom: 0; height: 4px; width: var(--done, 0%); background: var(--fire); }
+#act i { position: absolute; left: 0; top: 0; height: 6px; width: var(--done, 0%); background: var(--fire); }
 #act.idle { opacity: .35; }
 #act.poor { color: var(--danger); }
 #pad .on, #moves .on { background: rgb(255 179 71 / .32); }

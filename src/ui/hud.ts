@@ -129,9 +129,9 @@ function actionLabel(j: Journey, t: ActionTarget): { short: string; long: string
   const cost = t.cost ? `${t.cost} Fire` : '', key = '<kbd>Space</kbd>';
   switch (t.kind) {
     case 'hire': return { short: `Hire\n${FOLLOWER[t.follower!]}\n${cost}`, long: `${key} Hire a ${FOLLOWER[t.follower!]}, ${cost}` };
-    case 'chop': return { short: `Chop\n+${CFG.WOOD_FIRE} Fire`, long: `Hold ${key} Chop wood, +${CFG.WOOD_FIRE} Fire` };
-    case 'build': return { short: `Build\n${cost}`, long: `Hold ${key} Build a barricade, ${cost}` };
-    case 'repair': return { short: `Repair\n${cost}`, long: `Hold ${key} Repair the barricade, ${cost}` };
+    case 'chop': return { short: `Hold:\nChop\n+${CFG.WOOD_FIRE} Fire`, long: `Hold ${key} Chop wood, +${CFG.WOOD_FIRE} Fire` };
+    case 'build': return { short: `Hold:\nBuild\n${cost}`, long: `Hold ${key} Build a barricade, ${cost}` };
+    case 'repair': return { short: `Hold:\nRepair\n${cost}`, long: `Hold ${key} Repair the barricade, ${cost}` };
     case 'cart': {
       if (j.cart.camped) return { short: 'Hold:\nbreak\nCamp', long: `Hold ${key} Break Camp` };
       const ground = GROUND[groundAt(j.road, j.cart.x)];

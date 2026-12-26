@@ -13,7 +13,8 @@ const PAD: Record<number, Hold> = { 0: 'action', 2: 'strike', 1: 'burst', 3: 'th
 /** One control scheme for keyboard, touch and gamepad. */
 export class Controls {
   private readonly keys = new Set<Hold>();
-  private readonly pointers = new Map<number, Hold>();
+  private readonly fingers = new Map<number, Hold>();
+  private mouse: Hold | undefined;
   private readonly pad: HTMLElement;
   private readonly buttons: HTMLElement[];
   private startWasDown = false;
@@ -36,40 +37,59 @@ export class Controls {
 
     this.pad = touchLayer.querySelector('#pad')!;
     this.buttons = [...touchLayer.querySelectorAll<HTMLElement>('[data-hold]')];
-    // The thumb can slide between left and right without lifting.
-    const steer = (e: PointerEvent): void => {
-      const box = this.pad.getBoundingClientRect();
-      this.pointers.set(e.pointerId, e.clientX < box.left + box.width / 2 ? 'left' : 'right');
+    // Fingers are followed with touch events: a phone may cancel the pointer events of a long press,
+    // or start a gesture of its own, while a prevented touch stays with the game until it is lifted.
+    const follow = (e: TouchEvent): void => {
+      e.preventDefault();
+      for (const finger of e.changedTouches) {
+        const hold = e.type === 'touchstart' ? this.holdAt(finger.target, finger.clientX) : this.steer(this.fingers.get(finger.identifier), finger.clientX);
+        if (hold) this.fingers.set(finger.identifier, hold);
+      }
+      const down = new Set([...e.touches].map((finger) => finger.identifier));
+      for (const id of this.fingers.keys()) if (!down.has(id)) this.fingers.delete(id);
       this.show();
     };
-    this.pad.addEventListener('pointerdown', (e) => { this.pad.setPointerCapture(e.pointerId); steer(e); });
-    this.pad.addEventListener('pointermove', (e) => { if (this.pointers.has(e.pointerId)) steer(e); });
-    for (const button of this.buttons) {
-      button.addEventListener('pointerdown', (e) => {
-        button.setPointerCapture(e.pointerId);
-        this.pointers.set(e.pointerId, button.dataset.hold as Hold);
-        this.show();
-      });
-    }
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
-      touchLayer.addEventListener(type, (e) => { this.pointers.delete(e.pointerId); this.show(); });
-    }
+    for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) touchLayer.addEventListener(type, follow, { passive: false });
+    // a mouse or a pen on the same buttons
+    touchLayer.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') { this.mouse = this.holdAt(e.target, e.clientX); this.show(); } });
+    addEventListener('pointermove', (e) => { if (this.mouse && e.pointerType !== 'touch') { this.mouse = this.steer(this.mouse, e.clientX); this.show(); } });
+    for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, (e) => { if (this.mouse && e.pointerType !== 'touch') { this.mouse = undefined; this.show(); } });
+  }
+
+  private holdAt(target: EventTarget | null, x: number): Hold | undefined {
+    if (!(target instanceof Element)) return undefined;
+    if (this.pad.contains(target)) return this.steer('left', x);
+    return target.closest<HTMLElement>('[data-hold]')?.dataset.hold as Hold | undefined;
+  }
+
+  /** The thumb can slide between left and right without lifting. Other buttons stay held. */
+  private steer(hold: Hold | undefined, x: number): Hold | undefined {
+    if (hold !== 'left' && hold !== 'right') return hold;
+    const box = this.pad.getBoundingClientRect();
+    return x < box.left + box.width / 2 ? 'left' : 'right';
   }
 
   release(): void {
     this.keys.clear();
-    this.pointers.clear();
+    this.fingers.clear();
+    this.mouse = undefined;
     this.show();
   }
 
+  private pressed(): Set<Hold> {
+    const held = new Set(this.fingers.values());
+    if (this.mouse) held.add(this.mouse);
+    return held;
+  }
+
   private show(): void {
-    const held = new Set(this.pointers.values());
+    const held = this.pressed();
     for (const side of this.pad.children) side.classList.toggle('on', held.has((side as HTMLElement).dataset.side === '1' ? 'right' : 'left'));
     for (const b of this.buttons) b.classList.toggle('on', held.has(b.dataset.hold as Hold));
   }
 
   read(): Input {
-    const held = new Set<Hold>([...this.keys, ...this.pointers.values()]);
+    const held = new Set<Hold>([...this.keys, ...this.pressed()]);
     let start = false;
     for (const pad of navigator.getGamepads?.() ?? []) {
       if (!pad?.connected) continue;
