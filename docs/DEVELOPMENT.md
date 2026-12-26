@@ -13,6 +13,8 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md). The design is in [C
 | `npm run check` | Type check |
 | `npm run balance` | Plays many Journeys with scripted players and prints how they went |
 | `npm run build` | Production build in `dist/` |
+| `npm run art` | Makes all the pictures again; needs Blender 5. Only for changing the art: the pictures are in the repository |
+| `npm run art -- cart rock0` | Makes only these pictures again |
 
 ## How the code is split
 
@@ -20,14 +22,33 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md). The design is in [C
 |---|---|
 | `src/sim/` | The rules. No graphics, no browser, fixed steps of 1/60 s, seeded randomness: same seed and same input give the same Journey |
 | `src/render/` | Draws a Journey. Reads the simulation, never changes it |
+| `src/art/` | The pictures, made by `tools/art/`. Do not edit them by hand |
 | `src/ui/` | Controls (keyboard, touch, gamepad), HUD and screens |
 | `tools/` | Scripted players and the balance report |
+| `tools/art/` | Models of everything that is drawn, as Python scripts for Blender |
 | `prototype/` | The two throwaway prototypes, kept for reference |
 
 - Every number that shapes the game is in `src/sim/config.ts`.
 - Fire enters or leaves a Journey only through `src/sim/fire.ts` and a Fall, and every loss is recorded with its cause. A test checks that gathered Fire always equals Load + Torch + losses.
 - The simulation reports what happened as events; graphics react to them, and sound can use the same events later.
-- Sprites are composed on the CPU at about 200 pixels tall, then lit by a shader at screen resolution. Soft things (shadows, fog, clouds) are computed at the low resolution so that phones can afford them. If the game stays under 48 fps, it lowers its own resolution.
+
+## How a frame is drawn
+
+1. `scene.ts` lists every sprite of the frame, from far to near, together with lights and flames.
+2. The graphics card draws them without light into three pictures: colour, relief (which way each pixel faces) and air (mist, glow, wetness).
+3. A small picture collects shadows and fog, which are soft anyway.
+4. One shader puts it all together at screen resolution: sky, moon, light, mist, flames and smoke.
+5. Sparks, smoke, numbers and signs go on top.
+
+Small screens load the pictures at half size. If the game stays under 48 fps, it lowers its own resolution.
+
+## Changing the art
+
+- `people.py` has the Bearer, the Followers and the Shades; `props.py` the Cart, trees and the Village; `land.py` the ground, the hills and the castle; `kit.py` what they share.
+- Every file ends with the list of its sprites. A new entry there becomes available in the game as `sprite('name')`.
+- Things face right and stand on (0, 0). One Blender unit is one unit of the game.
+- A material with `glow` becomes a separate picture, `nameGlow`, so that the game can light it up or put it out.
+- The colours of Day, dusk and Night are in `src/render/look.ts`.
 
 ## Tuning
 

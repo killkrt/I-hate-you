@@ -1,3 +1,4 @@
+import { loadPictures } from './render/art.ts';
 import { Scene } from './render/scene.ts';
 import { forecast, type Forecast } from './sim/cart.ts';
 import { DT } from './sim/config.ts';
@@ -19,14 +20,17 @@ let player: ((j: Journey) => Input) | null = null; // a scripted player, during 
 let speed = 1;
 
 const controls = new Controls(touchLayer), hud = new Hud(), screens = new Screens();
-const scene = start(() => new Scene(canvas, journey, touch));
+const scene = await start();
 
-function start<T>(create: () => T): T {
+async function start(): Promise<Scene> {
+  const screen = document.querySelector('#screen')!;
+  screen.textContent = 'Loading';
+  screen.classList.add('on');
   try {
-    return create();
+    const small = Math.min(window.screen.width, window.screen.height) * Math.min(devicePixelRatio || 1, 2) < 900;
+    return new Scene(canvas, await loadPictures(small), journey, touch);
   } catch (error) {
-    document.querySelector('#screen')!.textContent = error instanceof Error ? error.message : String(error);
-    document.querySelector('#screen')!.classList.add('on');
+    screen.textContent = error instanceof Error ? error.message : String(error);
     throw error;
   }
 }

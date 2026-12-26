@@ -98,22 +98,24 @@ export class Hud {
     c.clearRect(0, 0, w, h);
     const line = (from: number, to: number, colour: string): void => {
       c.strokeStyle = colour;
-      c.lineWidth = 2 * dpr;
+      c.lineWidth = 1.6 * dpr;
       c.beginPath();
       for (let x = from; x < to; x += 20) c.lineTo(px(x), py(x));
       c.lineTo(px(to), py(to));
       c.stroke();
     };
-    line(0, j.road.length, 'rgb(243 230 207 / .4)');
-    line(0, j.cart.x, '#ffb347');
+    line(0, j.road.length, 'rgb(233 223 202 / .42)');
+    line(0, j.cart.x, '#f39a2c');
     if (forecast.duskX !== null && isTravelling(j)) {
       c.fillStyle = '#9fb0ff';
       c.beginPath(); c.arc(px(forecast.duskX), py(forecast.duskX) - 6 * dpr, 3 * dpr, 0, 7); c.fill();
     }
     c.fillStyle = '#f3e6cf';
     c.fillRect(px(j.bearer.x) - dpr, py(j.bearer.x) - 9 * dpr, 2 * dpr, 8 * dpr);
-    c.fillStyle = '#ffb347';
-    c.beginPath(); c.arc(px(j.cart.x), py(j.cart.x) - 3 * dpr, 4 * dpr, 0, 7); c.fill();
+    c.fillStyle = c.strokeStyle = '#f39a2c'; // the Cart: a wheel with a fire in it
+    c.lineWidth = 1.8 * dpr;
+    c.beginPath(); c.arc(px(j.cart.x), py(j.cart.x) - 4 * dpr, 6 * dpr, 0, 7); c.stroke();
+    c.beginPath(); c.arc(px(j.cart.x), py(j.cart.x) - 4 * dpr, 2.6 * dpr, 0, 7); c.fill();
     c.fillStyle = 'rgb(243 230 207 / .8)';
     c.fillRect(w - 9 * dpr, py(j.road.length) - 8 * dpr, 6 * dpr, 8 * dpr);
     // time left in this Day or Night

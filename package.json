@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "check": "tsc",
     "test": "node --test 'test/*.test.ts'",
-    "balance": "node tools/balance.ts"
+    "balance": "node tools/balance.ts",
+    "art": "node tools/art/build.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

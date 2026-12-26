@@ -1,132 +1,266 @@
 export const MAX_LIGHTS = 12;
 export const MAX_FLAMES = 8;
 
-export const VERTEX = `#version 300 es
-in vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
+// Everything is measured in world units, x to the right and y down, from the
+// top left corner of the view.
 
-const NOISE = `
-float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
-float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.1; a *= .5; } return s; }`;
-
-// Pass 1, one pixel per virtual pixel: everything that is soft anyway, so that
-// phones do not pay for it at full resolution.
-// red, green: how much of the Cart's fire and of the Torch gets here through
-// whatever blocks light. blue: fog. alpha: clouds.
-export const SOFT = `#version 300 es
+export const QUAD_VERTEX = `#version 300 es
 precision highp float;
-uniform sampler2D uAlbedo; uniform vec2 uSize, uCam; uniform vec4 uCart, uTorch; uniform float uTime, uHorizon, uFog;
-out vec4 o;
-${NOISE}
-float march(vec2 p, vec4 L, float jitter){
-  vec2 d = L.xy - p; float dist = length(d);
-  if (dist > L.z) return 0.;
-  if (dist < 3.5) return 1.;
-  vec2 dir = d / dist;
-  const int N = 26;
-  float stride = (dist - 3.) / float(N), blocked = 0.;
-  for (int i = 0; i < N; i++) blocked += texture(uAlbedo, (p + dir * (1.3 + (float(i) + jitter) * stride)) / uSize).a;
-  return exp(-blocked * stride * 0.3);
-}
+layout(location=0) in vec2 corner;
+layout(location=1) in vec2 at;
+layout(location=2) in vec4 sides;
+layout(location=3) in vec4 rect;
+layout(location=4) in vec4 a;
+layout(location=5) in vec4 b;
+uniform vec2 uView;
+out vec2 uv, local, pos;
+flat out vec4 A, B;
+flat out vec3 across;                 // which way its top side points; z: -1 when mirrored
 void main(){
-  vec2 p = gl_FragCoord.xy; float j = hash(p);
-  vec2 w = vec2(p.x + uCam.x, p.y - uCam.y);                 // fog belongs to the Road, not to the screen
-  float up = max(uHorizon - p.y, 0.);
-  float n = fbm(vec2(w.x * .011 + uTime * .022, w.y * .03 - uTime * .004)) * .7
-          + fbm(vec2(w.x * .034 - uTime * .04, w.y * .07) + 7.) * .3;
-  float fog = uFog * exp(-up / (uSize.y * .2)) * smoothstep(.22, .75, n);
-  float cloud = smoothstep(.42, .78, fbm(vec2((p.x + uCam.x * .05) * .007 + uTime * .006, p.y * .028)));
-  o = vec4(march(p, uCart, j), march(p, uTorch, fract(j + .37)), fog, cloud);
+  pos = at + sides.xy * corner.x + sides.zw * corner.y;
+  uv = rect.xy + rect.zw * corner; local = corner; A = a; B = b;
+  float side = sides.x * sides.w - sides.y * sides.z < 0. ? -1. : 1.;
+  across = vec3(normalize(sides.xy) * side, side);
+  gl_Position = vec4(pos / uView * vec2(2, -2) + vec2(-1, 1), 0, 1);
 }`;
 
-// Pass 2, at screen resolution: light the virtual pixels and draw the flames.
+// Pass 1: what is where. Colour, relief and air of every pixel; no light yet.
+// Everything is multiplied by its coverage, so that edges blend.
+export const SPRITE = `#version 300 es
+precision highp float;
+uniform sampler2D uAtlas, uRelief, uAir;
+uniform vec2 uCam;
+uniform float uTime;
+in vec2 uv, local, pos;
+flat in vec4 A, B;
+flat in vec3 across;
+layout(location=0) out vec4 colour;   // red, green, blue
+layout(location=1) out vec4 relief;   // normal x, normal y, light of the sky
+layout(location=2) out vec4 air;      // haze, glow, gloss
+void main(){
+  vec4 c = texture(uAtlas, uv, -.6);               // a little sharper than the texture unit would choose
+  if (c.a < .004) discard;
+  vec3 r = texture(uRelief, uv, -.6).rgb;
+  bool hit = B.z > 1.5;
+  float glow = B.y;
+  if (B.x > 0.) {
+    float n = texture(uAir, local * vec2(.23, .31) + B.w).b * .8 + local.y * .2, left = n - B.x * 1.15;
+    if (left < 0.) discard;
+    float edge = smoothstep(.10, .0, left);
+    c.rgb = mix(c.rgb * smoothstep(0., .3, left), vec3(1., .5, .16) * c.a, edge);
+    glow = max(glow, edge);
+  }
+  if (hit) c.rgb = mix(c.rgb, vec3(1., .62, .3) * c.a, .55);
+  vec2 n = (r.xy * 2. - 1.) * vec2(across.z, 1);     // turned and mirrored together with the picture
+  n = vec2(across.x * n.x - across.y * n.y, across.y * n.x + across.x * n.y);
+  float foot = smoothstep(.25, 1., local.y);
+  float drift = texture(uAir, vec2((pos.x + uCam.x * B.w) * .0021 + uTime * .0016, pos.y * .006)).g;
+  float haze = clamp(A.x + A.y * foot * (.35 + 1.1 * drift), 0., 1.);
+  colour = vec4(c.rgb * A.z, c.a);
+  relief = vec4(n * .5 + .5, r.z, 1.) * c.a;
+  float lane = (local.y - .105) / .045;                // the ground is wettest where the Cart rolls
+  air = vec4(haze, glow, A.w * (exp(-lane * lane) + .10 * smoothstep(.8, .15, local.y)), 1.) * c.a;
+}`;
+
+// Pass 2, small: whatever blocks light, for the shadows.
+export const BLOCK = `#version 300 es
+precision highp float;
+uniform sampler2D uAtlas;
+in vec2 uv, local, pos;
+flat in vec4 A, B;
+flat in vec3 across;
+out vec4 o;
+void main(){ o = vec4(texture(uAtlas, uv).a * mod(B.z, 2.)); }`;
+
+export const FULL_VERTEX = `#version 300 es
+layout(location=0) in vec2 corner;
+void main(){ gl_Position = vec4(corner * 4. - 1., 0, 1); }`;
+
+// Pass 3, small: how much of the Cart's fire (red) and of the Torch (green)
+// gets here, and the fog that lies on the Road (blue).
+export const SOFT = `#version 300 es
+precision highp float;
+uniform sampler2D uBlock, uAir;
+uniform vec2 uView, uCam, uRes; uniform vec4 uCart, uTorch; uniform float uTime, uHorizon, uFog;
+out vec4 o;
+float march(vec2 p, vec4 L, float jitter){
+  vec2 d = L.xy - p; float dist = length(d);
+  if (dist > L.z || dist < 2.) return 1.;
+  const int N = 22;
+  float stride = dist / float(N), blocked = 0.;
+  for (int i = 0; i < N; i++) {
+    vec2 q = (p + d * ((float(i) + jitter) / float(N))) / uView;
+    blocked += textureLod(uBlock, vec2(q.x, 1. - q.y), 0.).r;
+  }
+  return exp(-blocked * stride * .22);
+}
+void main(){
+  vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uRes * uView;
+  float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+  vec2 w = vec2(p.x + uCam.x, p.y - uCam.y);
+  float above = max(uHorizon + 4. - p.y, 0.), below = max(p.y - uHorizon - 4., 0.);
+  float n = texture(uAir, vec2(w.x * .0019 + uTime * .0035, w.y * .0052)).g * .65 + texture(uAir, vec2(w.x * .0047 - uTime * .006, w.y * .011 + .4)).g * .35;
+  float fog = uFog * exp(-above / 26. - below / 18.) * smoothstep(.28, .8, n);
+  o = vec4(march(p, uCart, j), march(p, uTorch, j), fog, 1.);
+}`;
+
+// Pass 4, at screen resolution: the sky, the light and the flames.
 export const LIGHT = `#version 300 es
 precision highp float;
-uniform sampler2D uAlbedo, uData, uSoft;
-uniform vec2 uRes, uSize;
-uniform float uScale, uTime, uHorizon, uStars, uGlow, uHurt;
+uniform sampler2D uColour, uRelief, uHaze, uSoft, uAir;
+uniform vec2 uRes, uView, uCam;
+uniform float uTime, uHorizon, uStars, uHurt, uSmoke;
+uniform vec4 uMoon;                 // x, y, radius, strength
 uniform int uLights, uFlames;
 uniform vec4 uLight[${MAX_LIGHTS}];
 uniform vec3 uLightColour[${MAX_LIGHTS}];
 uniform vec4 uFlame[${MAX_FLAMES}];
 uniform vec3 uSkyTop, uSkyLow, uAmbient, uFogColour;
 out vec4 o;
-${NOISE}
-vec3 sky(vec2 p, vec2 cell, float cloud){
-  float t = clamp(p.y / (uHorizon * .82), 0., 1.);
-  vec3 c = mix(uSkyTop, uSkyLow, pow(t, 1.4));
-  c = mix(c, c * .5 + uSkyLow * .12, cloud * .65);
-  float h = hash(cell);
-  float star = step(.9972, h) * (.55 + .45 * sin(uTime * (1. + h * 3.) + h * 90.));
-  return c + vec3(.8, .86, 1.) * star * uStars * (1. - t) * (1. - cloud);
-}
-// A turbulent, rising noise field inside a soft envelope; colour follows heat.
-// F = x, y of the base, height, half width, in virtual pixels.
-vec4 fire(vec2 p, vec4 F, float seed, float t){
-  float H = F.z, asp = F.w / F.z;
-  vec2 s = vec2(p.x - F.x, F.y - p.y) / H;
-  float reach = asp * 2.2 + .35;
-  if (s.y < -.08 || s.y > 1.7 || abs(s.x) > reach) return vec4(0.);
-  float y = max(s.y, 0.), tt = t * 1.5;
-  float sway = (vnoise(vec2(s.y * 1.2 - tt * .8, seed * 3.)) - .5) * .45 * y;
-  vec2 w = vec2(fbm(vec2(s.x * 3. + seed, s.y * 2. - tt * 1.4)), fbm(vec2(s.x * 3. + seed + 5.2, s.y * 2. - tt * 1.6 + 1.3))) - .5;
-  vec2 u = s + w * (.10 + .30 * y); u.x -= sway;
-  float n = fbm(vec2(u.x * 5.5 + seed, u.y * 2.4 - tt * 2.4));
-  float n2 = vnoise(vec2(u.x * 16., u.y * 7. - tt * 5.));
-  float hw = asp * (1. - .7 * smoothstep(0., 1., y)) + .02;
-  float tall = .7 + .65 * vnoise(vec2(u.x / asp * 1.6 + seed, tt * .9));
-  float body = clamp(1. - (u.x * u.x) / (hw * hw), 0., 1.) * clamp(1. - y / tall, 0., 1.);
-  float hw2 = asp * (1.3 - .65 * y) + .05;
-  float lat = clamp(1. - (u.x * u.x) / (hw2 * hw2), 0., 1.);
-  float core = clamp(body * 1.25 + (n - .5) * (.3 + .9 * y) + (n2 - .5) * .16, 0., 1.);
-  core *= lat * smoothstep(-.08, .03, s.y) * smoothstep(1.5, .7, y);
-  float heat = core * (.6 + .55 * n);
-  vec3 c = vec3(1.5 * pow(heat, .8), 1.25 * pow(heat, 1.9), 1.1 * pow(heat, 4.5));
-  return vec4(c, smoothstep(0., .5, core) * .85);
-}
-void main(){
-  vec2 fc = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
-  vec2 p = fc / uScale, cell = floor(p) + .5;
-  ivec2 ip = ivec2(clamp(floor(p), vec2(0.), uSize - 1.));
-  vec4 alb = texelFetch(uAlbedo, ip, 0), dat = texelFetch(uData, ip, 0), soft = texture(uSoft, p / uSize);
-  float depth = dat.b;
-  bool isSky = depth > .995;
-  vec2 seen = .2 + .8 * soft.rg;
+const vec3 MOONLIGHT = vec3(.80, .84, .88);
+float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 
-  vec3 N = normalize(vec3((dat.rg - .5) * 2., .55)), lit = vec3(0.), air = vec3(0.);
+float scatter(vec2 c){ return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
+
+float moonGlow(vec2 p){ float m = length((p - uMoon.xy) * vec2(1, 1.15)); return exp(-m / 17.) * .75 + exp(-m / 58.) * .24; }
+
+// Two sheets of cloud. Their thin edges catch the moon, their bellies stay dark.
+vec3 sky(vec2 p){
+  float t = clamp(p.y / uHorizon, 0., 1.);
+  vec2 q = vec2((p.x + uCam.x * .035) * .00165 + uTime * .0011, p.y * .0034 + .08);
+  vec2 q2 = vec2((p.x + uCam.x * .05) * .0041 + uTime * .0024, p.y * .0078 + .31);
+  float wide = texture(uAir, q).r, fine = texture(uAir, q2).r, wisps = texture(uAir, q2 * 2.3 + wide * .10).b;
+  float body = wide * .62 + fine * .27 + wisps * .13;
+  vec2 to = normalize(uMoon.xy - p + .001);
+  float ahead = texture(uAir, q + to * vec2(.011, .022)).r * .62 + texture(uAir, q2 + to * vec2(.014, .028)).r * .27 + wisps * .13;
+  float lit = clamp(.5 + (body - ahead) * 3.4, 0., 1.);
+  float cover = smoothstep(.30, .60, body), thick = smoothstep(.42, .80, body);
+  cover *= 1. - .42 * exp(-dot(p - uMoon.xy, p - uMoon.xy) / 130.);
+  float glow = moonGlow(p) * uMoon.w;
+  vec3 clear = mix(uSkyTop, uSkyLow, pow(t, 1.3)) * 1.05 + MOONLIGHT * glow * .30;
+  vec2 cell = floor(p / 7.);
+  float h = scatter(cell), g = scatter(cell + 71.);
+  float star = smoothstep(.34, .0, length(p - (cell + .15 + .7 * vec2(g, fract(g * 57.3))) * 7.)) * step(.62, h);
+  clear += vec3(.8, .86, 1.) * star * uStars * (1. - t) * h * h * (.45 + .3 * sin(uTime * (1. + h * 3.) + h * 90.));
+  float m = length(p - uMoon.xy) / uMoon.z;
+  if (m < 1.1) {
+    vec2 face = (p - uMoon.xy) / uMoon.z;
+    float seas = texture(uAir, face * .10 + .37).r * .65 + texture(uAir, face * .21 + .1).b * .35;
+    seas = smoothstep(.25, .75, seas);
+    clear = mix(clear, vec3(1.0, .97, .89) * (.42 + .62 * seas) * (1. - .28 * m * m), smoothstep(1.03, .95, m) * min(1., uMoon.w * 1.2));
+  }
+  vec3 cloud = mix(uSkyTop, uSkyLow, .25 + .6 * t) * mix(.30, 1.5, lit * (1. - .62 * thick) + .14 * wisps);
+  cloud += MOONLIGHT * glow * (.05 + .95 * lit * lit) * (1. - .8 * thick);
+  return mix(clear, cloud, cover * .94);
+}
+
+// Tongues of fire: noise that rises and tears apart, inside a soft envelope.
+// F = x, y of the base, height, half width.
+vec4 fire(vec2 p, vec4 F, float seed){
+  float H = F.z, W = F.w;
+  vec2 s = vec2(p.x - F.x, F.y - p.y);
+  if (s.y < -W * .5 || s.y > H * 1.75 || abs(s.x) > W * 1.5 + H * .3) return vec4(0.);
+  float y = max(s.y, 0.) / H, t = uTime, k = 1. / (14. + H * .55);
+  float sway = (texture(uAir, vec2(seed * .37, s.y * k * .10 - t * .16)).g - .5) * (.16 + .5 * y) * H * .55 * min(1., y * 2.2);
+  vec2 q = vec2(s.x - sway, s.y) * k;
+  vec2 bend = vec2(texture(uAir, vec2(q.x * .21 + seed, q.y * .13 - t * .19)).g, texture(uAir, vec2(q.x * .23 - seed, q.y * .15 - t * .23)).g) - .5;
+  q += bend * (.35 + 1.1 * y);
+  float big = texture(uAir, vec2(q.x * .30 + seed * .7, q.y * .105 - t * .21)).r;
+  float mid = texture(uAir, vec2(q.x * .62 + seed * .3, q.y * .20 - t * .36)).b;
+  float small = texture(uAir, vec2(q.x * 1.5, q.y * .55 - t * .62)).b;
+  float x = (s.x - sway) / W;
+  float wide = mix(1.05, .24, smoothstep(0., 1.15, y));
+  float lat = 1. - pow(abs(x) / wide, 2.);
+  float tall = 1. - y / (.62 + .85 * big);
+  float heat = min(lat * 1.1, 1.) * .55 + tall * .62 + (big - .5) * .55 + (mid - .5) * .55 * (.5 + y) + (small - .5) * .22 - .42;
+  heat *= smoothstep(-W * .25, W * .45, s.y - W * .30 * x * x + W * .08 + (mid - .5) * W * .35) * smoothstep(1.7, 1.0, y) * smoothstep(1.45, .9, abs(x));
+  heat = clamp(heat * mix(1.12, 1.38, smoothstep(2., 7., W)), 0., 1.);
+  vec3 c = vec3(1.7 * smoothstep(0., .45, heat), 1.02 * pow(heat, 1.75), .50 * pow(heat, 4.2));
+  return vec4(c * smoothstep(0., .16, heat), smoothstep(.0, .5, heat) * .9);
+}
+// The smoke of the Cart, red where the fire still lights it.
+vec4 smoke(vec2 p, vec4 F){
+  float up = (F.y - p.y) - F.z * .55, H = F.z;
+  if (up < 0. || up > H * 3.6 || abs(p.x - F.x) > H * 1.6 + F.w) return vec4(0.);
+  float y = up / (H * 3.), t = uTime;
+  float sway = (texture(uAir, vec2(.13, up * .0035 - t * .035)).g - .5) * up * .75 - up * .06;
+  float x = (p.x - F.x - sway) / (F.w * .75 + up * .26);
+  float n = texture(uAir, vec2((p.x - sway) * .011, p.y * .0068 + t * .085)).r * .6 + texture(uAir, vec2((p.x - sway) * .026 + .4, p.y * .017 + t * .16)).b * .4;
+  float d = exp(-x * x * 1.4) * smoothstep(.30, .72, n) * smoothstep(0., .12, y) * (1. - smoothstep(.3, 1.15, y));
+  vec3 warm = vec3(.30, .105, .042) * exp(-y * 3.4) + uFogColour * .9;
+  return vec4(warm, d * .78 * uSmoke);
+}
+
+void main(){
+  vec2 fc = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y), p = fc / uRes * uView, st = gl_FragCoord.xy / uRes;
+  vec4 colour = texture(uColour, st), soft = texture(uSoft, st);
+  float cover = colour.a;
+  vec2 w = vec2(p.x + uCam.x, p.y - uCam.y);
+
+  vec3 mist = uFogColour * (1. + 1.6 * moonGlow(p) * uMoon.w);
+  vec3 back = mix(cover > .998 ? vec3(0.) : sky(p), mist, smoothstep(uHorizon * .62, uHorizon, p.y) * .9);
+  vec3 air = vec3(0.), col = back;
+  float seenCart = soft.r, seenTorch = soft.g;
+
+  vec3 lit = vec3(0.), shine = vec3(0.);
+  vec3 N = vec3(0, 0, 1); vec4 haze = vec4(0.); vec3 rel = vec3(.5);
+  if (cover > .002) {
+    rel = texture(uRelief, st).rgb / cover; haze = texture(uHaze, st) / cover;
+    N.xy = rel.xy * 2. - 1.;
+    N.z = sqrt(max(.02, 1. - dot(N.xy, N.xy)));
+    N = normalize(N);
+  }
+  float wet = haze.b > .02 ? haze.b * smoothstep(.62, .92, texture(uAir, vec2(w.x * .021, w.y * .15)).b) * (.35 + .65 * smoothstep(.35, .75, texture(uAir, w * vec2(.05, .21)).r)) : 0.;
   for (int i = 0; i < ${MAX_LIGHTS}; i++) {
     if (i >= uLights) break;
-    vec2 d = uLight[i].xy - p; float r = uLight[i].z;
-    float f = clamp(1. - length(d) / r, 0., 1.); f *= f;
+    vec2 d = uLight[i].xy - p; float r = uLight[i].z, l = length(d);
+    float f = clamp(1. - l / r, 0., 1.);
     if (f <= 0.) continue;
-    float vis = i == 0 ? seen.r : (i == 1 ? seen.g : 1.);
-    float facing = clamp(dot(N, normalize(vec3(d, r * .35))), 0., 1.);
-    lit += uLightColour[i] * f * mix(.22, 1.2, facing) * vis;
-    air += uLightColour[i] * f * f * vis;
+    f *= f;
+    float vis = i == 0 ? seenCart : (i == 1 ? seenTorch : 1.);
+    float close = f * f * (1. + .35 * exp(-l / (r * .16)));
+    float facing = max(dot(N, normalize(vec3(d, r * .22))), 0.);
+    lit += uLightColour[i] * (f * .055 + (close * .55 + f * .50) * facing * (.35 + .65 * facing)) * vis;
+    shine += uLightColour[i] * f * vis * exp(-pow(d.x / (7. + abs(d.y) * .22), 2.)) * step(d.y, 0.);
+    air += uLightColour[i] * f * f * (.4 + .6 * vis);
   }
-  air *= uGlow;
-
-  vec3 col;
-  if (isSky) col = sky(p, cell, soft.a);
-  else {
-    float near = (1. - depth); near *= near;
-    col = alb.rgb * (uAmbient + lit * near);
-    col = mix(col, uSkyLow * .5, depth * .86);
-    col += alb.rgb * dat.a * 2.6;
+  if (cover > .002) {
+    vec3 alb = pow(colour.rgb / cover, vec3(2.2));
+    float open = rel.z / .55, near = (1. - haze.r); near *= near;
+    float rim = max(dot(N, normalize(vec3((uMoon.xy - p) * .012, .25))), 0.);
+    vec3 c = alb * (uAmbient * open * (.75 + .5 * max(-N.y, 0.)) + MOONLIGHT * uMoon.w * rim * rim * open * .16 + lit * near * (.45 + .55 * open));
+    c += shine * wet * near * .34 + MOONLIGHT * uMoon.w * wet * .035;
+    c = mix(c, mist, haze.r);
+    c += alb * haze.g * 3.2;
+    col = mix(back, c, cover);
   }
-  col = mix(col, uFogColour + air * 1.3, clamp(soft.b * (isSky ? 1. : .3 + .9 * depth), 0., .92));
-  col += air * (.07 + .25 * soft.b);
-  col = 1. - exp(-col * 1.25);
+  float fog = clamp(soft.b * mix(1., .05 + 1.5 * haze.r, cover), 0., .85);
+  col = mix(col, mist * 1.3 + air * .26, fog);
+  col += air * (.010 + .035 * soft.b * mix(1., haze.r, cover));
 
+  if (uFlames > 0 && uSmoke > 0.) { vec4 s = smoke(p, uFlame[0]); col = col * (1. - s.a) + s.rgb * s.a; }
   for (int i = 0; i < ${MAX_FLAMES}; i++) {
     if (i >= uFlames) break;
-    vec4 fl = fire(p, uFlame[i], float(i) * 3.1, uTime);
-    col = min(col * (1. - fl.a) + fl.rgb, 1.);
+    vec4 f = fire(p, uFlame[i], float(i) * .317 + .11);
+    col = col * (1. - f.a) + f.rgb;
   }
-  vec2 uv = fc / uRes - .5;
-  col *= 1. - .55 * dot(uv, uv);
-  col = mix(col, vec3(.35, .02, .01), uHurt * smoothstep(.1, .5, dot(uv, uv)));
-  col += (hash(fc + fract(uTime)) - .5) / 255.;
+  // a filmic curve: deep blacks, soft highlights
+  col = max(col, 0.) * 1.15;
+  col = (col * (2.51 * col + .03)) / (col * (2.43 * col + .59) + .14);
+  col = pow(clamp(col, 0., 1.), vec3(1. / 2.2));
+  vec2 v = (fc / uRes - .5) * vec2(1., 1.05);
+  col *= 1. - .95 * pow(dot(v, v), 1.25) * 1.6;
+  col = mix(col, vec3(.32, .02, .01), uHurt * smoothstep(.08, .5, dot(v, v)));
+  col += (hash(fc + fract(uTime) * 61.) - .5) * .014;     // a little grain, which also hides banding
   o = vec4(col, 1.);
 }`;
+
+// Pass 5: sparks, smoke, numbers and signs, on top of everything.
+export const OVERLAY = `#version 300 es
+precision highp float;
+uniform sampler2D uGlyphs;
+in vec2 uv, local, pos;
+flat in vec4 A, B;
+flat in vec3 across;
+out vec4 o;
+void main(){ float a = texture(uGlyphs, uv).a; o = vec4(A.rgb * A.a, A.a * B.x) * a; }`;

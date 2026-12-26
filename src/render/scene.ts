@@ -4,21 +4,39 @@ import { CFG } from '../sim/config.ts';
 import { clamp } from '../sim/math.ts';
 import { heightAt, slopeAt } from '../sim/road.ts';
 import type { GameEvent, Journey, ShadeKind, Side } from '../sim/types.ts';
+import { frames, glowOf, sprite, type Pictures, type Point, type Sprite } from './art.ts';
 import { Backdrop, groundY } from './backdrop.ts';
-import { blit, PixelBuffer, type BlitOptions } from './buffer.ts';
-import { FireList, Gpu } from './gpu.ts';
+import { Batch, type DrawOptions } from './batch.ts';
+import { drawGlyph, paintGlyphs } from './glyphs.ts';
+import { FireList, Gpu, type View } from './gpu.ts';
 import { lookOf } from './look.ts';
-import { DIGITS, hash2, SPRITES, type Point, type Sprite } from './sprites.ts';
 
 interface Particle { smoke: boolean; x: number; y: number; vx: number; vy: number; wobble: number; seed: number; life: number; max: number }
 interface Floating { text: string; x: number; y: number; life: number; colour: [number, number, number] }
 interface Flash { x: number; y: number; radius: number; life: number; max: number; power: number }
-interface Remains { sprite: Sprite; x: number; flip: boolean; life: number }
+interface Remains { sprite: Sprite; x: number; flip: boolean; life: number; seed: number }
 interface Pebble { from: number; to: number; life: number }
 
-const HOUSES = [[45, 0], [100, 1], [158, 2], [215, 0]] as const; // distance past the end of the Road, kind
-const BEACON = 18;
-const VIEW_HEIGHT = 200; // the screen is about this many virtual pixels tall
+const HOUSES = [[92, 0], [152, 1], [214, 2], [284, 0]] as const; // distance past the end of the Road, kind
+const BEACON = 46;
+const VIEW_HEIGHT = 200; // the screen is this many world units tall; a person is about 24
+const MAX_PIXELS = 3.7e6; // more than this costs a lot and shows little
+const NEAR = 2.4; // people stand a little nearer to the viewer than the Cart
+const WHEEL = 8.5;
+
+const SHADES: Record<ShadeKind, { frames: Sprite[]; stride: number; tall: number; wide: number }> = {
+  prowler: { frames: frames('prowler'), stride: 13, tall: 19, wide: 13 },
+  lurker: { frames: frames('prowler'), stride: 13, tall: 19, wide: 13 },
+  thief: { frames: frames('thief'), stride: 15, tall: 13, wide: 14 },
+  brute: { frames: frames('brute'), stride: 13, tall: 34, wide: 20 },
+};
+const PEOPLE = {
+  bearer: { still: sprite('bearer0'), walk: frames('bearerWalk'), stride: 23 },
+  guard: { still: sprite('guard0'), walk: frames('guardWalk'), stride: 19 },
+  slinger: { still: sprite('slinger0'), walk: frames('slingerWalk'), stride: 19 },
+};
+const ATTACK = { guard: sprite('guardAttack0'), slinger: sprite('slingerAttack0') };
+const STRIKE = frames('bearerStrike');
 
 const wave = (t: number, seed: number): number =>
   0.5 * Math.sin(t * 11.3 + seed) + 0.3 * Math.sin(t * 17.7 + seed * 2.3) + 0.2 * Math.sin(t * 29.1 + seed * 5.1);
@@ -26,24 +44,23 @@ const chance = (perSecond: number, dt: number): boolean => Math.random() < perSe
 
 /** Draws a Journey. Reads the simulation, never changes it. */
 export class Scene {
-  /** Screen pixels given up per virtual pixel to keep slow devices smooth. */
-  private saving = 0;
+  /** Share of the screen's own resolution that is drawn; lowered to keep slow devices smooth. */
+  private sharpness = 1;
   private readonly canvas: HTMLCanvasElement;
   private readonly gpu: Gpu;
   private readonly fires = new FireList();
-  private picture!: PixelBuffer;
-  private backdrop!: Backdrop;
+  private readonly sprites = new Batch();
+  private readonly overlay = new Batch();
+  private readonly view: View = { w: 1, h: VIEW_HEIGHT, horizon: 0, camX: 0, camY: 0 };
+  private backdrop: Backdrop;
   private road: Journey['road'];
-  private horizon = 0;
-  private scale = 1;
   private groundAt: number; // share of the screen above the ground
   private camX = 0;
   private camY = 0;
-  private viewX = 0; // the camera on whole pixels
-  private viewY = 0;
   private lookAhead = 0;
   private time = 0;
-  private walk = 0;
+  private walk = 0; // how far the Bearer has walked
+  private lastBearerX = 0;
   private wheel = 0;
   private lastCartX = 0;
   private strikeTime = 0;
@@ -58,20 +75,23 @@ export class Scene {
   private hitTimes = new Map<number, number>(); // Shade or Follower id -> flash time left
   private lunges = new Map<number, number>();
 
-  constructor(canvas: HTMLCanvasElement, j: Journey, touch: boolean) {
+  constructor(canvas: HTMLCanvasElement, pictures: Pictures, j: Journey, touch: boolean) {
     this.canvas = canvas;
     this.road = j.road;
     this.groundAt = touch ? 0.7 : 0.76;
-    this.gpu = new Gpu(canvas);
+    this.backdrop = new Backdrop(j.road);
+    this.gpu = new Gpu(canvas, pictures, paintGlyphs());
     this.reset(j);
     this.resize();
   }
 
   reset(j: Journey): void {
+    if (this.road !== j.road) this.backdrop = new Backdrop(j.road);
     this.road = j.road;
     this.camX = j.bearer.x;
     this.camY = heightAt(j.road, j.bearer.x);
     this.lastCartX = j.cart.x;
+    this.lastBearerX = j.bearer.x;
     this.relit = this.strikeTime = this.burstTime = this.hurt = 0;
     this.particles = [];
     this.floating = [];
@@ -89,30 +109,23 @@ export class Scene {
 
   /** Lowers the screen resolution by one step. Returns false when there is nothing left to give up. */
   save(): boolean {
-    if (this.scale - this.saving <= 2) return false;
-    this.saving++;
+    if (this.sharpness < 0.5) return false;
+    this.sharpness *= 0.84;
     this.resize();
     return true;
   }
 
   resize(): void {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = innerWidth * dpr, h = innerHeight * dpr;
-    this.scale = Math.max(1, Math.round(h / VIEW_HEIGHT));
-    const viewW = Math.max(16, Math.ceil(w / this.scale)), viewH = Math.max(16, Math.ceil(h / this.scale));
-    const drawn = Math.max(1, this.scale - this.saving);
-    this.canvas.width = viewW * drawn;
-    this.canvas.height = viewH * drawn;
-    // The canvas may stick out by less than one virtual pixel, so that pixels stay square.
-    this.canvas.style.width = `${(viewW * this.scale) / dpr}px`;
-    this.canvas.style.height = `${(viewH * this.scale) / dpr}px`;
-    if (this.picture?.w === viewW && this.picture.h === viewH && this.horizon === Math.round(viewH * this.groundAt)) return;
-    this.horizon = Math.round(viewH * this.groundAt);
-    this.picture = new PixelBuffer(viewW, viewH);
-    this.backdrop = new Backdrop(this.road, viewW, viewH, this.horizon);
-    this.gpu.resize(viewW, viewH);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+    const k = Math.min(dpr, Math.sqrt(MAX_PIXELS / (w * h))) * this.sharpness;
+    this.canvas.width = Math.max(1, Math.round(w * k));
+    this.canvas.height = Math.max(1, Math.round(h * k));
+    this.view.w = (VIEW_HEIGHT * w) / h;
+    this.view.horizon = VIEW_HEIGHT * this.groundAt;
+    this.gpu.resize(this.view.w, this.view.h);
   }
 
-  get size(): string { return `${this.picture.w}x${this.picture.h} x${this.scale - this.saving}`; }
+  get size(): string { return `${this.canvas.width}x${this.canvas.height}`; }
 
   // ---------------------------------------------------------------- what just happened
 
@@ -135,7 +148,7 @@ export class Scene {
         case 'rise': this.flashes.push({ x: e.x, y: y(e.x) - 16, radius: 90, life: 0.6, max: 0.6, power: 2 }); this.sparks(e.x, y(e.x) - 10, 14, 1); break;
         case 'shadeHit': this.hitTimes.set(e.id, 0.14); break;
         case 'shadeDies': case 'shadeBurns': {
-          this.remains.push({ sprite: shadeSprites(e.kind)[0], x: e.x, flip: e.x > j.cart.x, life: 0 });
+          this.remains.push({ sprite: this.shadeFrame(e.kind, e.x), x: e.x, flip: e.x > j.cart.x, life: 0, seed: (e.x * 0.37) % 1 });
           this.sparks(e.x, y(e.x) - 8, e.type === 'shadeBurns' ? 8 : 5, 0.7);
           break;
         }
@@ -174,16 +187,19 @@ export class Scene {
   draw(j: Journey, forecast: Forecast, dt: number): void {
     this.time += dt;
     this.advance(j, dt);
-    const { picture, fires } = this;
-    this.backdrop.draw(picture, this.viewX, this.viewY);
+    const { sprites, overlay, fires, view } = this, look = lookOf(j);
+    view.camX = this.camX;
+    view.camY = this.camY;
+    sprites.clear();
+    overlay.clear();
     fires.clear();
-    fires.light(-999, 0, 0, 0, 0, 0); // the Cart and the Torch fill these two
-    fires.light(-999, 0, 0, 0, 0, 0);
     for (const f of this.flashes) {
       const k = (f.life / f.max) * f.power;
-      fires.light(this.sx(f.x), this.sy(f.y), f.radius, 1.7 * k, 0.8 * k, 0.28 * k);
+      fires.light(this.sx(f.x), this.sy(f.y), f.radius * 1.3, 1.7 * k, 0.75 * k, 0.24 * k);
     }
+    this.backdrop.drawBehind(sprites, view);
     this.drawVillage(j);
+    this.backdrop.drawGround(sprites, view);
     this.drawThings(j, dt);
     this.drawCamp(j);
     this.drawCart(j, dt);
@@ -192,19 +208,33 @@ export class Scene {
     this.drawBearer(j, dt);
     this.drawThrown(j);
     this.drawEmbers(j);
+    this.backdrop.drawFront(sprites, view);
     this.drawSigns(j, forecast);
     this.drawParticles();
-    this.drawForeground();
-    this.gpu.draw(picture, fires, {
-      time: this.time, camX: this.viewX, camY: this.viewY, horizon: this.horizon, hurt: this.hurt * 0.8, fog: 0.55, look: lookOf(j),
-    });
+    // the moon crosses the sky once per Journey, a little to the right of the Cart's way
+    const moon = [view.w * (0.77 - 0.12 * clamp(j.cart.x / j.road.length, 0, 1)), 44, 8.2] as const;
+    this.gpu.draw(sprites, overlay, fires, view, { time: this.time, hurt: this.hurt * 0.8, fog: 0.5, smoke: j.load > 0 ? 0.35 + 0.65 * clamp(j.load / 30, 0, 1) : 0, look, moon });
   }
 
-  private sx(x: number): number { return x - this.viewX + (this.picture.w >> 1); }
-  private sy(y: number): number { return y + this.viewY + this.horizon; }
-  private inView(x: number, margin = 40): boolean { return Math.abs(x - this.camX) < this.picture.w / 2 + margin; }
-  private place(s: Sprite, x: number, o?: BlitOptions, raise = 0): Point {
-    return blit(this.picture, s, this.sx(x), this.sy(groundY(this.road, Math.round(x)) - raise), o);
+  private sx(x: number): number { return x - this.camX + this.view.w / 2; }
+  private sy(y: number): number { return y + this.camY + this.view.horizon; }
+  private inView(x: number, margin = 40): boolean { return Math.abs(x - this.camX) < this.view.w / 2 + margin; }
+  private place(s: Sprite, x: number, o?: DrawOptions, raise = 0): Point {
+    return this.sprites.sprite(s, this.sx(x), this.sy(groundY(this.road, x) - raise), o);
+  }
+  /** The part of a sprite that shines by itself. */
+  private shine(s: Sprite, x: number, glow: number, o: DrawOptions = {}, raise = 0): void {
+    const g = glowOf(s);
+    if (g && glow > 0) this.place(g, x, { ...o, glow, block: 0, flash: 0 }, raise);
+  }
+  /** Darkens the ground under whatever stands on it. */
+  private shadow(x: number, wide: number, raise = -NEAR): void {
+    const s = sprite('shadow');
+    this.sprites.sprite(s, this.sx(x), this.sy(groundY(this.road, x) - raise), { scale: wide, squash: 0.2, slope: slopeAt(this.road, x) * 5 });
+  }
+  private shadeFrame(kind: ShadeKind, x: number): Sprite {
+    const s = SHADES[kind], n = s.frames.length;
+    return s.frames[((Math.floor((Math.abs(x) / s.stride) * n) % n) + n) % n];
   }
 
   private advance(j: Journey, dt: number): void {
@@ -214,11 +244,10 @@ export class Scene {
     let height = 0;
     for (let d = -90; d <= 90; d += 30) height += heightAt(this.road, this.camX + d) / 7;
     this.camY += (height - this.camY) * (1 - Math.exp(-dt * 4));
-    this.viewX = Math.round(this.camX);
-    this.viewY = Math.round(this.camY);
 
-    if (b.moving) this.walk += dt;
-    this.wheel += (j.cart.x - this.lastCartX) / 7.5;
+    if (b.moving) this.walk += Math.min(4, Math.abs(b.x - this.lastBearerX));
+    this.lastBearerX = b.x;
+    this.wheel += (j.cart.x - this.lastCartX) / WHEEL;
     this.lastCartX = j.cart.x;
     this.strikeTime = Math.max(0, this.strikeTime - dt);
     this.burstTime = Math.max(0, this.burstTime - dt);
@@ -245,139 +274,170 @@ export class Scene {
 
   private drawVillage(j: Journey): void {
     const end = j.road.length;
-    if (!this.inView(end + 130, 160)) return;
+    if (!this.inView(end + 165, 190)) return;
     HOUSES.forEach(([at, kind], i) => {
-      const lit = this.relit > 0.9 + i * 0.45, x = end + at;
-      this.place((lit ? SPRITES.housesLit : SPRITES.houses)[kind], x, { block: 0, shade: 0.9, flip: i % 2 === 1 });
-      if (lit) this.fires.light(this.sx(x), this.sy(groundY(this.road, x) - 18), 70, 1.1, 0.55, 0.18);
+      const x = end + at, house = sprite(`house${kind}`), o: DrawOptions = { flip: i % 2 === 1, haze: 0.06, mist: 0.1, seed: 1 };
+      const lit = clamp((this.relit - 0.9 - i * 0.45) * 2, 0, 1), light = this.place(house, x, o, 2);
+      if (lit > 0) {
+        this.shine(house, x, 1.1 * lit, o, 2);
+        const w = house.points.light;
+        this.fires.light(light.x + (o.flip ? -w.x : w.x), light.y + w.y + 3, 74, 1.3 * lit, 0.62 * lit, 0.2 * lit);
+      }
     });
-    const flame = this.place(SPRITES.beacon[0], end + BEACON, { block: 60 }, -1);
-    const k = clamp(this.relit / 1.2, 0, 1);
+    this.shadow(end + BEACON, 22);
+    const flame = this.place(sprite('beacon'), end + BEACON, { block: 0.15 }, -1), k = clamp(this.relit / 1.2, 0, 1);
     if (k > 0) {
-      this.fires.flame(flame.x, flame.y + 1, 46 * k, 8);
-      this.fires.light(flame.x, flame.y - 12, 240 * k, 2.6 * k, 1.2 * k, 0.4 * k);
+      this.fires.flame(flame.x, flame.y + 1, 44 * k, 8);
+      this.fires.light(flame.x, flame.y - 12, 260 * k, 3.6 * k, 1.6 * k, 0.5 * k);
     }
   }
 
   private drawThings(j: Journey, dt: number): void {
+    const wood = sprite('wood'), lantern = sprite('lantern'), bush = sprite('bush0');
     for (const t of j.things) {
       if (!this.inView(t.x)) continue;
-      if (t.kind === 'wood') this.place(SPRITES.wood[0], t.x);
+      if (t.kind === 'wood') { this.shadow(t.x, 24); this.place(wood, t.x, { block: 0.4 }); }
       if (t.kind === 'wanderer') {
-        this.place(SPRITES[t.follower][0], t.x, { flip: j.bearer.x < t.x, crouch: Math.sin(this.time * 1.6 + t.x) > 0.3, shade: 0.8 });
+        this.shadow(t.x, 13);
+        this.place(PEOPLE[t.follower].still, t.x, { flip: j.bearer.x < t.x, squash: this.breath(t.x), shade: 0.85, block: 0.4 }, -NEAR);
         // no Fire of their own, only a cold lantern
-        const p = this.place(SPRITES.lantern[0], t.x - 11, { block: 0 });
-        this.fires.light(p.x, p.y, 30, 0.12, 0.36, 0.7);
+        const p = this.place(lantern, t.x - 11, { block: 0 }, -NEAR), glow = 0.9 + 0.1 * wave(this.time, t.x);
+        this.shine(lantern, t.x - 11, 1.2 * glow, {}, -NEAR);
+        this.fires.light(p.x, p.y, 46, 0.34 * glow, 0.62 * glow, 1.0 * glow);
       }
       if (t.kind === 'lurker') {
-        this.place(SPRITES.bushes[0], t.x, { block: 50 });
-        if (Math.sin(this.time * 0.9 + t.x) > -0.75) this.place(SPRITES.eyes[0], t.x, { block: 0 }, 5);
-        if (chance(1.2, dt)) this.smoke(t.x + (Math.random() - 0.5) * 12, groundY(this.road, t.x) - 6);
+        const blink = Math.sin(this.time * 0.9 + t.x) > -0.75;
+        this.shadow(t.x, 26);
+        if (blink) for (const dx of [-0.9, 0.9]) drawGlyph(this.overlay, 'dot', this.sx(t.x + dx), this.sy(groundY(this.road, t.x) - 7), 1.7, 1.5, 0.9, 0.93, 1, 0.9, 0);
+        this.place(bush, t.x, { block: 0.3, shade: 0.6 }, -NEAR);
+        if (chance(1.4, dt)) this.smoke(t.x + (Math.random() - 0.5) * 14, groundY(this.road, t.x) - 5);
       }
     }
   }
 
+  private breath(seed: number): number { return 1 - 0.009 * (1 + Math.sin(this.time * 2 + seed)); }
+
   private drawCamp(j: Journey): void {
+    const stakes = sprite('barricade');
     for (const b of j.barricades) {
       const worn = 1 - b.hp / CFG.BARRICADE.hp;
-      const top = this.place(SPRITES.barricade[0], b.x, { flip: b.side < 0, burn: worn * 0.6 }, -1);
+      this.shadow(b.x, 24);
+      const top = this.place(stakes, b.x, { flip: b.side < 0, shade: 1 - worn * 0.5, block: 0.35, squash: 1 - worn * 0.22 }, -1);
       const f = 1 + 0.14 * wave(this.time, b.x);
-      this.fires.flame(top.x, top.y + 4, 11, 2.4);
-      this.fires.light(top.x, top.y, 46, 1.1 * f, 0.5 * f, 0.16 * f);
+      this.fires.flame(top.x, top.y + 1.5, 10, 2);
+      this.fires.light(top.x, top.y - 3, 70, 1.3 * f, 0.58 * f, 0.18 * f);
     }
     // where a barricade could stand
     if (!isTravelling(j)) for (const side of [-1, 1] as Side[]) {
-      const x = Math.round(j.cart.x + side * CFG.BARRICADE.distance);
-      if (j.barricades.some((b) => b.side === side)) continue;
-      for (const dx of [-7, -6, 6, 7]) this.glowPixel(x + dx, 1, 210, 140, 70, 90);
+      const x = j.cart.x + side * CFG.BARRICADE.distance;
+      if (!j.barricades.some((b) => b.side === side)) for (const dx of [-8, 8]) this.glint(x + dx, 0.5, 4, 0.9, 0.55, 0.25, 0.5);
     }
   }
 
-  private drawCart(j: Journey, dt: number): void {
-    const frame = ((Math.floor((this.wheel * 3) / (Math.PI / 4)) % 3) + 3) % 3, load = clamp(j.load / CFG.HEAVY_AT, 0, 1);
-    const rolling = isTravelling(j) && j.outcome === 'travelling';
-    const fire = this.place(SPRITES.cart[frame], j.cart.x, {
-      block: 85, slope: slopeAt(j.road, j.cart.x), crouch: rolling && Math.sin(j.cart.x * 1.1) > 0.75,
-    });
-    if (j.load <= 0) return;
-    const stoked = j.cart.stoke > 0 && rolling ? 1 : 0;
-    const height = (9 + 27 * load) * (1 + 0.06 * wave(this.time * 0.6, 1)) * (1 + 0.35 * stoked);
-    this.fires.flame(fire.x, fire.y + 1, height * 1.35, 6 + 3.5 * load + stoked);
-    const f = (0.55 + 0.75 * load) * (1 + 0.1 * wave(this.time, 0)), radius = lightRadius(j) * 1.6 * (1 + 0.03 * wave(this.time, 5));
-    this.fires.lights.set([fire.x + wave(this.time, 9), fire.y - height * 0.35, radius, 0], 0);
-    this.fires.colours.set([2.7 * f, 1.25 * f, 0.42 * f], 0);
-    const at = this.viewX + fire.x - (this.picture.w >> 1), y = fire.y - this.horizon - this.viewY;
-    if (chance(4 + 16 * load + 30 * stoked, dt)) this.sparks(at + (Math.random() - 0.5) * 8, y - height * 0.3, 1, 0.7 + load * 0.8, -cartSpeed(j) * stoked);
-    // the edge of the light, where the Torch starts to burn down
-    for (const side of [-1, 1]) for (const dx of [-1, 0, 1]) this.glowPixel(Math.round(j.cart.x + side * lightRadius(j)) + dx, 0, 255, 150, 60, 130);
+  /** A small light that only marks a place. */
+  private glint(x: number, raise: number, size: number, r: number, g: number, b: number, alpha: number): void {
+    drawGlyph(this.overlay, 'dot', this.sx(x), this.sy(groundY(this.road, x) - raise), size, size * 0.6, r, g, b, alpha, 0);
   }
 
-  private glowPixel(x: number, raise: number, r: number, g: number, b: number, glow: number): void {
-    this.picture.put(this.sx(x), this.sy(groundY(this.road, x) - raise), r, g, b, 0, 0, 0, 0, glow);
+  private drawCart(j: Journey, dt: number): void {
+    const load = clamp(j.load / CFG.HEAVY_AT, 0, 1), rolling = isTravelling(j) && j.outcome === 'travelling';
+    const cart = sprite('cart'), wheel = sprite('wheel'), x = j.cart.x, slope = slopeAt(j.road, x);
+    const jolt = rolling ? 0.22 * Math.sin(x * 1.1) * Math.sin(x * 0.37) : 0, near = cart.points.near.y, far = cart.points.far.y;
+    this.shadow(x, 66, 0);
+    this.shadow(x + 2, 46, 0);
+    // both axles stand on the ground, the bed rests on the axles
+    const axle = (dx: number, height: number): void => { this.place(wheel, x + dx, { turn: this.wheel, block: 0.1, shade: height === far ? 0.45 : 1 }, -height); };
+    axle(-8, far);
+    axle(15, far);
+    const fire = this.place(cart, x, { slope, block: 0.07 }, jolt);
+    if (j.load > 0) this.shine(cart, x, (0.45 + 0.75 * load) * (1 + 0.12 * wave(this.time, 4)), { slope }, jolt);
+    axle(-11.5, near);
+    axle(11.5, near);
+    if (j.load <= 0) return;
+    const stoked = j.cart.stoke > 0 && rolling ? 1 : 0;
+    const height = (15 + 34 * Math.sqrt(load)) * (1 + 0.06 * wave(this.time * 0.6, 1)) * (1 + 0.3 * stoked), wide = 5 + 8 * Math.sqrt(load) + stoked;
+    this.fires.setFlame(0, fire.x, fire.y + 1.5, height, wide);
+    const f = (0.75 + 0.75 * load) * (1 + 0.09 * wave(this.time, 0)) * (1 + 0.25 * stoked), radius = lightRadius(j) * 1.9 * (1 + 0.025 * wave(this.time, 5));
+    this.fires.setLight(0, fire.x + wave(this.time, 9), fire.y - height * 0.3, radius, 4.1 * f, 1.95 * f, 0.72 * f);
+    const y = fire.y - this.view.horizon - this.camY;
+    if (chance(7 + 22 * load + 40 * stoked, dt)) this.sparks(x + (Math.random() - 0.5) * wide * 1.4, y - height * 0.35, 1, 0.8 + load * 0.9, -cartSpeed(j) * stoked);
+    // the edge of the light, where the Torch starts to burn down
+    for (const side of [-1, 1]) this.glint(x + side * lightRadius(j), 0, 7, 1, 0.55, 0.2, 0.55);
   }
 
   private drawFollowers(j: Journey): void {
     for (const f of j.followers) {
-      const lunge = this.lunges.has(f.id) && f.kind === 'guard' ? f.face * 3 : 0, frames = SPRITES[f.kind];
-      this.place(frames[f.moving && Math.sin(this.time * 11 + f.id) > 0 ? 1 : 0], f.x + lunge, {
-        flip: f.face < 0, crouch: !f.moving && Math.sin(this.time * 2 + f.id) > 0.25, flash: this.hitTimes.has(f.id) ? 1 : 0,
-        shade: 0.65 + 0.35 * clamp(f.hp / CFG.FOLLOWERS[f.kind].hp, 0, 1),
-      });
+      const striking = this.lunges.has(f.id), who = PEOPLE[f.kind], n = who.walk.length;
+      const picture = striking ? ATTACK[f.kind] : f.moving ? who.walk[Math.floor((((f.x * f.face) / who.stride) % 1 + 1) * n) % n] : who.still;
+      this.shadow(f.x, 13);
+      this.place(picture, f.x + (striking && f.kind === 'guard' ? f.face * 2.5 : 0), {
+        flip: f.face < 0, squash: f.moving ? 1 : this.breath(f.id), flash: this.hitTimes.has(f.id) ? 1 : 0, block: 0.4,
+        shade: 0.6 + 0.4 * clamp(f.hp / CFG.FOLLOWERS[f.kind].hp, 0, 1),
+      }, -NEAR);
     }
     for (const p of this.pebbles) {
       const x = p.from + (p.to - p.from) * p.life, arc = Math.sin(p.life * Math.PI) * Math.abs(p.to - p.from) * 0.12;
-      this.place(SPRITES.pebble[0], x, { block: 0 }, 13 + arc);
+      drawGlyph(this.overlay, 'dot', this.sx(x), this.sy(groundY(this.road, x) - 14 - arc), 2.6, 2.2, 0.5, 0.48, 0.45, 1, 1);
     }
   }
 
   private drawShades(j: Journey, dt: number): void {
     for (const r of this.remains) {
-      this.place(r.sprite, r.x, { flip: r.flip, burn: r.life });
-      if (chance(16, dt)) this.sparks(r.x + (Math.random() - 0.5) * r.sprite.w * 0.6, groundY(this.road, r.x) - Math.random() * r.sprite.h, 1, 0.6);
+      this.place(r.sprite, r.x, { flip: r.flip, burn: Math.max(0.01, r.life), seed: r.seed }, -NEAR);
+      if (chance(26, dt)) this.sparks(r.x + (Math.random() - 0.5) * r.sprite.w * 0.6, groundY(this.road, r.x) - Math.random() * r.sprite.h, 1, 0.6);
     }
     for (const s of j.shades) {
       if (!this.inView(s.x)) continue;
-      const frames = shadeSprites(s.kind), pace = CFG.SHADES[s.kind].speed, step = Math.sin(this.time * (3 + pace * 0.28) + s.id * 1.7);
-      const biting = s.cooldown > CFG.SHADES[s.kind].rate - 0.15 && s.loot === 0 ? s.face * 3 : 0;
-      this.place(frames[step > 0 ? 1 : 0], s.x + biting, { flip: s.face < 0, crouch: step > 0.5, block: 150, flash: this.hitTimes.has(s.id) ? 1 : 0 });
-      if (s.kind === 'lurker') this.place(SPRITES.eyes[0], s.x + s.face * 3, { block: 0 }, 14);
-      if (s.loot > 0) {
-        const p = this.place(SPRITES.hoard[0], s.x, { block: 0 }, frames[0].h + 1);
-        this.fires.light(p.x, p.y, 34, 1.3, 0.6, 0.18);
+      const kind = SHADES[s.kind], biting = s.cooldown > CFG.SHADES[s.kind].rate - 0.15 && s.loot === 0 ? s.face * 3 : 0;
+      const picture = this.shadeFrame(s.kind, s.x * s.face), o: DrawOptions = { flip: s.face < 0, squash: 1 - 0.018 * (1 + Math.sin(this.time * 3.1 + s.id * 1.7)) };
+      this.shadow(s.x, kind.wide * 1.15);
+      this.place(picture, s.x + biting, { ...o, shade: 1.9, block: 0.6, flash: this.hitTimes.has(s.id) ? 1 : 0 }, -NEAR);
+      this.shine(picture, s.x + biting, 1.5, o, -NEAR);
+      // their eyes are the first thing to be seen in the dark
+      const eyes = glowOf(picture), red = s.kind === 'brute';
+      if (eyes) {
+        const x = this.sx(s.x + biting + s.face * (eyes.x + eyes.w / 2)), y = this.sy(groundY(this.road, s.x + biting) + NEAR + eyes.y + eyes.h / 2);
+        drawGlyph(this.overlay, 'dot', x, y, 2.2, 1.8, 1, red ? 0.5 : 0.95, red ? 0.25 : 0.9, 1, 0);
+        drawGlyph(this.overlay, 'dot', x, y, 7, 6, red ? 1 : 0.6, red ? 0.25 : 0.7, red ? 0.1 : 0.9, 0.22, 0);
       }
-      if (chance(4, dt)) this.smoke(s.x + (Math.random() - 0.5) * frames[0].w, groundY(this.road, s.x) - Math.random() * frames[0].h);
+      if (s.loot > 0) {
+        const hoard = sprite('hoard'), raise = kind.tall - 1, p = this.place(hoard, s.x, { scale: 0.8 }, raise);
+        this.shine(hoard, s.x, 1.3, { scale: 0.8 }, raise);
+        this.fires.light(p.x, p.y, 54, 1.7, 0.72, 0.2);
+      }
+      if (chance(5, dt)) this.smoke(s.x + (Math.random() - 0.5) * kind.wide, groundY(this.road, s.x) - Math.random() * kind.tall);
     }
   }
 
   private drawBearer(j: Journey, dt: number): void {
     const b = j.bearer;
+    this.shadow(b.x, b.fallen > 0 ? 30 : 14);
     if (b.fallen > 0) {
-      this.place(SPRITES.bearerFallen[0], b.x, { flip: b.face < 0, burn: b.fallen < 0.6 ? 1 - b.fallen / 0.6 : 0 });
+      this.place(sprite('bearerFallen0'), b.x, { flip: b.face < 0, burn: b.fallen < 0.6 ? 1 - b.fallen / 0.6 : 0 }, -NEAR);
       return;
     }
-    const striking = this.strikeTime > 0;
-    const sprite = striking ? SPRITES.bearerStrike[0] : b.moving ? SPRITES.bearerWalk[Math.floor(this.walk * 9) % 2] : SPRITES.bearer[0];
-    const torch = this.place(sprite, b.x, {
-      flip: b.face < 0, crouch: !striking && (b.moving ? Math.floor(this.walk * 9) % 2 === 1 : Math.sin(this.time * 2.3 + 1) > 0.3),
+    const striking = this.strikeTime > 0, { walk, still, stride } = PEOPLE.bearer;
+    const picture = striking ? STRIKE[this.strikeTime > 0.13 ? 0 : 1] : b.moving ? walk[Math.floor((this.walk / stride) * walk.length) % walk.length] : still;
+    const torch = this.place(picture, b.x, {
+      flip: b.face < 0, squash: b.moving || striking ? 1 : this.breath(1), block: 0.4,
       flash: b.mercy > CFG.STRUCK_MERCY - 0.12 && this.hurt > 0 ? 1 : 0,
-    });
+    }, -NEAR);
     // The Torch is the Bearer's life: its flame and its light are the only gauge in the world.
     const full = b.torch / CFG.TORCH_MAX, burst = this.burstTime / 0.45, f = 1 + 0.14 * wave(this.time, 3.7);
-    this.fires.flame(torch.x, torch.y + 1.5, 5 + 9 * full + (striking ? 6 : 0), 1.7 + 1.2 * full + (striking ? 2.5 : 0));
-    if (burst > 0) this.fires.flame(this.sx(b.x), this.sy(groundY(this.road, b.x)), 30 + 40 * (1 - burst), 14 + 30 * (1 - burst) * burst * 2);
-    const power = (0.45 + 0.75 * full) * f * (striking ? 1.5 : 1);
-    this.fires.lights.set([torch.x, torch.y - 4, (30 + 40 * full) * (1 + 0.04 * wave(this.time, 2)), 0], 4);
-    this.fires.colours.set([1.75 * power, 0.86 * power, 0.3 * power], 3);
-    if (chance(1 + 2 * full, dt)) this.sparks(b.x + b.face * 7, groundY(this.road, b.x) - 28, 1, 0.5);
+    this.fires.flame(torch.x, torch.y + 1.2, 4 + 7.5 * full + (striking ? 6 : 0), 1.1 + 0.9 * full + (striking ? 2 : 0));
+    if (burst > 0) this.fires.flame(this.sx(b.x), this.sy(groundY(this.road, b.x) + NEAR), 30 + 40 * (1 - burst), 14 + 30 * (1 - burst) * burst * 2);
+    const power = (0.5 + 0.8 * full) * f * (striking ? 1.5 : 1);
+    this.fires.setLight(1, torch.x, torch.y - 4, (48 + 58 * full) * (1 + 0.04 * wave(this.time, 2)), 2.4 * power, 1.15 * power, 0.42 * power);
+    if (chance(1.5 + 3 * full, dt)) this.sparks(b.x + b.face * 4, groundY(this.road, b.x) - 28, 1, 0.5);
   }
 
   private drawThrown(j: Journey): void {
     for (const f of j.thrown) {
       const way = Math.abs(f.to - f.from) || 1, k = clamp(Math.abs(f.x - f.from) / way, 0, 1);
       const x = this.sx(f.x), y = this.sy(groundY(this.road, f.x) - 24 + 14 * k - Math.sin(k * Math.PI) * Math.min(26, way * 0.18));
-      this.fires.flame(x, y + 4, 12, 3.4);
-      this.fires.light(x, y, 58, 1.8, 0.85, 0.28);
-      this.sparks(f.x, y - this.horizon - this.viewY, 1, 0.35);
+      this.fires.flame(x, y + 4, 12, 3.2);
+      this.fires.light(x, y, 84, 2.4, 1.05, 0.32);
+      this.sparks(f.x, y - this.view.horizon - this.camY, 1, 0.35);
     }
   }
 
@@ -385,56 +445,57 @@ export class Scene {
     const near = j.things.filter((t) => t.kind === 'ember' && this.inView(t.x, 10)).sort((p, q) => Math.abs(p.x - this.camX) - Math.abs(q.x - this.camX));
     for (const t of near) {
       if (t.kind !== 'ember') continue;
-      const p = this.place(SPRITES[t.fire > 1 ? 'hoard' : 'ember'][0], t.x, { block: 0 }), glow = 0.75 + 0.25 * Math.sin(this.time * 2 + t.x);
-      this.fires.light(p.x, p.y, 20 + t.fire * 3, glow, 0.42 * glow, 0.12 * glow);
+      const picture = sprite(t.fire > 1 ? 'hoard' : 'ember'), glow = 0.8 + 0.2 * Math.sin(this.time * 2 + t.x);
+      const p = this.place(picture, t.x, {}, -NEAR);
+      this.shine(picture, t.x, 1.5 * glow, {}, -NEAR);
+      drawGlyph(this.overlay, 'dot', p.x, p.y, 13, 9, 1, 0.45, 0.12, 0.42 * glow, 0);
+      this.fires.light(p.x, p.y - 1.5, 34 + t.fire * 4, 1.3 * glow, 0.52 * glow, 0.13 * glow);
     }
   }
 
   /** Marks what the buttons would act on, and where night will fall. */
   private drawSigns(j: Journey, forecast: Forecast): void {
     if (j.outcome !== 'travelling') return;
-    const bob = Math.round(Math.sin(this.time * 4)), t = j.target;
+    const bob = Math.sin(this.time * 4) * 0.8, t = j.target;
+    const sign = (glyph: string, x: number, raise: number, size: number, r: number, g: number, b: number, alpha: number): void =>
+      drawGlyph(this.overlay, glyph, this.sx(x), this.sy(groundY(this.road, x) - raise - bob), size, size, r, g, b, alpha, 1);
     if (t) {
       const cart = t.kind === 'cart';
-      this.place(SPRITES.marker[0], cart ? j.cart.x + 13 : t.x, { block: 0 }, (cart ? 28 : t.kind === 'hire' ? 28 : t.kind === 'chop' ? 16 : 22) + bob);
+      sign('marker', cart ? j.cart.x + 25 : t.x, cart ? 22 : t.kind === 'hire' ? 34 : t.kind === 'chop' ? 21 : 25, 7, 0.96, 0.82, 0.55, 0.95);
     }
     const aimed = j.shades.length && j.bearer.fallen <= 0 ? throwTarget(j) : null;
-    if (aimed && Math.abs(aimed.x - j.bearer.x) > CFG.STRIKE.range) this.glowPixel(Math.round(aimed.x), shadeSprites(aimed.kind)[0].h + 5 + bob, 255, 120, 60, 255);
+    if (aimed && Math.abs(aimed.x - j.bearer.x) > CFG.STRIKE.range) sign('aim', aimed.x, SHADES[aimed.kind].tall + 5, 5.5, 1, 0.5, 0.25, 0.9);
     if (forecast.duskX !== null && isTravelling(j) && this.inView(forecast.duskX)) {
-      const x = Math.round(forecast.duskX), moon = this.place(SPRITES.moon[0], x, { block: 0 }, 44 + bob);
-      for (let i = 2; i < 40; i += 5) this.glowPixel(x, i, 150, 150, 220, 90);
-      this.fires.light(moon.x, moon.y + 4, 34, 0.3, 0.34, 0.75);
+      const x = forecast.duskX;
+      sign('moon', x, 50, 9, 0.78, 0.82, 0.92, 0.9);
+      for (let i = 2; i < 44; i += 5) this.glint(x, i, 1.6, 0.6, 0.66, 0.85, 0.45);
+      this.fires.light(this.sx(x), this.sy(groundY(this.road, x) - 46), 46, 0.3, 0.36, 0.55);
     }
   }
 
   private drawParticles(): void {
-    const { albedo, data, w, h } = this.picture;
     for (const p of this.particles) {
-      const x = Math.round(this.sx(p.x)), y = Math.round(this.sy(p.y)), age = p.life / p.max;
-      if (x < 0 || y < 0 || x >= w || y >= h) continue;
-      if (!p.smoke) {
-        this.picture.put(x, y, 255, age < 0.35 ? 216 : age < 0.7 ? 138 : 70, age < 0.35 ? 102 : 42, albedo[(y * w + x) * 4 + 3], 0, 0, 0, 255 * (1 - age * 0.7));
-      } else if (hash2(x + ((this.time * 6) | 0), y) > age && data[(y * w + x) * 4 + 3] === 0) {
-        this.picture.put(x, y, 18, 13, 26, 0, 0, 0, 0, 0);
+      if (!this.inView(p.x, 10)) continue;
+      const x = this.sx(p.x), y = this.sy(p.y), age = p.life / p.max;
+      if (p.smoke) {
+        const size = 5 + 9 * age;
+        drawGlyph(this.overlay, 'puff', x, y, size, size, 0.012, 0.011, 0.014, 0.5 * Math.sin(Math.PI * Math.min(1, age * 1.1 + 0.08)), 1);
+      } else {
+        // sparks stretch along their way and cool from yellow to red
+        const heat = 1 - age, size = 1.1 + 0.7 * heat;
+        drawGlyph(this.overlay, 'dot', x, y, size, size * (1 + Math.min(1.2, Math.abs(p.vy) * 0.03)), 1, 0.28 + 0.55 * heat, 0.08 + 0.35 * heat * heat, 1.3 * Math.sqrt(heat), 0);
+        drawGlyph(this.overlay, 'dot', x, y, 5, 5, 1, 0.4, 0.1, 0.16 * heat, 0);
       }
     }
     for (const f of this.floating) {
-      const fade = 1 - clamp((f.life - 0.8) / 0.5, 0, 1), left = Math.round(this.sx(f.x)) - f.text.length * 2, y0 = Math.round(this.sy(f.y));
-      [...f.text].forEach((ch, i) => DIGITS[ch]?.forEach((row, dy) => {
-        for (let dx = 0; dx < 3; dx++) if (row[dx] === '#') this.picture.put(left + i * 4 + dx, y0 + dy, f.colour[0], f.colour[1], f.colour[2], 0, 0, 0, 0, 255 * fade);
-      }));
-    }
-  }
-
-  private drawForeground(): void {
-    const { w, h } = this.picture, from = Math.round(this.camX * 1.25) - (w >> 1);
-    for (let x = 0; x < w; x++) {
-      const at = from + x;
-      const n = 2 + Math.round(2.5 * Math.sin(at * 0.21) + 2 * Math.sin(at * 0.57 + 2) + (hash2(at, 5) < 0.12 ? 5 : 0) + (hash2(at, 6) < 0.04 ? 9 : 0));
-      for (let i = 0; i < n; i++) this.picture.put(x, h - 1 - i, 5, 5, 8, 0, 0, 0, 0, 0);
+      const fade = 1 - clamp((f.life - 0.8) / 0.5, 0, 1), [r, g, b] = f.colour, size = 9, step = size * 0.52;
+      [...f.text].forEach((ch, i) => {
+        const x = this.sx(f.x) + (i - (f.text.length - 1) / 2) * step, y = this.sy(f.y);
+        drawGlyph(this.overlay, 'dot', x, y, size, size, 0, 0, 0, 0.35 * fade, 1);
+        drawGlyph(this.overlay, ch, x, y, size, size, r / 255, g / 255, b / 255, fade, 1);
+      });
     }
   }
 }
 
-const shadeSprites = (kind: ShadeKind): Sprite[] => SPRITES[kind === 'lurker' ? 'prowler' : kind];
 const format = (fire: number): string => String(Math.max(1, Math.round(fire)));

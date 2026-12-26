@@ -18,7 +18,7 @@ Every **Journey** asks one question: *how much of the Fire will you give up so t
 | Session | One Journey: 10–15 minutes, about three **Nights** |
 | Campaign | A linear chain of 6 Villages plus a longer final Journey |
 | Tone | Dark, epic fantasy. The dark is never explained |
-| Look | Pixel-art sprites lit by smooth, shader-driven fire, sky, fog and darkness |
+| Look | Realistic and painterly: a dark, misty land in muted greys, lit by the Fire |
 | Sound | Ambience and fire sounds, with dark ambient music that follows the scene |
 | Technology | Web: TypeScript + WebGL |
 | Ambition | Personal project, not for sale |
@@ -114,12 +114,13 @@ At the Cart, a press let go halfway between tap and hold does nothing, and walki
 
 ## Look and sound
 
-- Characters and objects are pixel art. Fire, light, sky, fog and darkness are rendered by shaders at full resolution on top of them, so that the Fire is the visual protagonist.
-- Settled by the art style test (`prototype/art-style-test.html`, 2026-12-26):
-  - **Light:** smooth, computed per screen pixel over the chunky sprites — not stepped or dithered. Sprites catch light on the side facing a flame, and cast soft shadows through the fog.
-  - **Flames:** drawn procedurally by a shader and fairly realistic (turbulent, heat-coloured), not pixel art.
-  - **Scale:** the screen is about 200 sprite pixels tall; a person is about 24 pixels tall.
-  - **Colour of the dark:** cold blue, against the orange of the Fire.
+- The reference is [art_reference.png](art_reference.png): realistic, painterly dark fantasy. It replaced the pixel art of the first art style test on 2026-12-26.
+  - **Characters and objects** have real materials: worn wood, wool, iron, bark, stone. They are modelled in 3D and rendered into pictures, then lit while the game runs.
+  - **Light:** the Fire is the visual protagonist. Everything catches light on the side facing a flame and casts soft shadows; wet mud glints under it.
+  - **Flames and smoke** are drawn by a shader: turbulent and coloured by their heat.
+  - **The land:** wooded hills in layers of mist, a ruined castle, dead trees, heavy clouds around the moon.
+  - **Colour of the dark:** muted, almost grey, against the orange of the Fire. Day is dark too, as in the reference; Night is darker and slightly blue.
+  - **Scale:** the screen is 200 units tall; a person is about 24.
 - Sound is ambience first: wind, steps, and a fire whose crackle tells how much Load is left. Dark ambient music follows what is happening rather than playing as a fixed soundtrack.
 - The first Village teaches by playing, without tutorial text.
 
@@ -153,7 +154,7 @@ A Journey lasts 10 to 11 minutes and three Nights.
 
 - **Core rule not yet judged by people.** "Every Move costs Fire" together with "the Torch is the Bearer's life" works in numbers (see *What the first Journey showed*), but only scripted players have played it. Whether it is fun is still open.
 - **One action button.** It may pick the wrong thing when several are close; tap versus hold at the Cart may be confused on a phone.
-- **Size.** Seven hand-shaped Roads, about eight kinds of Followers, eight to ten kinds of Shades, Weather, Sites, pixel art and shaders on two platforms is a lot for a personal project. Build in layers and expect to cut.
+- **Size.** Seven hand-shaped Roads, about eight kinds of Followers, eight to ten kinds of Shades, Weather, Sites, modelled art and shaders on two platforms is a lot for a personal project. Build in layers and expect to cut.
 - **Random Weather on a learnable Road.** Weather that changes without the player's doing can undo a plan; the warning must be early and readable.
 - **Shaders on phones.** Full-resolution lighting must stay cheap enough for mobile browsers.
 
@@ -166,6 +167,7 @@ A Journey lasts 10 to 11 minutes and three Nights.
 
 ## Build order
 
-1. **Art style test** — done: one still scene with pixel-art sprites and shader lighting. The choices are listed under *Look and sound*. Not yet tried on a real phone.
+1. **Art style test** — done: one still scene with pixel-art sprites and shader lighting. Its look was later replaced (step 3).
 2. **Core Journey** — built: one complete Journey with the new rules, on the code base the real game will use (see [DEVELOPMENT.md](DEVELOPMENT.md)). To be played by a person, on PC and on a phone, before going on.
-3. Everything after that is to be planned.
+3. **Realistic art** — built: the whole core Journey in the look of the reference, described under *Look and sound*. Not yet tried on a real phone.
+4. Everything after that is to be planned.

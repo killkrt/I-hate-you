@@ -1,4 +1,4 @@
-// Every number that shapes the game. Distances are sprite pixels (a person is
+// Every number that shapes the game. Distances are world units (a person is
 // about 24 tall), times are seconds, and every cost or loss is an amount of Fire.
 
 export const DT = 1 / 60; // the simulation always advances by this step
