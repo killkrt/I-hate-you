@@ -60,7 +60,7 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 
 ## The Bearer
 
-- **No health.** The Torch is the Bearer's life, strength and reach at once: its flame is as long as the life that is left, and it sputters and smokes when it is about to go out. It burns down when the Bearer strikes, is struck, or stays outside the Cart's light.
+- **No health.** The Torch is the Bearer's life, strength and reach at once: its flame is as long as the life that is left, and it sputters and smokes when it is about to go out. Near the Cart it visibly drinks from the Cart's fire until it is full. It burns down when the Bearer strikes, is struck, or stays outside the Cart's light.
 - Near the Cart the Torch refills by itself, taking Fire from the Load.
 - When the Torch goes out the Bearer **Falls** and rises again at the Cart, at a cost in Fire. A Fall never takes more than half of the Load, so it cannot end a Journey by itself.
 - **Three Moves, all paid from the Torch:**

@@ -82,6 +82,9 @@ export class Scene {
   private strikeTime = 0;
   private burstTime = 0;
   private hurt = 0;
+  private feeding = 0; // 0..1, how strongly the Torch is drinking from the Cart's fire
+  private hungry = false; // it has drunk enough to be worth a flash once it is full
+  private cartFire: Point = { x: 0, y: 0 }; // the heart of the Cart's fire, on screen
   private relit = 0; // seconds since the Village was relit
   private particles: Particle[] = [];
   private floating: Floating[] = [];
@@ -108,7 +111,8 @@ export class Scene {
     this.camY = heightAt(j.road, j.bearer.x);
     this.lastCartX = j.cart.x;
     this.lastBearerX = j.bearer.x;
-    this.relit = this.strikeTime = this.burstTime = this.hurt = 0;
+    this.relit = this.strikeTime = this.burstTime = this.hurt = this.feeding = 0;
+    this.hungry = false;
     this.particles = [];
     this.floating = [];
     this.flashes = [];
@@ -267,6 +271,16 @@ export class Scene {
     this.strikeTime = Math.max(0, this.strikeTime - dt);
     this.burstTime = Math.max(0, this.burstTime - dt);
     this.hurt = Math.max(0, this.hurt - dt * 2.5);
+    // the same conditions as in updateBearer
+    const missing = CFG.TORCH_MAX - b.torch, drinks = b.fallen <= 0 && j.outcome === 'travelling' && j.load > 1 && missing > 0.02 && Math.abs(b.x - j.cart.x) < CFG.TORCH_REFILL_RANGE;
+    this.feeding = clamp(this.feeding + (drinks ? dt / 0.2 : -dt / 0.3), 0, 1);
+    if (drinks && missing > 0.8) this.hungry = true;
+    if (this.hungry && missing <= 0.02) {
+      this.hungry = false;
+      const y = groundY(this.road, b.x) - 30;
+      this.flashes.push({ x: b.x + b.face * 4, y, radius: 60, life: 0.4, max: 0.4, power: 1.8 });
+      this.sparks(b.x + b.face * 4, y, 16, 1);
+    }
     if (j.outcome === 'arrived') this.relit += dt;
     for (const [id, t] of this.hitTimes) { if (t <= dt) this.hitTimes.delete(id); else this.hitTimes.set(id, t - dt); }
     for (const f of j.followers) {
@@ -385,6 +399,7 @@ export class Scene {
     const stoked = j.cart.stoke > 0 && rolling ? 1 : 0;
     const height = (15 + 34 * Math.sqrt(load)) * (1 + 0.06 * wave(this.time * 0.6, 1)) * (1 + 0.3 * stoked), wide = 5 + 8 * Math.sqrt(load) + stoked;
     this.fires.setFlame(0, fire.x, fire.y + 1.5, height, wide);
+    this.cartFire = { x: fire.x, y: fire.y - height * 0.3 };
     const f = (0.75 + 0.75 * load) * (1 + 0.09 * wave(this.time, 0)) * (1 + 0.25 * stoked), radius = lightRadius(j) * 1.9 * (1 + 0.025 * wave(this.time, 5));
     this.fires.setLight(0, fire.x + wave(this.time, 9), fire.y - height * 0.3, radius, 4.1 * f, 1.95 * f, 0.72 * f);
     const y = fire.y - this.view.horizon - this.camY;
@@ -463,11 +478,35 @@ export class Scene {
     const f = 1 + (0.1 + 0.3 * dying) * wave(this.time, 3.7), swing = striking ? Math.sin(Math.PI * (this.strikeTime / STRIKE_TIME)) : 0;
     this.fires.flame(torch.x, torch.y + 1.2, (2 + 18 * full) * (1 + 0.25 * dying * wave(this.time, 1.3)) + 5 * swing * full, 0.8 + 1.5 * full + 1.5 * swing * full);
     drawGlyph(this.overlay, 'dot', torch.x, torch.y, 7, 7, 1, 0.42, 0.1, 0.5 * f, 0); // embers: still alive, however short the flame
-    if (chance(5 * dying, dt)) this.smoke(b.x + b.face * 4, groundY(this.road, b.x) - 31);
+    if (chance(5 * dying * (1 - this.feeding), dt)) this.smoke(b.x + b.face * 4, groundY(this.road, b.x) - 31);
+    if (this.feeding > 0 && j.load > 0) this.drawFeeding({ x: torch.x, y: torch.y - 2 - 4 * full });
     if (burst > 0) this.fires.flame(this.sx(b.x), this.sy(groundY(this.road, b.x) + NEAR), 30 + 40 * (1 - burst), 14 + 30 * (1 - burst) * burst * 2);
     const power = (0.3 + 1.0 * full) * f * (1 + 0.5 * swing);
     this.fires.setLight(1, torch.x, torch.y - 4, (34 + 72 * full) * (1 + 0.04 * wave(this.time, 2)), 2.4 * power, 1.15 * power, 0.42 * power);
     if (chance(1.5 + 3 * full, dt)) this.sparks(b.x + b.face * 4, groundY(this.road, b.x) - 28, 1, 0.5);
+  }
+
+  /** Two tongues of fire leave the Cart, twist around each other and are sucked into the Torch. */
+  private drawFeeding(torch: Point): void {
+    const from = this.cartFire, k = ease(this.feeding), count = 60, apart = torch.x - from.x;
+    // the way is an arch; close to the Cart it swings out to the side, or the big fire would hide it
+    const aside = Math.max(0, 30 - Math.abs(apart)) * 1.7 * clamp(apart / 7, -1, 1);
+    const mid = { x: (from.x + torch.x) / 2 + aside, y: Math.min(from.y, torch.y) - 16 };
+    const way = (s: number, twist: number): Point => {
+      const a = (1 - s) * (1 - s), b = 2 * s * (1 - s), c = s * s, turn = twist * Math.sin(s * 9 - this.time * 9) * 3.4 * Math.sin(Math.PI * s);
+      return { x: a * from.x + b * mid.x + c * torch.x + turn * 0.5, y: a * from.y + b * mid.y + c * torch.y + turn };
+    };
+    for (const twist of [-1, 1]) for (let i = 0; i < count; i++) {
+      // a ribbon without gaps, with brighter gulps that run along it towards the Torch
+      const s = i / (count - 1), p = way(s, twist), gulp = (0.5 + 0.5 * Math.sin(s * 15 - this.time * 13 + twist)) ** 2;
+      const show = k * Math.min(1, s * 6) * (0.45 + 0.55 * gulp), size = (4.4 - 2 * s) * (0.75 + 0.5 * gulp);
+      drawGlyph(this.overlay, 'dot', p.x, p.y, size * 2.3, size * 2.3, 1, 0.34, 0.05, 0.2 * show, 0.5);
+      drawGlyph(this.overlay, 'dot', p.x, p.y, size, size, 1, 0.55 + 0.3 * gulp, 0.14 + 0.4 * gulp, 0.85 * show, 0.6);
+    }
+    // the Torch swells as it drinks
+    const beat = 0.75 + 0.25 * Math.sin(this.time * 14);
+    drawGlyph(this.overlay, 'dot', torch.x, torch.y, 20 * beat, 20 * beat, 1, 0.5, 0.14, 0.5 * k, 0);
+    this.fires.light(torch.x, torch.y, 60, 1.3 * k * beat, 0.6 * k * beat, 0.2 * k * beat);
   }
 
   private drawThrown(j: Journey): void {
