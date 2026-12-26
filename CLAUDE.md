@@ -22,3 +22,17 @@
 ## Tests
 - Warn the user before starting any test that runs longer than 5 minutes.
 - Run graphical tests in the background when possible, without interrupting the main work.
+
+## Agent skills
+
+### Issue tracker
+
+Specs and tickets are local markdown files under `.scratch/` (the one exception to "all docs go in `docs/`"). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels, unchanged. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context. The glossary is `docs/GLOSSARY.md`, not the repo root; ADRs are in `docs/adr/`. See `docs/agents/domain.md`.
