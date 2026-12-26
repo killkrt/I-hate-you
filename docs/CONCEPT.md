@@ -175,6 +175,16 @@ Taking the regular Brutes out of Ashford made spending pointless, so Ashford als
 
 The trial sent that Brute on every Night from the third on. With the real rule, the third Night only, 400 Journeys per player gave: average arrives 94% and delivers 15 Fire, never spends arrives 55%.
 
+Hollowmere was first measured on 2026-12-26, without Improvements and with 400 Journeys per scripted player. Its three deep Hollows lie where Night finds a player who does not plan, and the little High ground is on the rim just before each of them.
+
+| Hollowmere | Arrives | Delivers |
+|---|---|---|
+| Skilled: picks the Camp site | 99% | 18 Fire |
+| Average: camps wherever night falls | 55% | 9 Fire |
+| Fights well but never spends | 9% | 8 Fire |
+
+A Journey that arrives lasts 10 minutes and three Nights. The same third Night, with the same Caravan, puts the Fire out 21 times in 100 on High ground and 56 in a Hollow, where it also costs two Followers instead of none.
+
 ## Open risks
 
 - **Core rule judged by one person only.** The author played the first Journey and finds that "every Move costs Fire" together with "the Torch is the Bearer's life" works (2026-12-26). Nobody else has tried it yet.

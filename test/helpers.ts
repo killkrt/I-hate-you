@@ -1,10 +1,17 @@
+import { test } from 'node:test';
 import { createJourney, step } from '../src/sim/journey.ts';
 import { DT } from '../src/sim/config.ts';
 import { NO_INPUT, type GameEvent, type Input, type Journey } from '../src/sim/types.ts';
+import { VILLAGES, type Village } from '../src/sim/villages.ts';
+
+/** A rule that holds everywhere: one test per Village. */
+export function testEachVillage(rule: string, check: (village: Village) => void): void {
+  for (const village of Object.values(VILLAGES)) test(`${rule} (${village.name})`, () => check(village));
+}
 
 /** A Journey on an empty Road, to test one rule at a time. */
-export function emptyJourney(seed = 1): Journey {
-  const j = createJourney(seed);
+export function emptyJourney(village: Village, seed = 1): Journey {
+  const j = createJourney(seed, village);
   j.things = [];
   return j;
 }

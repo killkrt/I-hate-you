@@ -9,9 +9,10 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md). The design is in [C
 | `npm install` | Once, after cloning (Node 24 or later) |
 | `npm run dev` | Play on this computer |
 | `npm run phone` | Same, and prints the address to open on a phone on the same Wi-Fi |
-| `npm test` | Tests of the rules |
+| `npm test` | Tests of the rules and of the balance report |
 | `npm run check` | Type check |
-| `npm run balance` | Plays many Journeys with scripted players and prints how they went |
+| `npm run balance` | Plays many Journeys to Ashford with scripted players and prints how they went |
+| `npm run balance -- hollowmere 100` | The same for another Village, with 100 Journeys per player |
 | `npm run build` | Production build in `dist/` |
 | `npm run art` | Makes all the pictures again; needs Blender 5. Only for changing the art: the pictures are in the repository |
 | `npm run art -- cart rock0` | Makes only these pictures again |
@@ -37,6 +38,7 @@ This needs two settings on GitHub: *General → Default branch* set to `main`, a
 - A Village's own numbers are in `src/sim/villages.ts`: starting Load, Ember drops, Nights and their Shades, and its Road. Every number that is the same everywhere is in `src/sim/config.ts`.
 - Fire enters or leaves a Journey only through `src/sim/fire.ts` and a Fall, and every loss is recorded with its cause. A test checks that gathered Fire always equals Load + Torch + losses.
 - The simulation reports what happened as events; graphics react to them, and sound can use the same events later.
+- A rule that holds everywhere is tested once per Village: write it with `testEachVillage`, in `test/helpers.ts`.
 
 ## How a frame is drawn
 
@@ -63,9 +65,12 @@ Small screens load the pictures at half size. If the game stays under 48 fps, it
 Try a number without editing the code:
 
 ```
-npm run balance -- 100 STRIKE.cost=0.3 ashford.emberDrop=0.2 ashford.nights.2.to=6
+npm run balance -- hollowmere 100 STRIKE.cost=0.3 hollowmere.emberDrop=0.2 hollowmere.nights.2.to=6
 ```
 
-A Village's own numbers start with its name; lists count from 0, so `nights.2` is the third Night.
+- The words can come in any order. A Village's name chooses the Village; without one it is Ashford.
+- A Village's own numbers start with its name; lists count from 0, so `nights.2` is the third Night.
+- Minutes, nights and delivered describe the Journeys that arrive; the other columns are averages over all of them.
+- The report ends with what the Camp site is worth: every Night of the average player is played again, with the same Caravan, on the highest ground of the Road and in its deepest Hollow.
 
-During development the page accepts options after `#`, for example `#seed=1&bot=skilled&skip=120&speed=4`. `bot` lets a scripted player play, `skip` jumps ahead by that many seconds.
+During development the page accepts options after `#`, for example `#village=hollowmere&seed=1&bot=skilled&skip=120&speed=4`. `village` chooses where the Journey goes, `bot` lets a scripted player play, `skip` jumps ahead by that many seconds. Until the Campaign screen exists, this is the only way to Hollowmere.

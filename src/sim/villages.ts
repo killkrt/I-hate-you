@@ -48,4 +48,29 @@ const ashford: Village = {
   },
 };
 
-export const VILLAGES = { ashford };
+// Hollowmere's three Hollows lie where Night finds a Cart that is neither Stoked
+// nor stopped early; the rim before each of them is the only High ground.
+const hollowmere: Village = {
+  name: 'Hollowmere',
+  startLoad: 20,
+  emberDrop: 0.1,
+  nights: [
+    { gap: 13, from: 1, to: 3, thief: 0.1, brute: 0.04 },
+    { gap: 12, from: 2, to: 5, thief: 0.2, brute: 0.04 },
+    { gap: 11, from: 3, to: 6, thief: 0.22, brute: 0.07 },
+  ],
+  loneShades: [
+    { kind: 'brute', night: 1, at: 50 },
+    { kind: 'brute', night: 2, at: 45 },
+    { kind: 'brute', night: 3, at: 40 },
+  ],
+  road: {
+    length: 2700,
+    points: [
+      [120, 34], [320, 48], [545, 56], [685, 40], [815, 0], [890, 2], [1010, 32], [1180, 54], [1315, 58], [1465, 42],
+      [1595, 2], [1670, 4], [1790, 34], [1960, 56], [2095, 60], [2245, 44], [2375, 4], [2450, 6], [2570, 36], [2670, 44],
+    ],
+  },
+};
+
+export const VILLAGES = { ashford, hollowmere };

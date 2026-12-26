@@ -178,7 +178,7 @@ export class Screens {
     const line = won
       ? `You delivered ${deliveredFire(j)} Fire after ${nights} Night${nights === 1 ? '' : 's'}.`
       : `The Fire went out on ${j.phase === 'day' ? 'Day' : 'Night'} ${j.day}, ${Math.round((100 * j.cart.x) / j.road.length)}% of the way.`;
-    this.show(`<h1>${won ? 'The Village is lit' : 'Darkness'}</h1><p>${line}</p><p class="dim">You gathered ${Math.round(j.gathered)} Fire. This is where the rest went:</p><dl>${rows}</dl>`,
+    this.show(`<h1>${won ? `${j.village.name} is lit` : 'Darkness'}</h1><p>${line}</p><p class="dim">You gathered ${Math.round(j.gathered)} Fire. This is where the rest went:</p><dl>${rows}</dl>`,
       [[won ? 'Play again' : 'Try again', again]]);
   }
 }

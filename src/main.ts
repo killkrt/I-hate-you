@@ -4,6 +4,7 @@ import { forecast, type Forecast } from './sim/cart.ts';
 import { DT } from './sim/config.ts';
 import { createJourney, step } from './sim/journey.ts';
 import { NO_INPUT, type Input, type Journey } from './sim/types.ts';
+import { VILLAGES, type Village } from './sim/villages.ts';
 import { Controls } from './ui/controls.ts';
 import { Hud, Screens } from './ui/hud.ts';
 
@@ -12,7 +13,8 @@ const hudLayer = document.querySelector<HTMLElement>('#hud')!;
 const touchLayer = document.querySelector<HTMLElement>('#touch')!;
 
 let touch = matchMedia('(pointer: coarse)').matches;
-let journey: Journey = createJourney(newSeed());
+let village: Village = VILLAGES.ashford; // where the next Journey goes
+let journey: Journey = createJourney(newSeed(), village);
 let ahead: Forecast = forecast(journey);
 let mode: 'title' | 'playing' | 'paused' | 'ending' | 'over' = 'title';
 let endingTime = 0;
@@ -38,7 +40,7 @@ const isPlaying = (): boolean => mode === 'playing';
 function newSeed(): number { return (Math.random() * 2 ** 31) | 0; }
 
 function begin(seed = newSeed()): void {
-  journey = createJourney(seed);
+  journey = createJourney(seed, village);
   ahead = forecast(journey);
   scene.reset(journey);
   controls.release();
@@ -132,8 +134,15 @@ showControls();
 requestAnimationFrame(frame);
 
 if (import.meta.env.DEV) {
-  // Development only: #seed=1&bot=skilled&skip=120&speed=4
+  // Development only: #village=hollowmere&seed=1&bot=skilled&skip=120&speed=4
   const options = new URLSearchParams(location.hash.slice(1));
+  const chosen = Object.entries(VILLAGES).find(([name]) => name === options.get('village'));
+  if (chosen) {
+    village = chosen[1];
+    journey = createJourney(newSeed(), village); // so that the title already shows its Road
+    ahead = forecast(journey);
+    scene.reset(journey);
+  }
   const { createBot, STYLES } = await import('../tools/bot.ts');
   if (options.has('bot')) player = createBot(STYLES[options.get('bot')!] ?? STYLES.skilled);
   speed = Number(options.get('speed') ?? 1);
