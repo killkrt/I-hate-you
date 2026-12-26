@@ -97,6 +97,14 @@ The kind of Follower that fights at close range beside the Cart.
 The kind of Follower that fights from a distance.
 _Avoid_: Archer, ranger
 
+**Lamplighter**:
+The kind of Follower that does not fight: it carries a light that slows the Shades on its side of the Cart.
+_Avoid_: Lantern-bearer, torchbearer, beacon
+
+**Companion**:
+The one Follower who sets out with the Bearer at the start of a Journey instead of being hired along the Road.
+_Avoid_: Partner, sidekick, starter
+
 **Delivered Fire**:
 The Fire still on the Cart when it reaches the Village.
 _Avoid_: Score, points, reward

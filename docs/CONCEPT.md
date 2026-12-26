@@ -73,14 +73,15 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 
 - **Wanderers** are met along the Road and hired for Fire; once hired they are **Followers**.
 - Followers act on their own. The player gives no orders: the only decision is whom to hire.
-- Followers stay in the Village when the Journey ends. Every Journey starts alone, unless the player has bought starting companions as an Improvement.
-- Kinds so far: **Guard** (close range) and **Slinger** (ranged). Each relit Village adds one new kind to the Road.
+- Followers stay in the Village when the Journey ends. Every Journey starts alone, unless the player has bought the Improvement that adds a **Companion**.
+- Kinds so far: **Guard** (close range), **Slinger** (ranged) and **Lamplighter** (does not fight: at Night it stands at the barricade on its side, and its light slows Shades and keeps the Torch from burning down).
+- Guards and Slingers are on every Road from the start. Every further kind is bought as an Improvement (changed on 2026-12-26: relighting a Village used to add one for free).
 
 ## The Dark
 
 - **Shades** come for the Fire. What they are is never explained.
 - Kinds so far: **Prowler** (walks in and steals), **Thief** (grabs Fire and flees — it can be caught), **Brute** (large, slow, hard-hitting), **Lurker** (hides along the Road by Day).
-- Each Village introduces one new kind.
+- Ashford has Prowlers, Thieves, Lurkers and a single Brute, on the third Night. From Hollowmere on, Brutes are a regular part of the Night. Each later Village introduces one new kind.
 
 ## The Road
 
@@ -92,9 +93,21 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 ## The Campaign
 
 - Six Villages in a fixed order, then one longer and harder final Journey.
-- Delivered Fire buys **Improvements** in four areas: the Cart, the Bearer, new kinds of Wanderers on the Road, and starting companions.
+- The first three Villages are **Ashford**, **Hollowmere** and **Cairnwick**. A Village opens when the one before it is relit.
+- Hollowmere takes as long as Ashford but its Road is harsher: long climbs, deep Hollows and little High ground.
+- Delivered Fire buys **Improvements** in four areas: the Cart, the Bearer, new kinds of Wanderers on the Road, and the Companion. The first four:
+
+| Area | Improvement |
+|---|---|
+| Cart | Sturdier barricades |
+| Bearer | A larger Torch |
+| Wanderers | Lamplighters can be met and hired along the Road |
+| Companion | One Follower of any available kind sets out with the Bearer, chosen before each Journey at no cost |
+
+- Improvements are bought for good, on a simple screen between Journeys, and also count when replaying a Village. After Ashford the player can afford about two of the four.
+- Improvements help but are never required: a Village can be relit without them.
 - A relit Village can be replayed. Only the best result counts: replaying pays just the difference when the player does better.
-- Progress is saved locally.
+- Progress is saved locally. A Journey left halfway resumes from its last dawn.
 
 ## Controls
 
@@ -150,10 +163,21 @@ The core Journey (branch `milestone-core-journey`, 2026-12-26) plays the agreed 
 
 A Journey lasts 10 to 11 minutes and three Nights.
 
+## What was measured for the first two Villages
+
+Taking the regular Brutes out of Ashford made spending pointless, so Ashford also gives less Fire. Measured on 2026-12-26 with 100 Journeys per scripted player, on a trial copy of the rules:
+
+| Ashford | Average arrives | Never spends arrives | Average delivers |
+|---|---|---|---|
+| Before, with regular Brutes (200 Journeys) | 82% | 26% | 18 Fire |
+| One Brute on the third Night, nothing else changed | 97% | 97% | 36 Fire |
+| One Brute, start with 20 Fire instead of 30, Shades leave half as many Embers | 95% | 52% | 16 Fire |
+
 ## Open risks
 
-- **Core rule not yet judged by people.** "Every Move costs Fire" together with "the Torch is the Bearer's life" works in numbers (see *What the first Journey showed*), but only scripted players have played it. Whether it is fun is still open.
+- **Core rule judged by one person only.** The author played the first Journey and finds that "every Move costs Fire" together with "the Torch is the Bearer's life" works (2026-12-26). Nobody else has tried it yet.
 - **One action button.** It may pick the wrong thing when several are close; tap versus hold at the Cart may be confused on a phone.
+- **The Lamplighter may die too often.** It stands where the Shades arrive and the player cannot give it orders. Measure it before settling its price.
 - **Size.** Seven hand-shaped Roads, about eight kinds of Followers, eight to ten kinds of Shades, Weather, Sites, modelled art and shaders on two platforms is a lot for a personal project. Build in layers and expect to cut.
 - **Random Weather on a learnable Road.** Weather that changes without the player's doing can undo a plan; the warning must be early and readable.
 - **Shaders on phones.** Full-resolution lighting must stay cheap enough for mobile browsers.
@@ -161,7 +185,8 @@ A Journey lasts 10 to 11 minutes and three Nights.
 ## Not decided yet
 
 - The kinds of Followers and Shades beyond those listed, and which Village introduces which.
-- The list of Improvements and their prices.
+- The Improvements beyond the first four, and all prices.
+- The names of the Villages after Cairnwick.
 - The exact Sites and Weather effects.
 - What makes the final Journey different, beyond being longer and harder.
 
@@ -170,4 +195,5 @@ A Journey lasts 10 to 11 minutes and three Nights.
 1. **Art style test** — done: one still scene with pixel-art sprites and shader lighting. Its look was later replaced (step 3).
 2. **Core Journey** — built: one complete Journey with the new rules, on the code base the real game will use (see [DEVELOPMENT.md](DEVELOPMENT.md)). To be played by a person, on PC and on a phone, before going on.
 3. **Realistic art** — built: the whole core Journey in the look of the reference, described under *Look and sound*. Not yet tried on a real phone.
-4. Everything after that is to be planned.
+4. **Mini-campaign** — specified, not built: Ashford, Hollowmere and the first four Improvements. Cairnwick is shown but closed. No Sites, Weather or sound.
+5. Everything after that is to be planned.
