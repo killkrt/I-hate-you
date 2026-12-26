@@ -35,6 +35,10 @@ def palette():
         'black': material('black', '#020202', '#040404', '#070606'),
         'coal': material('coal', '#060505', '#15110f', '#2a211c', scale=1.5, bump=0.9),
         'ember': material('ember', '#000000', '#000000', '#000000', glow='#ff8a35'),
+        'linen': cloth('linen', '#4a4335', '#8a7f68', '#b5a98d'),
+        'felt': cloth('felt', '#15120f', '#2f2923', '#4a4138'),
+        'glass': material('glass', '#20282c', '#20282c', '#20282c', glow='#c9661f'),
+        'glassBright': material('glassBright', '#2b3539', '#2b3539', '#2b3539', glow='#ffb95a'),
     }
 
 
@@ -293,6 +297,62 @@ def slinger(phase=None, ready=0, whirl=0, cast=None):
     return {}
 
 
+def hat(mat, band, head):
+    """A felt hat with a wide brim that droops a little."""
+    a = np.linspace(0, 2 * math.pi, 56, endpoint=False)
+    rings = [(3.7, -0.35), (3.2, 0.0), (2.4, 0.25), (1.62, 0.4), (1.55, 1.1), (1.35, 1.9), (0.9, 2.35), (0.05, 2.45)]
+    grid = np.array([np.stack([np.cos(a) * r, np.sin(a) * r * 0.95, h + 0.05 * r * np.sin(a * 2 + 0.7) + 0.03 * r * np.sin(a * 5)], 1) for r, h in rings])
+    tilt = rotation((0, 1, 0), 0.10)
+    sheet(grid @ tilt.T + head + (-0.1, 0, 0.75), mat, closed=True, solid=0.22)
+    ring = np.stack([np.cos(a) * 1.66, np.sin(a) * 1.58, np.full(56, 0.62)], 1) @ tilt.T + head + (-0.1, 0, 0.75)
+    tube(np.vstack([ring, ring[:1]]), 0.2, band, 6, 0.1)
+
+
+def hanging_lantern(m, hook, sway):
+    """A big lantern hanging from the hook; returns the middle of its flame. What shines is the glass,
+    brightest in the middle of each pane; out, it is dark."""
+    r = rotation((0, 1, 0), sway)
+    at = lambda *p: np.asarray(hook) + r @ np.asarray(p, float)
+    a = np.linspace(0, 2 * math.pi, 9)[:-1]
+    ring = np.stack([np.cos(a) * 0.4, 0 * a, -0.35 + np.sin(a) * 0.4], 1)
+    tube(np.array([at(*p) for p in np.vstack([ring, ring[:1]])]), 0.13, m['iron'], 5)
+    limb([at(0, 0, -0.7), at(0, 0, -1.2), at(0, 0, -1.9)], [0.25, 0.8, 1.75], m['iron'], 8, 8, 0)
+    for z, size in ((-2.0, 3.5), (-5.9, 3.3)):
+        plank(at(0, 0, z), (size, size, 0.42), m['iron'], 1, r, 0.04)
+    for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        limb([at(dx * 1.4, dy * 1.4, -2.0), at(dx * 1.4, dy * 1.4, -5.9)], [0.2, 0.2], m['iron'], 6, 4, 0)
+    plank(at(0, 0, -3.95), (2.6, 2.6, 3.7), m['glass'], 1, r, 0)
+    blob(at(0, 0, -4.1), (1.55, 1.55, 1.6), m['glassBright'], 4, turn=r)  # comes through the panes
+    return at(0, 0, -4.1)
+
+
+def lamplighter(phase=None):
+    """No weapon and no hood: a wide hat, a long pale coat, and a big lantern on a crook held out in front."""
+    m = palette()
+    walks = phase is not None
+    up = legs(m['brown'], m['leather'], phase if walks else 0.5, seed=31, step=1 if walks else 0, stride=0.36 if walks else 0.46)
+    lean = 0.45 if walks else 0.2
+    c = np.array([lean, 0, up - 0.6])
+    skirt(m['linen'], 19.6 + up - 0.6, 4.6 + up, (1.75, 2.7), (3.0, 3.4), phase, 33, folds=6)
+    limb([c + (1.9, -2.6, 12.6), c + (2.35, 0, 12.4), c + (1.9, 2.6, 12.6)], [0.42] * 3, m['leather'], 6)
+    cloak(m['felt'], 20.9 + up - 0.6, 16.2 + up - 0.6, opening=0.3, wide=(2.2, 3.4), low=(2.7, 3.8), seed=35, centre=(lean, 0), folds=5, ragged=0.3)
+    head = c + (0.8, 0, 22.1)
+    blob(head + (0.1, 0, -0.1), (1.25, 1.1, 1.5), m['skin'], 4, 0.1, 1, 1)
+    blob(head + (1.32, 0, -0.2), (0.38, 0.24, 0.36), m['skin'], 3)
+    limb([head + (0.6, 0, -1.0), head + (0.95, 0, -2.0), head + (0.8, 0, -3.0)], [0.95, 0.75, 0.2], m['grey'], 9, 10, 0.35, 4)  # a grey beard
+    hat(m['felt'], m['leather'], head)
+    # the crook, held with both hands
+    swing = math.sin(phase * 2) * 0.25 if walks else 0
+    low, high = c + (4.5, -3.0, 12.6 + swing), c + (5.0, -3.0, 16.6 + swing)
+    d = unit(high - low)
+    foot, neck = low - d * (low[2] - (1.6 if walks else 0.3)) / d[2], high + d * 9.6
+    limb([foot, low, high, neck, neck + (1.2, 0, 2.2), neck + (3.4, 0, 2.7), neck + (5.0, 0, 1.5), neck + (5.1, 0, 0.5)], [0.32, 0.34, 0.33, 0.3, 0.28, 0.26, 0.22, 0.2], m['wood'], 8, 40, 0.15, 6)
+    arm(c + (0.6, 2.8, 18.4), c + (2.6, 2.6, 13.6), low + (0, 0.4, 0), m['linen'], m['skin'], seed=36)
+    arm(c + (0.6, -2.9, 18.5), c + (1.9, -4.1, 15.2), high, m['linen'], m['skin'], seed=37)
+    flame = hanging_lantern(m, neck + (5.1, 0, 0.5), 0 if not walks else 0.13 * math.sin(phase * 2 - 0.9))
+    return {'flame': project(turn_all(TURN, [flame])[0])}
+
+
 # ---------------------------------------------------------------- Shades
 
 def ash():
@@ -424,5 +484,7 @@ SPRITES = {
     **action('slingerReady', 8, lambda t: slinger(ready=t), 7),
     **cycle('slingerWhirl', 16, lambda a: slinger(ready=1, whirl=-a), 7),
     **action('slingerAttack', 12, lambda t: slinger(cast=t), 7),
+    'lamplighter0': (lambda: lamplighter(), 7),
+    **cycle('lamplighterWalk', 32, lambda a: lamplighter(a), 7),
     **{k: v for kind in ('prowler', 'thief', 'brute') for k, v in cycle(kind, 24, lambda a, kind=kind: shade(kind, a), 6.5).items()},
 }

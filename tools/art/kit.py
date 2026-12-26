@@ -136,7 +136,15 @@ def material(name, dark, mid, light, scale=1.0, stretch=(1, 1, 1), bump=0.5, bum
             links.new(heat.outputs['Result'], both.inputs[1])
             strength = both.outputs[0]
         links.new(strength, e.inputs['Strength'])
-        links.new(e.outputs[0], output.inputs[0])
+        shader = e.outputs[0]
+        if mid != '#000000':  # it has a colour of its own, seen when the glow is out
+            surface = nodes.new('ShaderNodeBsdfDiffuse')
+            surface.inputs['Color'].default_value = srgb(mid)
+            add = nodes.new('ShaderNodeAddShader')
+            links.new(shader, add.inputs[0])
+            links.new(surface.outputs[0], add.inputs[1])
+            shader = add.outputs[0]
+        links.new(shader, output.inputs[0])
         return m
     rest = nodes.new('ShaderNodeAttribute')
     rest.attribute_name = 'rest'
