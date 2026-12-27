@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { judge, notMade, secondsToMake, type Recording } from '../tools/sound/measures.ts';
+
+const RATE = 8000; // samples per second: enough for these tests
+
+/** Some seconds of sound, from how loud it is at each moment on the left and on the right. */
+function recording(seconds: number, loud: (t: number) => number | [left: number, right: number]): Recording {
+  const left = new Float32Array(Math.round(seconds * RATE)), right = new Float32Array(left.length);
+  for (let i = 0; i < left.length; i++) {
+    const t = i / RATE, wave = Math.sin(2 * Math.PI * 440 * t), level = loud(t), [l, r] = typeof level === 'number' ? [level, level] : level;
+    left[i] = wave * l;
+    right[i] = wave * r;
+  }
+  return { rate: RATE, left, right };
+}
+
+/** A short sound that stops after `lasts` seconds, followed by half a second of nothing. */
+const blow = (lasts: number, left = 0.5, right = left): Recording => recording(lasts + 0.5, (t) => (t < lasts ? [left, right] : 0));
+/** A blow at the centre of the screen, at its left edge and at its right edge. */
+const blows = (lasts: number, level = 0.5) => ({ centre: blow(lasts, level), left: blow(lasts, level, level / 4), right: blow(lasts, level / 4, level) });
+
+test('a short sound that is heard, does not distort, ends in time and comes from its side works, and says so in one line', () => {
+  const verdict = judge({ name: 'strike', lasts: 0.2 }, blows(0.18));
+  assert.equal(verdict.ok, true);
+  assert.match(verdict.line, /^ok +strike /);
+  assert.doesNotMatch(verdict.line, /\n/);
+});
+
+test('a sound nobody could hear fails as silent', () => {
+  for (const level of [0, 0.002]) {
+    const verdict = judge({ name: 'strike', lasts: 0.2 }, blows(0.18, level));
+    assert.equal(verdict.ok, false, `level ${level}`);
+    assert.match(verdict.line, /^FAIL +strike .*silent/);
+  }
+});
+
+test('a sound louder than the speakers can take fails as distorted', () => {
+  const verdict = judge({ name: 'burst', lasts: 0.2 }, blows(0.18, 1.2));
+  assert.equal(verdict.ok, false);
+  assert.match(verdict.line, /^FAIL +burst .*distorted/);
+  assert.equal(judge({ name: 'burst', lasts: 0.2 }, blows(0.18, 0.98)).ok, true, 'just below the most they can take is fine');
+});
+
+test('a sound that is not a number at some moment fails as broken', () => {
+  const takes = blows(0.18);
+  takes.left.right[100] = NaN;
+  const verdict = judge({ name: 'burst', lasts: 0.2 }, takes);
+  assert.equal(verdict.ok, false);
+  assert.match(verdict.line, /^FAIL +burst .*broken/);
+});
+
+test('a short sound still heard after its time fails, and one that ends in time says when', () => {
+  const late = judge({ name: 'throw', lasts: 0.3 }, blows(0.4));
+  assert.equal(late.ok, false);
+  assert.match(late.line, /^FAIL +throw .*ends at 0\.40 s, not within 0\.30/);
+  assert.match(judge({ name: 'throw', lasts: 0.3 }, blows(0.25)).line, /^ok +throw .*ends at 0\.25 s/);
+});
+
+test('what is left of a short sound below what an ear would notice does not count', () => {
+  const fading = recording(1, (t) => (t < 0.25 ? 0.5 : 0.0004)); // a breath of it goes on
+  assert.equal(judge({ name: 'throw', lasts: 0.3 }, { centre: fading }).ok, true);
+});
+
+/** A continuous sound, as long as the measures want it, from how loud it is at each moment. */
+const lasting = (loud: (t: number) => number): Recording => recording(secondsToMake({ name: 'wind' }), loud);
+
+test('a continuous sound that goes on works, even if it sways', () => {
+  const verdict = judge({ name: 'wind' }, { centre: lasting((t) => 0.2 + 0.08 * Math.sin(t)) });
+  assert.equal(verdict.ok, true);
+  assert.match(verdict.line, /^ok +wind .*holds its level/);
+});
+
+test('a continuous sound that dies away fails', () => {
+  const verdict = judge({ name: 'wind' }, { centre: lasting((t) => 0.3 * Math.exp(-t / 2)) });
+  assert.equal(verdict.ok, false);
+  assert.match(verdict.line, /^FAIL +wind .*does not hold its level/);
+});
+
+test('a continuous sound that stops and starts fails', () => {
+  assert.equal(judge({ name: 'wind' }, { centre: lasting((t) => (t > 6 && t < 8 ? 0 : 0.3)) }).ok, false);
+});
+
+test('the time a continuous sound takes to come up is not held against it', () => {
+  assert.equal(judge({ name: 'wind' }, { centre: lasting((t) => (t < 1.5 ? 0 : 0.2)) }).ok, true);
+});
+
+test('a sound that works on both sides says that left is left and right is right', () => {
+  assert.match(judge({ name: 'strike', lasts: 0.2 }, blows(0.18)).line, /left on the left, right on the right/);
+});
+
+test('a sound heard on the wrong side fails', () => {
+  const { centre, left, right } = blows(0.18);
+  const swapped = judge({ name: 'strike', lasts: 0.2 }, { centre, left: right, right: left });
+  assert.equal(swapped.ok, false);
+  assert.match(swapped.line, /^FAIL +strike .*left is louder on the right.*right is louder on the left/);
+  assert.match(judge({ name: 'strike', lasts: 0.2 }, { centre, left, right: left }).line, /^FAIL +strike .*right is louder on the left/);
+});
+
+test('a sound heard in the middle wherever it happens fails', () => {
+  const { centre } = blows(0.18), verdict = judge({ name: 'strike', lasts: 0.2 }, { centre, left: centre, right: centre });
+  assert.equal(verdict.ok, false);
+  assert.match(verdict.line, /left is not louder on the left.*right is not louder on the right/);
+});
+
+test('a sound that has no place is not asked for a side', () => {
+  const verdict = judge({ name: 'wind' }, { centre: lasting(() => 0.2) });
+  assert.equal(verdict.ok, true);
+  assert.doesNotMatch(verdict.line, /left|right/);
+});
+
+test('a sound that could not be made at all fails, and its line says why', () => {
+  const verdict = notMade({ name: 'burst', lasts: 0.9 }, new Error('no such filter'));
+  assert.equal(verdict.ok, false);
+  assert.match(verdict.line, /^FAIL +burst .*could not be made: no such filter/);
+  assert.match(notMade({ name: 'burst' }, 'who knows').line, /could not be made: who knows/);
+});

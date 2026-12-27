@@ -11,6 +11,7 @@
     "check": "tsc",
     "test": "node --test 'test/*.test.ts'",
     "balance": "node tools/balance.ts",
+    "sounds": "node --disable-warning=ExperimentalWarning tools/sound/measure.ts",
     "art": "node tools/art/build.ts"
   },
   "devDependencies": {

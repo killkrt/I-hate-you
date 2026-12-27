@@ -14,6 +14,12 @@ import { Score, silence } from './sound/score.ts';
 import { Controls } from './ui/controls.ts';
 import { Hud, Screens } from './ui/hud.ts';
 
+if (import.meta.env.DEV && new URLSearchParams(location.hash.slice(1)).has('sound')) {
+  // Development only: #sound opens the sound test page in place of the game, which never starts
+  (await import('../tools/sound/page.ts')).openSoundTest();
+  await new Promise(() => {});
+}
+
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const hudLayer = document.querySelector<HTMLElement>('#hud')!;
 const touchLayer = document.querySelector<HTMLElement>('#touch')!;

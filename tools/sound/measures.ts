@@ -1,0 +1,100 @@
+// What can be said of a sound without ears: that it works, never that it sounds good.
+// No browser code here: the samples come from tools/sound/render.ts.
+
+/** One sound as it was computed: samples for the left and for the right, from -1 to 1 when nothing distorts. */
+export interface Recording { rate: number; left: Float32Array; right: Float32Array }
+
+/** The same sound made at the centre of the screen and, when it has a place, at the left edge and at the right edge. */
+export interface Takes { centre: Recording; left?: Recording; right?: Recording }
+
+/** A sound to judge. `lasts` is the time a short one is expected to end within, in seconds; a continuous one has none. */
+export interface Judged { name: string; lasts?: number }
+
+/** Whether a sound works, and the one line that says why. */
+export interface Verdict { ok: boolean; line: string }
+
+const HEARD = 0.01; // a sound whose loudest moment is below this is silent
+const GONE = 0.001; // below this, what is left of a sound is not noticed
+const AFTER = 0.5; // seconds computed after a short sound should have ended, to see that it has
+const COMES_UP = 2; // seconds a continuous sound is given to come up, before it is measured
+const HELD = 12; // seconds a continuous sound is then measured for: longer than its slowest sway
+const STEADY = 0.25; // the quietest second of a continuous sound is at least this much of its loudest one
+const NAME = 12; // letters kept for a sound's name, so that the lines stay in columns
+const CLEARLY = 1.25; // a sound is on one side when it is this many times louder there than on the other
+
+/** How many seconds of a sound have to be computed to judge it. */
+export const secondsToMake = (sound: Judged): number => (sound.lasts === undefined ? COMES_UP + HELD : sound.lasts + AFTER);
+
+/** Not silent, not distorted, on its side when it has one; a short sound ends in time, a continuous one holds its level. */
+export function judge(sound: Judged, takes: Takes): Verdict {
+  const found: string[] = [], wrong: string[] = [];
+  const all = [takes.centre, takes.left, takes.right].filter((take) => take !== undefined), peak = Math.max(...all.map(loudest));
+  if (Number.isNaN(peak)) wrong.push('broken: not a number at some moment');
+  else if (peak > 1) wrong.push(`distorted: peak ${peak.toFixed(2)}`);
+  else found.push(`peak ${peak.toFixed(2)}`);
+  if (loudest(takes.centre) < HEARD) wrong.push('silent');
+  if (sound.lasts !== undefined) {
+    const end = Math.max(...all.map(endsAt));
+    if (end > sound.lasts) wrong.push(`ends at ${end.toFixed(2)} s, not within ${sound.lasts.toFixed(2)}`);
+    else found.push(`ends at ${end.toFixed(2)} s`);
+  } else {
+    const [quietest, loudestSecond] = levelsHeld(takes.centre), range = `${quietest.toFixed(3)} to ${loudestSecond.toFixed(3)}`;
+    if (quietest < loudestSecond * STEADY) wrong.push(`does not hold its level: ${range}`);
+    else found.push(`holds its level: ${range}`);
+  }
+  if (takes.left && takes.right) {
+    const misplaced = [misplacedOn('left', takes.left), misplacedOn('right', takes.right)].filter((flaw) => flaw !== undefined);
+    if (misplaced.length) wrong.push(...misplaced);
+    else found.push('left on the left, right on the right');
+  }
+  return verdict(sound, wrong, found);
+}
+
+/** The verdict on a sound that could not even be made. */
+export const notMade = (sound: Judged, error: unknown): Verdict => verdict(sound, [`could not be made: ${error instanceof Error ? error.message : String(error)}`]);
+
+/** One line: what is wrong first, then, in brackets, what was found to be right. */
+function verdict(sound: Judged, wrong: string[], found: string[] = []): Verdict {
+  return { ok: wrong.length === 0, line: `${wrong.length ? 'FAIL' : 'ok  '}  ${sound.name.padEnd(NAME)} ${wrong.length ? `${wrong.join('; ')}${found.length ? ` (${found.join(', ')})` : ''}` : found.join(', ')}` };
+}
+
+/** When a recording goes quiet for good, in seconds from its start. */
+function endsAt(r: Recording): number {
+  let last = r.left.length;
+  while (last > 0 && Math.abs(r.left[last - 1]) < GONE && Math.abs(r.right[last - 1]) < GONE) last--;
+  return last / r.rate;
+}
+
+/** The level of the quietest and of the loudest second of a continuous sound, once it has come up. */
+function levelsHeld(r: Recording): [quietest: number, loudest: number] {
+  const levels: number[] = [];
+  for (let from = Math.round(COMES_UP * r.rate); from + r.rate <= r.left.length; from += r.rate) levels.push(Math.max(level(r.left, from, r.rate), level(r.right, from, r.rate)));
+  return [Math.min(...levels), Math.max(...levels)];
+}
+
+/** What is wrong with where a sound made at one edge of the screen is heard, if anything. */
+function misplacedOn(side: 'left' | 'right', r: Recording): string | undefined {
+  const other = side === 'left' ? 'right' : 'left', there = level(r[side]), across = level(r[other]);
+  if (across > there * CLEARLY) return `${side} is louder on the ${other}`;
+  if (there > across * CLEARLY) return undefined;
+  return `${side} is not louder on the ${side}`;
+}
+
+/** How loud a stretch of samples is as a whole (root mean square). */
+function level(samples: Float32Array, from = 0, count = samples.length - from): number {
+  let sum = 0;
+  for (let i = from; i < from + count; i++) sum += samples[i] ** 2;
+  return Math.sqrt(sum / count);
+}
+
+/** The loudest moment of a recording, on either side. Not a number if any moment is not. */
+function loudest(r: Recording): number {
+  let most = 0;
+  for (const samples of [r.left, r.right]) {
+    for (const sample of samples) {
+      if (Number.isNaN(sample)) return NaN;
+      most = Math.max(most, Math.abs(sample));
+    }
+  }
+  return most;
+}

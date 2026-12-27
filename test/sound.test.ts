@@ -8,6 +8,7 @@ import { VILLAGES, type Village } from '../src/sim/villages.ts';
 import { Speakers } from '../src/sound/instruments.ts';
 import { CONTINUOUS_SOUNDS, Score, SHORT_SOUNDS, SILENT_EVENTS, silence, type Cue, type Heard, type Listener } from '../src/sound/score.ts';
 import { createBot, STYLES } from '../tools/bot.ts';
+import { EVERY_EVENT } from '../tools/sound/stage.ts';
 import { emptyJourney, hold, testEachVillage } from './helpers.ts';
 
 const SCREEN = 400; // world units from the left edge of the screen to the right one
@@ -73,38 +74,6 @@ testEachVillage('a Move is fainter the farther it is, and silent about one scree
   for (const offset of [100, edge, edge + 300, edge + SCREEN]) assert.equal(at(-offset), at(offset), 'left and right alike');
   assert.ok(at(0) <= 1);
 });
-
-/** One event of every kind the rules report, all at x = 0. A new kind does not pass the type check until it is added here. */
-const EVERY_EVENT: { [T in GameEvent['type']]: Extract<GameEvent, { type: T }> } = {
-  gain: { type: 'gain', x: 0, fire: 1 },
-  spend: { type: 'spend', x: 0, fire: 1 },
-  steal: { type: 'steal', x: 0, fire: 1 },
-  refused: { type: 'refused', reason: 'torch' },
-  strike: { type: 'strike', x: 0, face: 1 },
-  burst: { type: 'burst', x: 0 },
-  throw: { type: 'throw', x: 0 },
-  throwLands: { type: 'throwLands', x: 0 },
-  struck: { type: 'struck', x: 0 },
-  fall: { type: 'fall', x: 0 },
-  rise: { type: 'rise', x: 0 },
-  shadeHit: { type: 'shadeHit', id: 1, x: 0 },
-  shadeDies: { type: 'shadeDies', x: 0, kind: 'prowler' },
-  shadeBurns: { type: 'shadeBurns', x: 0, kind: 'prowler' },
-  lurkerWakes: { type: 'lurkerWakes', x: 0 },
-  followerHit: { type: 'followerHit', id: 1 },
-  followerAttacks: { type: 'followerAttacks', id: 1, kind: 'guard', x: 0, to: 10 },
-  followerDies: { type: 'followerDies', x: 0 },
-  barricadeHit: { type: 'barricadeHit', x: 0 },
-  barricadeBreaks: { type: 'barricadeBreaks', x: 0 },
-  hire: { type: 'hire', x: 0, follower: 'guard' },
-  build: { type: 'build', x: 0 },
-  stoke: { type: 'stoke' },
-  camp: { type: 'camp', made: true },
-  nightfall: { type: 'nightfall', night: 1 },
-  dawn: { type: 'dawn', day: 2 },
-  arrived: { type: 'arrived' },
-  lost: { type: 'lost' },
-};
 
 testEachVillage('every kind of event either starts a sound or is on the list of silent ones', (village) => {
   const j = emptyJourney(village), silent: readonly string[] = SILENT_EVENTS;

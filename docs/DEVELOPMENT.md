@@ -9,13 +9,14 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md). The design is in [C
 | `npm install` | Once, after cloning (Node 24 or later) |
 | `npm run dev` | Play on this computer |
 | `npm run phone` | Same, and prints the address to open on a phone on the same Wi-Fi. Stop `npm run dev` first: only one of the two can run at a time |
-| `npm test` | Tests of the rules, of the balance report, of the light of Day and Night and of what is heard |
+| `npm test` | Tests of the rules, of the balance report, of the light of Day and Night, of what is heard and of how sounds are measured |
 | `npm run check` | Type check |
 | `npm run balance` | Plays many Journeys to Ashford with scripted players and prints how they went |
 | `npm run balance -- hollowmere 100` | The same for another Village, with 100 Journeys per player |
 | `npm run balance -- hollowmere barricades torch` | The same with some Improvements already bought |
 | `npm run balance -- hollowmere slinger` | The same with a Slinger as the Companion |
 | `npm run balance -- hollowmere lamplighters` | The same with Lamplighters among the Wanderers, and how often they survive a Night |
+| `npm run sounds` | Makes every sound without playing it, in a windowless Chrome, and measures it. Needs Chrome |
 | `npm run build` | Production build in `dist/` |
 | `npm run art` | Makes all the pictures again; needs Blender 5. Only for changing the art: the pictures are in the repository |
 | `npm run art -- cart rock0` | Makes only these pictures again |
@@ -37,6 +38,7 @@ This needs two settings on GitHub: *General → Default branch* set to `main`, a
 | `src/ui/` | Controls (keyboard, touch, gamepad), HUD and screens |
 | `src/save.ts` | Keeps the Campaign and the Journey in progress in the browser |
 | `tools/` | Scripted players and the balance report |
+| `tools/sound/` | The sound test page and the command that measures the sounds |
 | `tools/art/` | Models of everything that is drawn, as Python scripts for Blender |
 | `prototype/` | The two throwaway prototypes, kept for reference |
 
@@ -65,6 +67,25 @@ Sound is made by code while the game runs, with no audio files ([ADR 0003](adr/0
 - A sound is heard from the side of the screen where it happens, and fainter with distance, down to nothing about one screen beyond the edge. How far to one side the edge of the screen is, and the curve of distance, are at the top of the Score; the Instruments place a sound where the Score says.
 - Only a Journey being played out is heard, the seconds of its ending included. On every screen, on pause and while the page is hidden the game plays `silence()`, from the Score; `listen`, in `src/main.ts`, chooses between the two.
 - Browsers allow sound only after a press, so it starts with the player's first one, on the title screen or on the screen that offers to resume a Journey, even though those screens are silent. Where the browser gives no sound, or its sound fails, the game plays on in silence.
+
+### Judging a sound
+
+The tools cannot listen. Two of them stand in for ears: a page to hear each sound on its own, and a command that says whether each sound at least works.
+
+- The sound test page: run `npm run dev` and open <http://localhost:5173/#sound>. If the game is already open in that tab, reload after adding `#sound`. The game does not start; the page is not part of the production build.
+- Every sound has a button there: a short one plays once, a continuous one is switched on and off. The controls set what a sound depends on: side and distance from the centre of the screen (0.5 screens is the edge), Load, Fire in the Torch, Village, Day or Night. The page also shows what the Score says of what was just played.
+- A control changes a sound only once the Score reads what it sets. Today side and distance change the Moves; Load, Fire in the Torch, Village and Day or Night change nothing yet, because the wind and the Moves do not depend on them.
+- `npm run sounds` prints one line per sound and fails if any of them does not work:
+
+```
+ok    strike       peak 0.42, ends at 0.19 s, left on the left, right on the right
+ok    wind         peak 0.18, holds its level: 0.022 to 0.044
+```
+
+- For every sound it checks that it is not silent and does not distort (a peak above 1). A short sound must end within the time the Instruments give it (`lasts`); a continuous one must hold its level: once it has come up, its quietest second is at least a quarter of its loudest. A sound the Score gives a side to is made at both edges of the screen, and must be louder on the left at the left edge and on the right at the right one.
+- It says that a sound works, not that it sounds good. It is not part of `npm test` because it needs Chrome, found where it is usually installed, or where `CHROME=/path/to/chrome` says. It takes about a second, installs nothing, and stops its Chrome however it ends.
+- Neither tool knows a rule of the game or a list of sounds. `tools/sound/stage.ts` sets a Journey as asked and has the Score read it; the game's own Instruments make what the Score says. So a sound added to `SHORT_SOUNDS` or `CONTINUOUS_SOUNDS` is on the page and among the measures at once.
+- What makes a sound work is in `tools/sound/measures.ts`, and `npm test` checks it on samples made by hand. If a new short sound is started by an event of a kind that is not in `EVENTS`, in `tools/sound/stage.ts`, a test says so.
 
 ## How a frame is drawn
 
@@ -105,4 +126,4 @@ npm run balance -- hollowmere 100 STRIKE.cost=0.3 hollowmere.emberDrop=0.2 hollo
 - The scripted players are in `tools/bot.ts`. They decide only a few times per second, so they cannot aim closer than half a step: `goTo` allows for that, otherwise they walk back and forth for ever. After changing them, measure everything again.
 - The report ends with what the Camp site is worth: every Night of the average player is played again, with the same Caravan, on the highest ground of the Road and in its deepest Hollow.
 
-During development the page accepts options after `#`, for example `#village=hollowmere&seed=1&bot=skilled&skip=120&speed=4&improvements=torch,companion&companion=slinger`. `village` starts a Journey there at once, even if the Campaign has not opened it yet; `bot` lets a scripted player play, `skip` jumps ahead by that many seconds; `improvements` replaces the ones owned, without buying them, and `companion` the one chosen; a kind whose Improvement is not in the list becomes a Guard. Journeys played this way are saved like any other, and take the place of the one in progress.
+During development the page accepts options after `#`, for example `#village=hollowmere&seed=1&bot=skilled&skip=120&speed=4&improvements=torch,companion&companion=slinger`. `village` starts a Journey there at once, even if the Campaign has not opened it yet; `bot` lets a scripted player play, `skip` jumps ahead by that many seconds; `improvements` replaces the ones owned, without buying them, and `companion` the one chosen; a kind whose Improvement is not in the list becomes a Guard. Journeys played this way are saved like any other, and take the place of the one in progress. `#sound` alone opens the sound test page instead of the game (see *Judging a sound*).

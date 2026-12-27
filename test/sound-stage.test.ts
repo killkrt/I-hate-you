@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { CONTINUOUS_SOUNDS, Score, SHORT_SOUNDS, type Cue, type Heard, type Listener } from '../src/sound/score.ts';
+import type { GameEvent, Journey } from '../src/sim/types.ts';
+import { VILLAGES } from '../src/sim/villages.ts';
+import { hear, toMeasure, usualSetting, type Setting } from '../tools/sound/stage.ts';
+
+test('every short sound of the Score can be started on its own', () => {
+  for (const sound of SHORT_SOUNDS) {
+    const heard = hear(new Score(), usualSetting(), { start: sound });
+    assert.deepEqual(heard.cues.map((cue) => cue.sound), [sound]);
+    for (const other of CONTINUOUS_SOUNDS) assert.equal(heard.levels[other], 0, `${other} is not switched on`);
+  }
+});
+
+test('every continuous sound of the Score can be switched on alone, and off', () => {
+  for (const sound of CONTINUOUS_SOUNDS) {
+    const heard = hear(new Score(), usualSetting(), { on: [sound] });
+    assert.ok(heard.levels[sound] > 0, `${sound} is heard`);
+    for (const other of CONTINUOUS_SOUNDS) if (other !== sound) assert.equal(heard.levels[other], 0, `${other} is not`);
+    assert.deepEqual(heard.cues, []);
+  }
+  const nothing = hear(new Score(), usualSetting(), {});
+  for (const sound of CONTINUOUS_SOUNDS) assert.equal(nothing.levels[sound], 0);
+});
+
+test('a short sound starts over the continuous ones that are on', () => {
+  const heard = hear(new Score(), usualSetting(), { start: 'burst', on: ['wind'] });
+  assert.equal(heard.cues.length, 1);
+  assert.ok(heard.levels.wind > 0);
+});
+
+/** The one short sound started with this setting, if it is heard at all. */
+const strike = (setting: Partial<Setting>): Cue | undefined => hear(new Score(), { ...usualSetting(), ...setting }, { start: 'strike' }).cues[0];
+
+test('side and distance say where a sound happens, and the Score places it there', () => {
+  assert.equal(strike({ distance: 0 })!.side, 0, 'no distance is the centre of the screen');
+  assert.ok(strike({ side: -1, distance: 0.3 })!.side < 0, 'left is left');
+  assert.ok(strike({ side: 1, distance: 0.3 })!.side > 0, 'right is right');
+  assert.ok(Math.abs(strike({ side: -1, distance: 0.3 })!.side + strike({ side: 1, distance: 0.3 })!.side) < 1e-9, 'as far on one side as on the other');
+  assert.ok(strike({ side: 1, distance: 0.5 })!.side > strike({ side: 1, distance: 0.3 })!.side, 'farther to the right is heard farther to the right');
+});
+
+test('distance is counted in screens from the centre: the edge is half a screen away, and a screen beyond it is silent', () => {
+  const loudness = [0, 0.25, 0.5, 1, 1.4].map((distance) => strike({ distance })!.loudness);
+  loudness.slice(1).forEach((fainter, i) => assert.ok(fainter < loudness[i], 'farther is fainter'));
+  assert.equal(strike({ distance: 1.5 }), undefined);
+  assert.equal(strike({ side: -1, distance: 1.5 }), undefined);
+});
+
+/** What the Score is shown for a setting: the Journey, and where it is heard from. */
+function shown(setting: Partial<Setting>): { journey: Journey; listener: Listener } {
+  let seen: { journey: Journey; listener: Listener } | undefined;
+  class Watching extends Score {
+    override read(journey: Journey, events: readonly GameEvent[], listener: Listener): Heard {
+      seen = { journey, listener };
+      return super.read(journey, events, listener);
+    }
+  }
+  hear(new Watching(), { ...usualSetting(), ...setting }, {});
+  return seen!;
+}
+
+test('the Score is shown a Journey with the Load, the Fire in the Torch, the Village and the Day or Night that were set', () => {
+  const usual = shown({}).journey;
+  assert.deepEqual([usual.village, usual.phase, usual.load, usual.bearer.torch], [VILLAGES.ashford, 'day', VILLAGES.ashford.startLoad, 8], 'unless told otherwise: the start of a Journey to Ashford');
+
+  assert.equal(shown({ load: 3 }).journey.load, 3);
+  assert.equal(shown({ load: 0 }).journey.load, 0);
+  assert.equal(shown({ torch: 0.5 }).journey.bearer.torch, 0.5);
+  assert.equal(shown({ village: 'hollowmere' }).journey.village, VILLAGES.hollowmere);
+  const night = shown({ night: true }).journey;
+  assert.equal(night.phase, 'night');
+  assert.ok(night.clock > 20 && usual.clock > 20, 'well into the Night, or the Day: far from dusk and dawn');
+});
+
+test('the Bearer listens from the centre of the screen, and the Cart is where side and distance say', () => {
+  for (const [side, distance] of [[1, 0], [-1, 0.5], [1, 0.5], [1, 1.2]] as const) {
+    const { journey, listener } = shown({ side, distance });
+    assert.equal(journey.bearer.x, listener.x);
+    assert.ok(Math.abs((journey.cart.x - listener.x) / listener.width - side * distance) < 1e-9, `${distance} screens to the ${side < 0 ? 'left' : 'right'}`);
+  }
+});
+
+test('what is measured is every sound of the Score, alone: short ones with the time they last, continuous ones without', () => {
+  const measured = toMeasure();
+  assert.deepEqual(measured.map((sound) => sound.name), [...SHORT_SOUNDS, ...CONTINUOUS_SOUNDS]);
+  for (const sound of measured) {
+    const short = (SHORT_SOUNDS as readonly string[]).includes(sound.name), { cues, levels } = sound.centre;
+    assert.equal(sound.lasts !== undefined, short, sound.name);
+    if (short) assert.ok(sound.lasts! > 0.05 && sound.lasts! < 5);
+    assert.deepEqual(cues.map((cue) => cue.sound), short ? [sound.name] : []);
+    for (const other of CONTINUOUS_SOUNDS) assert.equal(levels[other] > 0, other === sound.name, `${other} while measuring ${sound.name}`);
+  }
+});
+
+test('a short sound is measured at the centre of the screen at its loudest and usual pitch, and at both edges', () => {
+  for (const sound of toMeasure().filter((sound) => sound.lasts !== undefined)) {
+    const [centre, left, right] = [sound.centre, sound.left!, sound.right!].map((heard) => heard.cues[0]);
+    assert.deepEqual([centre.side, centre.loudness, centre.pitch], [0, 1, 1], sound.name);
+    assert.ok(left.side < -0.5 && right.side > 0.5, 'well to each side');
+    assert.ok(left.loudness > 0.3 && right.loudness > 0.3, 'and still clearly heard');
+  }
+});
+
+test('a sound the Score gives no side to is measured once, with no left or right', () => {
+  const wind = toMeasure().find((sound) => sound.name === 'wind')!;
+  assert.equal(wind.left, undefined);
+  assert.equal(wind.right, undefined);
+});
+
+test('measuring twice asks for exactly the same sounds', () => {
+  assert.deepEqual(toMeasure(), toMeasure());
+});
+
+test('every variant of an event is tried, so that a sound only one of them starts is found', () => {
+  /** A Score in which only this event starts a sound. */
+  const startedOnlyBy = (starts: (event: GameEvent) => boolean): Score => new (class extends Score {
+    override read(journey: Journey, events: readonly GameEvent[], listener: Listener): Heard {
+      return super.read(journey, events.filter(starts).map((event) => ({ type: 'strike', x: 'x' in event ? event.x : listener.x, face: 1 })), listener);
+    }
+  })();
+  const only: Array<(event: GameEvent) => boolean> = [
+    (e) => e.type === 'followerAttacks' && e.kind === 'slinger',
+    (e) => e.type === 'hire' && e.follower === 'lamplighter',
+    (e) => e.type === 'shadeDies' && e.kind === 'brute',
+    (e) => e.type === 'shadeBurns' && e.kind === 'thief',
+    (e) => e.type === 'camp' && !e.made,
+    (e) => e.type === 'refused' && e.reason === 'load',
+  ];
+  for (const starts of only) assert.equal(hear(startedOnlyBy(starts), usualSetting(), { start: 'strike' }).cues.length, 1, String(starts));
+});
