@@ -9,7 +9,7 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md). The design is in [C
 | `npm install` | Once, after cloning (Node 24 or later) |
 | `npm run dev` | Play on this computer |
 | `npm run phone` | Same, and prints the address to open on a phone on the same Wi-Fi. Stop `npm run dev` first: only one of the two can run at a time |
-| `npm test` | Tests of the rules, of the balance report and of the light of Day and Night |
+| `npm test` | Tests of the rules, of the balance report, of the light of Day and Night and of what is heard |
 | `npm run check` | Type check |
 | `npm run balance` | Plays many Journeys to Ashford with scripted players and prints how they went |
 | `npm run balance -- hollowmere 100` | The same for another Village, with 100 Journeys per player |
@@ -32,6 +32,7 @@ This needs two settings on GitHub: *General → Default branch* set to `main`, a
 |---|---|
 | `src/sim/` | The rules. No graphics, no browser, fixed steps of 1/60 s, seeded randomness: same seed and same input give the same Journey |
 | `src/render/` | Draws a Journey. Reads the simulation, never changes it |
+| `src/sound/` | Makes a Journey heard. Reads the simulation, never changes it |
 | `src/art/` | The pictures, made by `tools/art/`. Do not edit them by hand |
 | `src/ui/` | Controls (keyboard, touch, gamepad), HUD and screens |
 | `src/save.ts` | Keeps the Campaign and the Journey in progress in the browser |
@@ -41,7 +42,7 @@ This needs two settings on GitHub: *General → Default branch* set to `main`, a
 
 - A Village's own numbers are in `src/sim/villages.ts`: starting Load, Ember drops, Nights and their Shades, and its Road. Every number that is the same everywhere is in `src/sim/config.ts`.
 - Fire enters or leaves a Journey only through `src/sim/fire.ts` and a Fall, and every loss is recorded with its cause. A test checks that gathered Fire always equals Load + Torch + losses.
-- The simulation reports what happened as events; graphics react to them, and sound can use the same events later.
+- The simulation reports what happened as events; graphics and sound react to them.
 - The rules of the Campaign are in `src/sim/campaign.ts`: which Villages are open, best results, purchases, Fire to spend, the choice of the Companion. It only holds the best results, the Improvements owned and the last Companion chosen; everything else is computed from them.
 - The Improvements and what they do are in `src/sim/improvements.ts`; their prices and numbers are in `src/sim/config.ts`. A Journey copies the ones owned when it starts, so read them from the Journey (`torchSize`, `barricadeHp`), never from the Campaign.
 - The kinds of Followers are listed once, as `FOLLOWER_KINDS` in `src/sim/followers.ts`. A kind that needs an Improvement is named in `KIND_NEEDS`, beside it. Wanderers, the choice of the Companion and the save use `availableKinds`, which leaves out what the player cannot have yet.
@@ -51,6 +52,18 @@ This needs two settings on GitHub: *General → Default branch* set to `main`, a
 - A saved Journey is dropped if it is damaged or if the rules have changed since. New numbers, Villages, Improvements and fields of `Journey` are noticed on their own. When only the code of the rules changes, raise `RULES_VERSION` in `src/save.ts`.
 - On a screen, arrows or the gamepad's cross choose a button, Enter or A presses it, Escape or B goes back. `Screens.show`, in `src/ui/hud.ts`, does this for every screen; where going back makes sense, tell it what that means.
 - A rule that holds everywhere is tested once per Village: write it with `testEachVillage`, in `test/helpers.ts`.
+
+## How a Journey is heard
+
+Sound is made by code while the game runs, with no audio files ([ADR 0003](adr/0003-sound-is-generated-by-code.md)).
+
+- `src/sound/score.ts` is the Score: it decides what should be heard. Given the Journey, the events of the step and the listener (the centre of the screen and how wide the screen is), it returns the short sounds to start, each with its side, loudness and pitch, and the level of every continuous sound. It has no browser code, so `npm test` checks it.
+- `src/sound/instruments.ts` has the Instruments: they make what the Score describes, with the browser's Web Audio and nothing else. No rule of the game lives there, only how each sound is made.
+- Sound reads the Journey and never changes it: it never calls the rules and never draws from the Journey's seed. What varies from one sound to the next comes from a chance of the Score's own. A test plays a whole Journey with and without the Score and checks that both end the same.
+- Every sound is named once, in `SHORT_SOUNDS` or `CONTINUOUS_SOUNDS` in the Score. A new one needs its name there, how it is made in `SHORT` or `CONTINUOUS` in the Instruments (the type check says so if it is missing), and, for a short one, the event that starts it in `SOUND_OF`.
+- Every kind of event either starts a sound or is in `SILENT_EVENTS`, in the Score; a test checks it. Giving a sound to an event means taking it off that list.
+- A sound is heard from the side of the screen where it happens, and fainter with distance, down to nothing about one screen beyond the edge. The curve is at the top of the Score.
+- Browsers allow sound only after a press, so it starts with the player's first one, on the title screen or on the screen that offers to resume a Journey. Where the browser gives no sound the game plays on in silence.
 
 ## How a frame is drawn
 

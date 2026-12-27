@@ -156,6 +156,8 @@ export class Scene {
   }
 
   get size(): string { return `${this.canvas.width}x${this.canvas.height}`; }
+  /** The centre of the screen along the Road and how much of the Road the screen shows: where the game is heard from. */
+  get listener(): { x: number; width: number } { return { x: this.camX, width: this.view.w }; }
 
   // ---------------------------------------------------------------- what just happened
 

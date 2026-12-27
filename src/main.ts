@@ -7,8 +7,10 @@ import { DT } from './sim/config.ts';
 import { FOLLOWER_KINDS } from './sim/followers.ts';
 import { IMPROVEMENT_IDS, type ImprovementId } from './sim/improvements.ts';
 import { createJourney, step } from './sim/journey.ts';
-import { NO_INPUT, type FollowerKind, type Input, type Journey } from './sim/types.ts';
+import { NO_INPUT, type FollowerKind, type GameEvent, type Input, type Journey } from './sim/types.ts';
 import { VILLAGES } from './sim/villages.ts';
+import { Speakers } from './sound/instruments.ts';
+import { Score } from './sound/score.ts';
 import { Controls } from './ui/controls.ts';
 import { Hud, Screens } from './ui/hud.ts';
 
@@ -32,6 +34,7 @@ let trialCompanion: FollowerKind | undefined; // the Companion of such a trial
 let speed = 1;
 
 const controls = new Controls(touchLayer), hud = new Hud(), screens = new Screens();
+const score = new Score(), speakers = new Speakers();
 const scene = await start();
 
 async function start(): Promise<Scene> {
@@ -136,7 +139,7 @@ function resume(): void {
 }
 
 controls.onPause = () => (screens.open ? screens.steer('back') : pause());
-controls.onMenu = (command) => screens.steer(command);
+controls.onMenu = (command) => { speakers.start(); screens.steer(command); }; // a gamepad's press comes this way only
 controls.onTouch = () => {
   if (touch) return;
   touch = true;
@@ -144,6 +147,8 @@ controls.onTouch = () => {
   showControls();
 };
 document.querySelector<HTMLElement>('#pause')!.onclick = pause;
+// Browsers allow sound only after a press: the first one starts it, on the title screen or on the one that offers to resume a Journey.
+for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click'] as const) addEventListener(type, () => speakers.start(), { capture: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 addEventListener('resize', () => scene.resize());
 
@@ -151,6 +156,7 @@ function advance(input: Input): void {
   step(journey, input);
   scene.react(journey, journey.events);
   hud.react(journey, journey.events);
+  listen(journey.events);
   if (journey.outcome !== 'travelling' || journey.events.some((e) => e.type === 'dawn')) keepJourney();
   if (journey.outcome !== 'travelling' && mode === 'playing') {
     mode = 'ending';
@@ -163,6 +169,9 @@ function advance(input: Input): void {
     showControls();
   }
 }
+
+/** Sound reads the Journey as drawing does, and never changes it. */
+function listen(events: readonly GameEvent[]): void { speakers.play(score.read(journey, events, scene.listener)); }
 
 let last = 0, owed = 0, forecastIn = 0;
 function frame(now: number): void {
@@ -187,6 +196,7 @@ function frame(now: number): void {
   forecastIn -= elapsed;
   if (forecastIn <= 0) { forecastIn = 0.2; ahead = forecast(journey); }
   scene.draw(journey, ahead, mode === 'paused' ? 0 : elapsed);
+  if (mode !== 'playing') listen([]); // nothing happens, but the wind goes on
   hud.update(journey, ahead, elapsed);
   watchSpeed(elapsed);
 }
@@ -221,5 +231,5 @@ if (import.meta.env.DEV) {
   else if (chosen) begin();
   for (let t = Number(options.get('skip') ?? 0); t > 0 && isPlaying(); t -= DT) advance(player ? player(journey) : NO_INPUT);
   if (options.has('skip')) scene.reset(journey);
-  Object.assign(window, { game: { get journey() { return journey; }, get mode() { return mode; }, scene, begin } });
+  Object.assign(window, { game: { get journey() { return journey; }, get mode() { return mode; }, scene, speakers, begin } });
 }
