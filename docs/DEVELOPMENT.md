@@ -36,7 +36,7 @@ This needs two settings on GitHub: *General → Default branch* set to `main`, a
 | `src/sound/` | Makes a Journey heard. Reads the simulation, never changes it |
 | `src/art/` | The pictures, made by `tools/art/`. Do not edit them by hand |
 | `src/ui/` | Controls (keyboard, touch, gamepad), HUD and screens |
-| `src/save.ts` | Keeps the Campaign, the Journey in progress and whether sound is on in the browser |
+| `src/save.ts` | Keeps the Campaign, the Journey in progress and the player's sound settings in the browser |
 | `tools/` | Scripted players and the balance report |
 | `tools/sound/` | The sound test page and the command that measures the sounds |
 | `tools/art/` | Models of everything that is drawn, as Python scripts for Blender |
@@ -52,7 +52,7 @@ This needs two settings on GitHub: *General → Default branch* set to `main`, a
 - Whatever a save contains, the game starts: results, Improvements and a Companion that make no sense are dropped, and if the browser refuses to save, the Campaign screen says so.
 - The Journey in progress is saved apart from the Campaign, when it starts and at every dawn, and is dropped when it ends or is given up. It is saved whole, so anything added to `Journey` must survive `JSON.stringify`: no `Map`, no `Infinity`, no object that is reached from two places and changed later. If the browser refuses to save only the Journey, a message says so during play; if it refuses everything, the Campaign screen does.
 - A saved Journey is dropped if it is damaged or if the rules have changed since. New numbers, Villages, Improvements and fields of `Journey` are noticed on their own. When only the code of the rules changes, raise `RULES_VERSION` in `src/save.ts`.
-- On a screen, arrows or the gamepad's cross choose a button, Enter or A presses it, Escape or B goes back. `Screens.show`, in `src/ui/hud.ts`, does this for every screen; where going back makes sense, tell it what that means.
+- On a screen, arrows or the gamepad's cross choose a button, Enter or A presses it, Escape or B goes back; on a slider, left and right move it. `Screens.show`, in `src/ui/hud.ts`, does this for every screen; where going back makes sense, tell it what that means.
 - A rule that holds everywhere is tested once per Village: write it with `testEachVillage`, in `test/helpers.ts`.
 
 ## How a Journey is heard
@@ -79,7 +79,7 @@ The wind and the refill of the Torch are made by code while the game runs; the t
 - A whole Journey is heard only while it is played out, the seconds of its ending included. Under every screen, the pause included, only its wind goes on, at half its strength (`onScreen`, in the Score, and `UNDER_SCREENS`); while the page is hidden the game plays `silence()`. `listen`, in `src/main.ts`, chooses among the three, and cuts the short sounds of the Journey still going when it stops being heard.
 - The answers of the screens are the short sounds in `SCREEN_SOUNDS`: moving to another button, pressing one, going back, buying an Improvement and not having the Fire for it. They come from the centre and are kept quiet. `Screens`, in `src/ui/hud.ts`, reports them from the few places where keyboard, gamepad and touch all end up, so a new screen has them at once. A button is heard as a press; what it does can return another sound instead.
 - An Improvement that costs too much can still be reached and pressed, so that the refusal is heard: it is `aria-disabled`, not `disabled`.
-- The player turns sound on or off on the title screen, on the one that offers to resume a Journey and on pause. It is `on` in the Score, which gives only `silence()` when it is off. `SoundSave`, in `src/save.ts`, keeps it apart from the Campaign and the Journey, so erasing the Campaign leaves it as it is. If the browser refuses to keep it, it holds until the page is closed, and sound is on the next time.
+- The player decides about the sounds and the Music each on its own, as a switch and a volume (`src/sound/settings.ts`). The switches are `on` in the Score, which leaves out what is off; the volumes are the two channels of the Instruments (`mix`), apart from how loud the Score wants each sound. Both are on the Sound screen, reached from pause and from both title screens, and the switches are also beside the button for pause; all of them end up in `changeSound`, in `src/main.ts`. While that screen is open the Music of the Journey is heard, to choose its volume by ear. `SoundSave`, in `src/save.ts`, keeps it all apart from the Campaign and the Journey, so erasing the Campaign leaves it as it is. If the browser refuses to keep it, it holds until the page is closed.
 - Browsers allow sound only after a press, so it starts with the player's first one, on the title screen or on the screen that offers to resume a Journey: that press itself may not be heard. Where the browser gives no sound, or its sound fails, the game plays on in silence.
 
 ### Judging a sound

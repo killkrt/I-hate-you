@@ -11,11 +11,11 @@ const KEYS: Record<string, Hold> = {
 const PAD: Record<number, Hold> = { 0: 'action', 2: 'strike', 1: 'burst', 3: 'throw', 14: 'left', 15: 'right' };
 
 /** What the same controls do while a screen is open. */
-export type MenuCommand = 'previous' | 'next' | 'press' | 'back';
+export type MenuCommand = 'left' | 'right' | 'up' | 'down' | 'press' | 'back';
 // Enter and Space are missing because the browser already presses the chosen button with them.
 const MENU_KEYS: Record<string, MenuCommand> = {
-  ArrowLeft: 'previous', ArrowUp: 'previous', KeyA: 'previous', KeyW: 'previous',
-  ArrowRight: 'next', ArrowDown: 'next', KeyD: 'next', KeyS: 'next',
+  ArrowLeft: 'left', ArrowUp: 'up', KeyA: 'left', KeyW: 'up',
+  ArrowRight: 'right', ArrowDown: 'down', KeyD: 'right', KeyS: 'down',
 };
 
 /** One control scheme for keyboard, touch and gamepad. */
@@ -40,6 +40,7 @@ export class Controls {
       // a key kept down must not press one screen after another
       if (e.repeat && e.target instanceof HTMLButtonElement && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space')) { e.preventDefault(); return; }
       const command = MENU_KEYS[e.code];
+      if (command && e.target instanceof HTMLInputElement) e.preventDefault(); // the browser would move a slider by itself too
       if (command && !e.repeat) this.onMenu(command);
       const hold = KEYS[e.code];
       if (!hold || (e.target instanceof HTMLButtonElement && e.code === 'Space')) return;
@@ -113,12 +114,12 @@ export class Controls {
       for (const [index, hold] of Object.entries(PAD)) if (pad.buttons[Number(index)]?.pressed) holds.add(hold);
       if (pad.axes[0] < -0.4) holds.add('left');
       if (pad.axes[0] > 0.4) holds.add('right');
-      if (pad.axes[1] < -0.4 || pad.buttons[12]?.pressed) menu.add('previous');
-      if (pad.axes[1] > 0.4 || pad.buttons[13]?.pressed) menu.add('next');
+      if (pad.axes[1] < -0.4 || pad.buttons[12]?.pressed) menu.add('up');
+      if (pad.axes[1] > 0.4 || pad.buttons[13]?.pressed) menu.add('down');
       start ||= !!pad.buttons[9]?.pressed;
     }
-    if (holds.has('left')) menu.add('previous');
-    if (holds.has('right')) menu.add('next');
+    if (holds.has('left')) menu.add('left');
+    if (holds.has('right')) menu.add('right');
     if (holds.has('action')) menu.add('press');
     if (holds.has('burst')) menu.add('back');
     const pressed = [...menu].filter((command) => !this.padMenu.has(command));

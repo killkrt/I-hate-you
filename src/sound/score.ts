@@ -5,6 +5,7 @@ import { torchSize } from '../sim/improvements.ts';
 import { clamp, lerp } from '../sim/math.ts';
 import type { GameEvent, Journey, ShadeKind, Side } from '../sim/types.ts';
 import { soundOf, type Wind } from './places.ts';
+import type { Channel } from './settings.ts';
 
 // The Score decides what should be heard. It reads the Journey and never changes
 // it, never calls a rule that does and never draws from the Journey's seed. No
@@ -145,6 +146,10 @@ const BACK_IN = 1.5; // seconds a rank would take to come back from silence, onc
 const UNDER_SCREENS = { share: 0.5, least: 0.1 }; // how much of the Journey's wind goes on under a screen, and the least of it: it is heard even if the Journey was paused in the hush of nightfall
 const BREAKS_AT = 0.5; // how broken a fire is as soon as it falls below its warning; it is wholly so when nothing is left
 
+const BEAT = { from: 0.3, full: 0.75, byDay: 0.75, shades: 2 }; // how dark it is when the beat of the Music begins to come in and when it is all there; how much of it Shades bring by Day, and how strong they must be for that
+const THREAT = { many: 7.5, fallOff: 1 }; // the strength of the Shades nearby at which the Music is nearly two thirds of the way to its fullest, and how fast one counts less with distance
+const MUFFLED = { atWarning: 0.35, belowShare: 0.6 }; // how muffled the Music is when the Torch reaches its warning, and the share of a full Torch below which it begins to be
+
 /** One short sound to start. */
 export interface Cue {
   sound: ShortSound;
@@ -163,28 +168,41 @@ export interface Tone {
   near: number; // from 0, so far that it is dull, to 1, close and clear
 }
 
+/** How the Music is now: every number is from 0 to 1. */
+export interface Mood {
+  level: number; // 0 when there is no Music
+  night: number; // from the harmony of the Day to that of the Night
+  beat: number; // from only atmosphere to a full beat
+  threat: number; // how many blows there are, and how loud and bright what moves with them is
+  warmth: number; // from one cold note to a full, warm chord
+  muffle: number; // from open to almost nothing left
+}
+
 /** What should be heard now. */
 export interface Heard {
   cues: Cue[];
   dropped: readonly Cue[]; // short sounds started before, to be stopped to make room
   tones: Record<ContinuousSound, Tone>;
   shares: Record<Rank, number>; // how much of each rank is heard, from 0 to 1: less while something more important plays
+  music: Mood;
 }
 
 const ALL: Heard['shares'] = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 }; // nothing is turned down
 
 export const SILENT: Tone = { level: 0, side: 0, body: 0, broken: 0, pace: 1, near: 1 };
 
-/** Nothing to hear: for a hidden page and for when sound is off. */
+export const NO_MUSIC: Mood = { level: 0, night: 0, beat: 0, threat: 0, warmth: 0, muffle: 0 };
+
+/** Nothing to hear: for a hidden page and for when sounds and Music are off. */
 export function silence(): Heard {
-  return { cues: [], dropped: [], shares: ALL, tones: Object.fromEntries(CONTINUOUS_SOUNDS.map((sound) => [sound, SILENT])) as Heard['tones'] };
+  return { cues: [], dropped: [], shares: ALL, music: NO_MUSIC, tones: Object.fromEntries(CONTINUOUS_SOUNDS.map((sound) => [sound, SILENT])) as Heard['tones'] };
 }
 
 /** A short sound that was started, and the seconds until it ends. */
 interface Playing { cue: Cue; left: number }
 
 export class Score {
-  on = true; // whether the player wants sound
+  readonly on: Record<Channel, boolean> = { sounds: true, music: true }; // what the player wants to hear
   private readonly chance: () => number;
   private readonly waits: Partial<Record<ChanceSound, number>> = {}; // seconds of the Journey until each is heard again
   private time = 0; // of the Journey, when it was last read
@@ -200,7 +218,8 @@ export class Score {
   constructor(chance: () => number = Math.random) { this.chance = chance; }
 
   read(j: Journey, events: readonly GameEvent[], listener: Listener): Heard {
-    if (!this.on) return silence();
+    const music = this.on.music ? mood(j, listener) : NO_MUSIC;
+    if (!this.on.sounds) return { ...silence(), music };
     const started: Cue[] = [];
     events.forEach((event, i) => {
       const sound = soundFor(event), x = placeOf(event, j, listener);
@@ -226,7 +245,7 @@ export class Score {
     };
     const { room, dropped } = this.makeRoom(cues, passed);
     this.shares = j.outcome === 'travelling' ? this.turnDown(tones, passed) : ALL; // an ending is heard whole
-    return { cues: room, dropped, tones, shares: this.shares };
+    return { cues: room, dropped, tones, shares: this.shares, music };
   }
 
   /** Lets the short sounds under way go on, and starts the new ones. Beyond the limit the least important are dropped, then the faintest, which are the farthest, then the oldest. */
@@ -257,11 +276,12 @@ export class Score {
   }
 
 
-  /** What is heard on any screen, the pause included: nothing of the Journey behind it but its wind, quietly. */
-  onScreen(j: Journey): Heard {
+  /** What is heard on any screen, the pause included: nothing of the Journey behind it but its wind, quietly. With a listener, its Music goes on too: for the screen where the player chooses how loud it is. */
+  onScreen(j: Journey, listener?: Listener): Heard {
     this.forget();
     const heard = silence();
-    if (!this.on) return heard;
+    if (listener && this.on.music) heard.music = mood(j, listener);
+    if (!this.on.sounds) return heard;
     const outside = wind(j);
     heard.tones.wind = { ...outside, level: Math.max(UNDER_SCREENS.least, UNDER_SCREENS.share * outside.level) };
     return heard;
@@ -269,7 +289,7 @@ export class Score {
 
   /** What answers the player on a screen, always from the centre. */
   answer(sound: ScreenSound): Cue[] {
-    return this.on ? [{ sound, side: 0, loudness: 1, pitch: this.vary(1) }] : [];
+    return this.on.sounds ? [{ sound, side: 0, loudness: 1, pitch: this.vary(1) }] : [];
   }
 
   /** One of the sounds no event starts, heard now from this place, as it is in this Village: nothing at Night, if it is only heard by Day. */
@@ -320,6 +340,25 @@ export class Score {
   }
 
   private vary(usualPitch: number): number { return usualPitch * (1 + (this.chance() * 2 - 1) * PITCH_SPREAD); }
+}
+
+/** What the Music follows: the time of day, the Shades nearby, the Torch and the Load. A beat comes in through dusk, goes on all Night and is gone soon after dawn; Shades met by Day bring one too, softer. */
+function mood(j: Journey, listener: Listener): Mood {
+  if (j.outcome !== 'travelling') return NO_MUSIC;
+  const night = darkness(j), strength = j.shades.reduce((sum, s) => sum + (s.hp > 0 ? CFG.SHADES[s.kind].weight * loudnessAt(s.x, listener, THREAT.fallOff) : 0), 0);
+  return {
+    level: 1, night, warmth: weight(j), muffle: muffled(j),
+    beat: Math.max(ramp(night, BEAT.from, BEAT.full), BEAT.byDay * ramp(strength, 0, BEAT.shades)),
+    threat: 1 - Math.exp(-strength / THREAT.many), // the first Shades change it most
+  };
+}
+
+/** How much the Music is muffled by a Torch that burns down: a hint before its warning, then quickly, and wholly while the Bearer is fallen. */
+function muffled(j: Journey): number {
+  const { torch, fallen } = j.bearer;
+  if (fallen > 0) return 1;
+  if (torch < LOW_TORCH) return lerp(1, MUFFLED.atWarning, torch / LOW_TORCH);
+  return MUFFLED.atWarning * (1 - ramp(torch, LOW_TORCH, torchSize(j) * MUFFLED.belowShare));
 }
 
 const isOfScreens = (sound: ShortSound): sound is ScreenSound => (SCREEN_SOUNDS as readonly ShortSound[]).includes(sound);

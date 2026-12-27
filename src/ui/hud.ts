@@ -8,6 +8,7 @@ import { inLight } from '../sim/light.ts';
 import { groundAt, heightAt } from '../sim/road.ts';
 import type { ActionTarget, FollowerKind, GameEvent, Journey, LossCause } from '../sim/types.ts';
 import type { ScreenSound } from '../sound/score.ts';
+import { CHANNELS, VOLUME, type Channel, type SoundSettings } from '../sound/settings.ts';
 import type { MenuCommand } from './controls.ts';
 
 const $ = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
@@ -30,8 +31,21 @@ export class Hud {
   private readonly prompt = $('#prompt');
   private readonly act = $('#act');
   private readonly actLabel = $('#act em');
+  private readonly switches = [...document.querySelectorAll<HTMLButtonElement>('#hud [data-channel]')];
   private messageTime = 0;
   private roadTime = 0;
+
+  /** The buttons beside the one for pause turn the sounds and the Music on and off. */
+  onSwitch(flip: (channel: Channel) => void): void {
+    for (const button of this.switches) button.onclick = () => {
+      button.blur(); // or Space, which acts, would press it again
+      flip(button.dataset.channel as Channel);
+    };
+  }
+
+  showSwitches(settings: SoundSettings): void {
+    for (const button of this.switches) button.setAttribute('aria-pressed', String(settings[button.dataset.channel as Channel].on));
+  }
 
   say(text: string, seconds = 3): void {
     this.message.textContent = text;
@@ -159,21 +173,24 @@ export interface CampaignActions {
   erase: () => void;
 }
 
-/** The player's one control over sound. */
-export interface SoundSwitch {
-  readonly on: boolean;
-  flip: () => void;
+const CHANNEL: Record<Channel, string> = { sounds: 'Sounds', music: 'Music' };
+
+/** What the player can decide about sounds and Music. */
+export interface SoundControl {
+  readonly settings: SoundSettings;
+  change: (channel: Channel, to: Partial<SoundSettings[Channel]>) => void;
 }
 
 export class Screens {
   private readonly root = $('#screen');
-  private readonly sound: SoundSwitch;
+  private readonly control: SoundControl;
   private readonly answer: (sound: ScreenSound) => void;
   private onBack: (() => void) | null = null;
+  tuning = false; // whether the player is choosing how loud everything is: the Music has to be heard meanwhile
 
   /** `answer` has what the player does on a screen heard. Keyboard, gamepad and touch all end up in the same few places here, so they sound the same. */
-  constructor(sound: SoundSwitch, answer: (sound: ScreenSound) => void) {
-    this.sound = sound;
+  constructor(control: SoundControl, answer: (sound: ScreenSound) => void) {
+    this.control = control;
     this.answer = answer;
     let tabbed = false; // Tab moves between buttons too, but the browser does it
     addEventListener('keydown', (e) => { tabbed = e.code === 'Tab'; }, { capture: true });
@@ -181,19 +198,24 @@ export class Screens {
   }
 
   get open(): boolean { return this.root.classList.contains('on'); }
-  hide(): void { this.root.classList.remove('on'); this.root.replaceChildren(); this.onBack = null; }
+  hide(): void { this.root.classList.remove('on'); this.root.replaceChildren(); this.onBack = null; this.tuning = false; }
 
   /** What keyboard and gamepad do here; a mouse or a finger goes straight to the buttons. */
   steer(command: MenuCommand): void {
     if (!this.open) return;
     if (command === 'back') { if (this.onBack) { this.onBack(); this.answer('menuBack'); } return; }
-    const buttons = [...this.root.querySelectorAll<HTMLButtonElement>('button:enabled')];
-    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const stops = [...this.root.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button:enabled, input')];
+    const at = stops.indexOf(document.activeElement as HTMLButtonElement), here = stops[at], forward = command === 'right' || command === 'down';
     this.root.classList.add('steered');
-    if (at >= 0 && command === 'press') { buttons[at].click(); return; }
-    const to = at < 0 ? 0 : Math.min(buttons.length - 1, Math.max(0, at + (command === 'next' ? 1 : -1)));
-    if (to === at || !buttons[to]) return; // already at the end
-    buttons[to].focus();
+    if (here && command === 'press') { here.click(); return; }
+    if (here instanceof HTMLInputElement && (command === 'left' || command === 'right')) { // a slider
+      if (forward) here.stepUp(); else here.stepDown();
+      here.dispatchEvent(new Event('input'));
+      return;
+    }
+    const to = at < 0 ? 0 : Math.min(stops.length - 1, Math.max(0, at + (forward ? 1 : -1)));
+    if (to === at || !stops[to]) return; // already at the end
+    stops[to].focus();
     this.answer('menuMove');
   }
 
@@ -202,6 +224,7 @@ export class Screens {
     const bar = this.root.querySelector('.actions')!;
     for (const [label, run] of actions) this.addButton(bar, label, run);
     this.onBack = onBack;
+    this.tuning = false;
     this.root.classList.add('on');
     bar.querySelector('button')?.focus({ preventScroll: true });
   }
@@ -214,11 +237,39 @@ export class Screens {
     return button;
   }
 
-  /** Last among the buttons of this screen. Pressing it changes only its words, so the player stays on it. */
-  private addSoundButton(): void {
-    const label = (): string => `Sound: ${this.sound.on ? 'on' : 'off'}`;
-    const button = this.addButton(this.root.querySelector('.actions')!, label(), () => { this.sound.flip(); button.textContent = label(); });
-    button.classList.add('quiet');
+  /** After the first button of this screen, the ones the player needs less often. */
+  private addMore(actions: Action[]): void {
+    const more = document.createElement('div');
+    more.className = 'more';
+    for (const [label, run] of actions) this.addButton(more, label, run);
+    this.root.querySelector('.actions')!.after(more);
+  }
+
+  /** The sounds and the Music, each with a switch and a volume. A volume that is changed is heard at once, so moving it turns its channel on. */
+  sound(back: () => void): void {
+    this.show('<h1>Sound</h1><div class="channels"></div>', [['Back', back]], back);
+    this.tuning = true;
+    const rows = this.root.querySelector('.channels')!, { least, most, step } = VOLUME;
+    for (const channel of CHANNELS) {
+      const { settings, change } = this.control, slider = document.createElement('input'), value = document.createElement('output');
+      const button = this.addButton(rows, '', () => { change(channel, { on: !settings[channel].on }); show(); });
+      const show = (): void => {
+        const { on, volume } = settings[channel];
+        button.textContent = `${CHANNEL[channel]}: ${on ? 'on' : 'off'}`;
+        value.textContent = `${Math.round(volume * 100)}%`;
+        slider.value = String(volume);
+        slider.classList.toggle('off', !on);
+      };
+      Object.assign(slider, { type: 'range', min: String(least), max: String(most), step: String(step) });
+      slider.setAttribute('aria-label', `${CHANNEL[channel]} volume`);
+      slider.oninput = () => {
+        change(channel, { on: true, volume: Number(slider.value) });
+        show();
+        if (channel === 'sounds') this.answer('menuMove'); // to be heard at its new volume; the Music is there already
+      };
+      rows.append(slider, value);
+      show();
+    }
   }
 
   /** The harmless answer comes first, and is also what going back means. */
@@ -260,21 +311,22 @@ export class Screens {
     start?.focus({ preventScroll: true });
   }
 
-  title(touch: boolean, begin: () => void): void {
+  title(touch: boolean, begin: () => void, sound: () => void): void {
     this.show(`<h1>I Hate You</h1><p>Bring the Fire to the Village. Whatever you spend never arrives.</p>${touch ? '' : keys()}`, [['Begin', begin]]);
-    this.addSoundButton();
+    this.addMore([['Sound', sound]]);
   }
 
   /** In place of the title, when the game was closed during a Journey. */
-  interrupted(j: Journey, resume: () => void, leave: () => void): void {
+  interrupted(j: Journey, resume: () => void, leave: () => void, sound: () => void): void {
     this.show(`<h1>I Hate You</h1><p>Your Journey to ${j.village.name} is not over. It goes on from the ${j.day === 1 ? 'start' : `dawn of Day ${j.day}`}.</p>`,
-      [['Continue', resume], ['The Campaign', leave]]);
-    this.addSoundButton();
+      [['Continue', resume]]);
+    this.addMore([['Sound', sound], ['The Campaign', leave]]);
   }
 
-  pause(touch: boolean, resume: () => void, restart: () => void, leave: () => void): void {
-    this.show(`<h1>Paused</h1>${touch ? '' : keys()}`, [['Resume', resume], ['Start over', restart], ['Leave', leave]], resume);
-    this.addSoundButton();
+  pause(touch: boolean, on: { resume: () => void; sound: () => void; restart: () => void; leave: () => void }): void {
+    this.show('<h1>Paused</h1>', [['Resume', on.resume]], on.resume);
+    this.addMore([['Sound', on.sound], ['Start over', on.restart], ['Leave', on.leave]]);
+    if (!touch) this.root.firstElementChild!.insertAdjacentHTML('beforeend', keys());
   }
 
   end(j: Journey, again: () => void, campaign: () => void): void {

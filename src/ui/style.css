@@ -31,6 +31,13 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: none; }
 #road { display: block; width: 100%; height: 34px; margin-top: 2px; }
 #pause { position: absolute; right: calc(var(--right) - 8px); top: 14px; width: 44px; height: 44px; background: none; border: 0; pointer-events: auto; display: flex; gap: 5px; align-items: center; justify-content: center; }
 #pause i { width: 5px; height: 18px; background: var(--pale); opacity: .8; }
+#hud [data-channel] { position: absolute; right: calc(var(--right) + 80px); top: 14px; width: 44px; height: 44px; padding: 10px; background: none; border: 0; pointer-events: auto; }
+#hud [data-channel=music] { right: calc(var(--right) + 36px); }
+#hud svg { display: block; width: 24px; height: 24px; fill: var(--pale); opacity: .8; filter: drop-shadow(0 1px 2px #000); }
+#hud svg .line { fill: none; stroke: var(--pale); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#hud .slash, #hud [aria-pressed=false] .wave { display: none; }
+#hud [aria-pressed=false] .slash { display: inline; }
+#hud [aria-pressed=false] svg { opacity: .45; }
 #message { position: absolute; left: 50%; top: 25%; transform: translateX(-50%); font-size: 25px; text-align: center; white-space: nowrap; opacity: 0; transition: opacity .4s; }
 #message.on { opacity: 1; }
 #prompt { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 6px 12px; background: rgb(9 9 10 / .74); border-radius: 4px; font-size: 20px; white-space: nowrap; overflow: hidden; }
@@ -70,8 +77,15 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: none; }
 #screen .dim { color: var(--dim); }
 #screen button { min-width: 170px; min-height: 48px; margin: 4px; padding: 10px 22px; background: var(--fire); color: #1a0f04; border: 0; border-radius: 8px; font: 700 20px/1.2 var(--title); letter-spacing: .04em; }
 #screen button:focus-visible, #screen.steered button:focus { outline: 3px solid var(--pale); outline-offset: 3px; }
-#screen .actions.quiet button, #screen .actions .quiet, #screen .villages button, #screen .improvements button { background: rgb(12 10 16 / .6); color: var(--pale); border: 1px solid rgb(255 255 255 / .3); }
-#screen .actions.quiet button, #screen .actions .quiet { font: 400 18px/1.2 var(--text); letter-spacing: 0; color: var(--dim); }
+#screen .actions.quiet button, #screen .more button, #screen .channels button, #screen .villages button, #screen .improvements button { background: rgb(12 10 16 / .6); color: var(--pale); border: 1px solid rgb(255 255 255 / .3); }
+#screen .actions.quiet button { font: 400 18px/1.2 var(--text); letter-spacing: 0; color: var(--dim); }
+#screen .more { margin-bottom: 14px; }
+#screen .channels { display: grid; grid-template-columns: auto minmax(120px, 260px) 3.2em; gap: 10px 16px; align-items: center; justify-content: center; margin: 14px 0; }
+#screen .channels button { margin: 0; }
+#screen .channels input { width: 100%; height: 48px; margin: 0; accent-color: var(--fire); touch-action: none; }
+#screen .channels input.off { opacity: .4; }
+#screen .channels output { text-align: right; }
+#screen input:focus-visible, #screen.steered input:focus { outline: 3px solid var(--pale); outline-offset: 3px; border-radius: 8px; }
 #screen .villages { display: grid; grid-template-columns: repeat(3, minmax(0, 230px)); gap: 12px; justify-content: center; margin: 0 0 14px; }
 #screen .villages button { min-width: 0; min-height: 96px; margin: 0; padding: 10px 12px; }
 #screen .villages strong { display: block; font-weight: 700; font-size: clamp(17px, 2.8vw, 22px); }
@@ -96,7 +110,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: none; }
 #screen .keys { display: grid; grid-template-columns: auto auto; gap: 2px 18px; justify-content: center; text-align: left; margin: 0 0 16px; }
 #turn { position: fixed; inset: 0; display: none; place-items: center; background: #000; font-size: 22px; }
 @media (orientation: portrait) and (pointer: coarse) { #turn { display: grid; } }
-@media (max-height: 420px) { body { font-size: 16px; } #fire, #journey { top: 10px; } #pause { top: 4px; } #phase, #prompt { font-size: 17px; } #torch i { width: 10px; height: 16px; } #message { font-size: 21px; } #load b { font-size: 28px; } #load span { font-size: 19px; } }
+@media (max-height: 420px) { body { font-size: 16px; } #fire, #journey { top: 10px; } #pause, #hud [data-channel] { top: 4px; } #phase, #prompt { font-size: 17px; } #torch i { width: 10px; height: 16px; } #message { font-size: 21px; } #load b { font-size: 28px; } #load span { font-size: 19px; } }
 /* A phone held sideways, or any window as low: the Villages, the Companion and all four Improvements stay in sight together */
 @media (max-height: 540px) {
   #screen { --gap: clamp(6px, 2vh, 14px); font-size: 16px; padding-top: 8px; padding-bottom: 8px; }

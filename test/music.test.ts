@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { CFG } from '../src/sim/config.ts';
+import { LOW_TORCH } from '../src/sim/fire.ts';
+import { spawnShade } from '../src/sim/shades.ts';
+import type { GameEvent, Journey } from '../src/sim/types.ts';
+import type { Village } from '../src/sim/villages.ts';
+import { BLOWS, makeMatter } from '../src/sound/matter.ts';
+import { NO_MUSIC, Score, silence, type Heard, type Mood } from '../src/sound/score.ts';
+import { emptyJourney, testEachVillage } from './helpers.ts';
+
+// How the Music follows a Journey, as the Score says it. That a Journey ends the same
+// whether or not the Score reads it is in sound.test.ts, for all that is heard.
+
+const SCREEN = 400; // world units from the left edge of the screen to the right one
+const moodOf = (j: Journey): Mood => new Score().read(j, [], { x: j.bearer.x, width: SCREEN }).music;
+
+/** A Journey at this moment of its second Day or Night, with nobody around. */
+function at(village: Village, phase: Journey['phase'], clock: number): Journey {
+  return Object.assign(emptyJourney(village), { phase, clock, day: 2 });
+}
+const midnight = (village: Village): Journey => at(village, 'night', CFG.NIGHT / 2);
+const midday = (village: Village): Journey => at(village, 'day', CFG.DAY / 2);
+
+testEachVillage('without Shades there is no beat by Day, and one all Night that comes in through dusk and is gone soon after dawn', (village) => {
+  for (let clock = 10; clock < CFG.DAY - 26; clock++) assert.equal(moodOf(at(village, 'day', clock)).beat, 0, `Day, ${clock} s`);
+  for (let clock = 0; clock <= CFG.NIGHT; clock++) assert.ok(moodOf(at(village, 'night', clock)).beat > 0.3, `Night, ${clock} s`);
+  let before = 0;
+  for (let clock = CFG.DAY - 26; clock <= CFG.DAY; clock++) {
+    const { beat } = moodOf(at(village, 'day', clock));
+    assert.ok(beat >= before, `dusk, ${clock} s`);
+    before = beat;
+  }
+  assert.ok(before > 0.3, 'it is there before Night falls');
+});
+
+testEachVillage('Shades met by Day bring a beat, softer than that of the Night', (village) => {
+  const j = midday(village);
+  for (let i = 0; i < 10; i++) spawnShade(j, 'brute', j.bearer.x + 20);
+  const { beat } = moodOf(j);
+  assert.ok(beat > 0 && beat < moodOf(midnight(village)).beat, String(beat));
+});
+
+testEachVillage('more Shades, or nearer ones, never make the Music calmer', (village) => {
+  const j = midnight(village);
+  let before = moodOf(j).threat;
+  assert.equal(before, 0);
+  for (const kind of ['prowler', 'thief', 'brute', 'lurker'] as const) for (const away of [500, -300, 150, -20]) {
+    spawnShade(j, kind, j.bearer.x + away);
+    const shade = j.shades.at(-1)!, far = moodOf(j).threat;
+    assert.ok(far > before, `${kind} at ${away}`);
+    shade.x = j.bearer.x + away / 2;
+    before = moodOf(j).threat;
+    assert.ok(before > far, `${kind} from ${away} to ${away / 2}`);
+  }
+  assert.ok(before <= 1);
+});
+
+testEachVillage('a Shade more than a screen beyond the edge, or a dead one, changes nothing', (village) => {
+  const j = midnight(village), alone = moodOf(j);
+  spawnShade(j, 'brute', j.bearer.x + SCREEN * 1.6);
+  assert.deepEqual(moodOf(j), alone);
+  spawnShade(j, 'brute', j.bearer.x + 20);
+  j.shades.at(-1)!.hp = 0;
+  assert.deepEqual(moodOf(j), alone);
+});
+
+testEachVillage('the Torch muffles the Music more as it burns down, not at all when full, wholly while the Bearer is fallen', (village) => {
+  for (const [improvements, size] of [[[], CFG.TORCH_MAX], [['torch'], CFG.TORCH_LARGER]] as const) {
+    const j = emptyJourney(village, 1, [...improvements]);
+    j.bearer.torch = size;
+    assert.equal(moodOf(j).muffle, 0);
+    let before = 0;
+    for (let torch = size; torch >= 0; torch -= 0.1) {
+      j.bearer.torch = torch;
+      const { muffle } = moodOf(j);
+      assert.ok(muffle >= before && muffle - before < 0.1, `${before} to ${muffle} at ${torch}`);
+      if (torch < LOW_TORCH) assert.ok(muffle > before, `below its warning, at ${torch}`);
+      before = muffle;
+    }
+    assert.ok(before > 0.9);
+    j.bearer.fallen = 1;
+    j.bearer.torch = CFG.FALL_TORCH;
+    assert.equal(moodOf(j).muffle, 1);
+    j.bearer.fallen = 0;
+    assert.ok(moodOf(j).muffle < 0.5, 'it opens again on rising');
+  }
+});
+
+testEachVillage('more Load is never colder', (village) => {
+  const j = midday(village);
+  let before = -1;
+  for (j.load = 0; j.load <= CFG.HEAVY_AT + 20; j.load++) {
+    const { warmth } = moodOf(j);
+    assert.ok(j.load > CFG.HEAVY_AT ? warmth === 1 : warmth > before, `${j.load}`);
+    before = warmth;
+  }
+});
+
+testEachVillage('there is Music only while the Journey goes on, and on no screen but the one where its volume is chosen', (village) => {
+  const j = midnight(village), score = new Score(), listener = { x: j.bearer.x, width: SCREEN };
+  const { music } = score.read(j, [], listener);
+  assert.ok(music.level > 0);
+  assert.deepEqual(score.onScreen(j).music, NO_MUSIC);
+  assert.deepEqual(score.onScreen(j, listener).music, music);
+  for (const outcome of ['arrived', 'lost'] as const) assert.deepEqual(score.read({ ...j, outcome }, [], listener).music, NO_MUSIC);
+});
+
+testEachVillage('Music off silences only the Music, sounds off only the sounds', (village) => {
+  const j = midnight(village), listener = { x: j.bearer.x, width: SCREEN }, strike: GameEvent = { type: 'strike', x: j.bearer.x, face: 1 };
+  const hear = (sounds: boolean, music: boolean): Heard => {
+    const score = new Score(() => 0.5);
+    Object.assign(score.on, { sounds, music });
+    return score.read(j, [strike], listener);
+  };
+  const both = hear(true, true);
+  assert.equal(both.cues.length, 1);
+  assert.deepEqual(hear(true, false), { ...both, music: NO_MUSIC });
+  assert.deepEqual(hear(false, true), { ...silence(), music: both.music });
+  assert.deepEqual(hear(false, false), silence());
+});
+
+test('what the Music is made of is made whole: no silence, no gap in the numbers, nothing above 1 in a blow', () => {
+  const matter = makeMatter(8000); // fewer samples than in the game, to be quick
+  const loudest = (samples: Float32Array): number => samples.reduce((most, sample) => Math.max(most, Math.abs(sample)), 0);
+  for (const blow of BLOWS) for (const take of matter.blows[blow]) assert.ok(Math.abs(loudest(take) - 0.95) < 0.05, blow);
+  for (const part of ['cloud', 'dust', 'hall'] as const) {
+    assert.equal(matter[part].length, 2, part);
+    for (const side of matter[part]) assert.ok(side.every(Number.isFinite) && loudest(side) > 0.01, part);
+  }
+});

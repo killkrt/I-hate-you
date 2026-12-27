@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CampaignSave, SoundSave } from '../src/save.ts';
+import { usualSettings, type SoundSettings } from '../src/sound/settings.ts';
 import { createCampaign, type Campaign } from '../src/sim/campaign.ts';
 import { FakeShelf } from './helpers.ts';
 
@@ -125,34 +126,42 @@ test('while the browser refuses to save, what this tab remembers is what counts'
   assert.deepEqual(save.latest(lit(16)), lit(16));
 });
 
-// ---------------------------------------------------------------- sound on or off
+// ---------------------------------------------------------------- sounds and Music
 
-test('sound is on until the player turns it off', () => {
-  assert.equal(new SoundSave(() => new FakeShelf()).load(), true);
+const chosen: SoundSettings = { sounds: { on: false, volume: 0.3 }, music: { on: true, volume: 0.7 } };
+
+test('sounds and Music are on, at full volume, until the player decides otherwise', () => {
+  assert.deepEqual(new SoundSave(() => new FakeShelf()).load(), usualSettings());
 });
 
-test('sound on or off is still as the player left it after closing the page', () => {
-  const shelf = new FakeShelf();
-  for (const on of [false, true]) {
-    new SoundSave(() => shelf).store(on);
-    assert.equal(new SoundSave(() => shelf).load(), on);
-  }
-});
-
-test('erasing the Campaign does not turn the sound back on', () => {
+test('sounds and Music are still as the player left them after closing the page, and after erasing the Campaign', () => {
   const shelf = shelfWith('{"best":{"ashford":16}}');
-  new SoundSave(() => shelf).store(false);
+  new SoundSave(() => shelf).store(chosen);
+  assert.deepEqual(new SoundSave(() => shelf).load(), chosen);
   new CampaignSave(() => shelf).store(createCampaign()); // this is all that erasing does
-  assert.equal(new SoundSave(() => shelf).load(), false);
+  assert.deepEqual(new SoundSave(() => shelf).load(), chosen);
 });
 
-test('where the browser refuses to keep the setting, or has a damaged one, the game plays on with sound on', () => {
+test('who had turned the sound off before there was a Music finds silence again', () => {
+  const shelf = new FakeShelf();
+  shelf.texts.set('i-hate-you.sound', 'off');
+  const { sounds, music } = new SoundSave(() => shelf).load();
+  assert.deepEqual([sounds.on, music.on], [false, false]);
+  shelf.texts.set('i-hate-you.sound', 'on');
+  assert.deepEqual(new SoundSave(() => shelf).load(), usualSettings());
+});
+
+test('where the browser refuses to keep the settings, or has damaged ones, what makes no sense is as usual', () => {
   const full = new FakeShelf(), damaged = new FakeShelf();
   full.full = true;
-  damaged.texts.set('i-hate-you.sound', 'perhaps');
   for (const shelf of [() => full, (): never => { throw new DOMException('no', 'SecurityError'); }]) {
-    new SoundSave(shelf).store(false);
-    assert.equal(new SoundSave(shelf).load(), true);
+    new SoundSave(shelf).store(chosen);
+    assert.deepEqual(new SoundSave(shelf).load(), usualSettings());
   }
-  assert.equal(new SoundSave(() => damaged).load(), true);
+  for (const text of ['perhaps', '3', 'null', '[]', '{"sounds":null,"music":{"on":"no","volume":7}}', '{"music":{"volume":0}}']) {
+    damaged.texts.set('i-hate-you.sound', text);
+    assert.deepEqual(new SoundSave(() => damaged).load(), usualSettings(), text);
+  }
+  damaged.texts.set('i-hate-you.sound', '{"sounds":{"on":false},"music":{"volume":0.4}}');
+  assert.deepEqual(new SoundSave(() => damaged).load(), { sounds: { on: false, volume: 1 }, music: { on: true, volume: 0.4 } }, 'what makes sense is kept');
 });

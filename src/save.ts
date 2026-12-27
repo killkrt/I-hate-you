@@ -5,6 +5,7 @@ import { IMPROVEMENT_IDS } from './sim/improvements.ts';
 import { createJourney } from './sim/journey.ts';
 import type { Journey } from './sim/types.ts';
 import { VILLAGES } from './sim/villages.ts';
+import { CHANNELS, usualSettings, VOLUME, type SoundSettings } from './sound/settings.ts';
 
 const CAMPAIGN_KEY = 'i-hate-you.campaign';
 const JOURNEY_KEY = 'i-hate-you.journey';
@@ -97,19 +98,31 @@ export class JourneySave {
   }
 }
 
-/** Keeps whether sound is on, apart from the Campaign and the Journey, so that erasing them never turns it back on. */
+/** Keeps what the player decided about sounds and Music, apart from the Campaign and the Journey, so that erasing them never changes it. */
 export class SoundSave {
   private readonly shelf: () => Shelf;
 
   constructor(shelf: () => Shelf) { this.shelf = shelf; }
 
-  /** On, unless the player turned it off. */
-  load(): boolean {
-    try { return this.shelf().getItem(SOUND_KEY) !== 'off'; } catch { return true; }
+  /** What makes no sense is as usual: on, at full volume. */
+  load(): SoundSettings {
+    const settings = usualSettings();
+    let saved: Partial<Record<string, { on?: unknown; volume?: unknown } | null>> | null = null;
+    try {
+      const text = this.shelf().getItem(SOUND_KEY);
+      if (text === 'off') for (const channel of CHANNELS) settings[channel].on = false; // from before there was a Music: it meant silence
+      else saved = JSON.parse(text ?? 'null');
+    } catch { /* damaged, or refused */ }
+    for (const channel of CHANNELS) {
+      const { on, volume } = saved?.[channel] ?? {};
+      if (typeof on === 'boolean') settings[channel].on = on;
+      if (typeof volume === 'number' && volume >= VOLUME.least && volume <= VOLUME.most) settings[channel].volume = volume;
+    }
+    return settings;
   }
 
-  store(on: boolean): void {
-    try { this.shelf().setItem(SOUND_KEY, on ? 'on' : 'off'); } catch { /* it holds until the page is closed */ }
+  store(settings: SoundSettings): void {
+    try { this.shelf().setItem(SOUND_KEY, JSON.stringify(settings)); } catch { /* it holds until the page is closed */ }
   }
 }
 

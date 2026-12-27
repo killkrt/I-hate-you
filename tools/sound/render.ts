@@ -1,5 +1,6 @@
 import { VILLAGE_IDS } from '../../src/sim/campaign.ts';
 import { DT } from '../../src/sim/config.ts';
+import { randomFrom } from '../../src/sim/math.ts';
 import { Instruments, UNBENT } from '../../src/sound/instruments.ts';
 import { lastsFor, silence, SILENT, type ContinuousSound, type Heard, type ShortSound } from '../../src/sound/score.ts';
 import { judge, judgeCrowd, notMade, secondsToMake, type Recording, type Verdict } from './measures.ts';
@@ -49,7 +50,7 @@ function part(heard: Heard, only: boolean, sound: ShortSound, over?: ContinuousS
 /** What the Score describes, made from its first moment for some seconds without being played: always the same, or, from a list, what it says at every step of a Journey. */
 async function make(heard: Heard | readonly Heard[], seconds: number): Promise<Recording> {
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE);
-  const instruments = new Instruments(ctx);
+  const instruments = new Instruments(ctx, randomFrom(1)); // the Music is the same at every run
   await instruments.ready;
   const [first, ...next] = Array.isArray(heard) ? heard as readonly Heard[] : [heard as Heard];
   instruments.play(first);

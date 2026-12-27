@@ -11,6 +11,7 @@ import { NO_INPUT, type FollowerKind, type GameEvent, type Input, type Journey }
 import { VILLAGES } from './sim/villages.ts';
 import { Speakers } from './sound/instruments.ts';
 import { Score, silence, type ScreenSound } from './sound/score.ts';
+import { CHANNELS, type Channel, type SoundSettings } from './sound/settings.ts';
 import { Controls } from './ui/controls.ts';
 import { Hud, Screens } from './ui/hud.ts';
 
@@ -39,13 +40,14 @@ let trial: ImprovementId[] | null = null; // Improvements to try without buying 
 let trialCompanion: FollowerKind | undefined; // the Companion of such a trial
 let speed = 1;
 
-const score = new Score(), speakers = new Speakers(), soundSave = new SoundSave(() => localStorage);
-score.on = soundSave.load();
+const score = new Score(), speakers = new Speakers(), soundSave = new SoundSave(() => localStorage), soundSettings = soundSave.load();
 const answers: ScreenSound[] = []; // what the player just did on a screen, to be heard with the next frame
 const controls = new Controls(touchLayer), hud = new Hud(), screens = new Screens({
-  get on() { return score.on; },
-  flip() { score.on = !score.on; soundSave.store(score.on); },
+  settings: soundSettings,
+  change: changeSound,
 }, (sound) => answers.push(sound));
+hud.onSwitch((channel) => changeSound(channel, { on: !soundSettings[channel].on }));
+heedSound();
 const scene = await start();
 
 async function start(): Promise<Scene> {
@@ -64,6 +66,18 @@ async function start(): Promise<Scene> {
 /** The numbers in the scene are painted once, so their font has to be there before the Scene is made. */
 async function loadFont(): Promise<void> {
   try { await document.fonts.load(`700 1em ${getComputedStyle(document.body).fontFamily}`, '0123456789'); } catch { /* the device's own serif will do */ }
+}
+function changeSound(channel: Channel, to: Partial<SoundSettings[Channel]>): void {
+  Object.assign(soundSettings[channel], to);
+  soundSave.store(soundSettings);
+  heedSound();
+}
+/** Has everything follow what the player decided about sounds and Music. */
+function heedSound(): void {
+  for (const channel of CHANNELS) score.on[channel] = soundSettings[channel].on;
+  if (!score.on.sounds) speakers.cut();
+  speakers.mix({ sounds: soundSettings.sounds.volume, music: soundSettings.music.volume });
+  hud.showSwitches(soundSettings);
 }
 const isPlaying = (): boolean => mode === 'playing';
 function newSeed(): number { return (Math.random() * 2 ** 31) | 0; }
@@ -89,14 +103,14 @@ function enter(j: Journey): void {
 }
 /** The first screen. A Journey that was interrupted comes first; going to the Campaign instead gives it up. */
 function showTitle(): void {
-  if (!interrupted) { screens.title(touch, () => showCampaign()); return; }
+  if (!interrupted) { screens.title(touch, () => showCampaign(), () => screens.sound(showTitle)); return; }
   screens.interrupted(interrupted, () => {
     const saved = journeySave.load(); // another tab may have ended it, or gone further
     if (!saved) { showCampaign(); return; }
     village = villageIdOf(saved.village);
     enter(saved);
     hud.react(journey, journey.events); // says which Day it is, as at any dawn
-  }, () => askToLeave(showTitle));
+  }, () => askToLeave(showTitle), () => screens.sound(showTitle));
 }
 /** `pressed` is what was just bought or chosen there. */
 function showCampaign(pressed?: ImprovementId | FollowerKind): void {
@@ -142,7 +156,7 @@ function pause(): void {
   showPause();
   showControls();
 }
-function showPause(): void { screens.pause(touch, resume, () => begin(), () => askToLeave(showPause)); }
+function showPause(): void { screens.pause(touch, { resume, sound: () => screens.sound(showPause), restart: () => begin(), leave: () => askToLeave(showPause) }); }
 function resume(): void {
   if (mode !== 'paused') return;
   screens.hide();
@@ -184,12 +198,12 @@ function advance(input: Input): void {
 }
 
 let journeyHeard = false; // whether the Journey was being heard the last time
-/** Sound reads the Journey as drawing does, and never changes it. Screens, the pause included, have only its wind and what answers the player; a hidden page is silent. */
+/** Sound reads the Journey as drawing does, and never changes it. Screens, the pause included, have only its wind and what answers the player, and its Music where the player chooses how loud it is; a hidden page is silent. */
 function listen(events: readonly GameEvent[] = []): void {
   const { hidden } = document, playedOut = mode === 'playing' || mode === 'ending';
   if (hidden || (journeyHeard && !playedOut)) speakers.cut();
   journeyHeard = playedOut;
-  const heard = hidden ? silence() : playedOut ? score.read(journey, events, scene.listener) : score.onScreen(journey);
+  const heard = hidden ? silence() : playedOut ? score.read(journey, events, scene.listener) : score.onScreen(journey, screens.tuning ? scene.listener : undefined);
   const answered = answers.splice(0).flatMap((sound) => score.answer(sound)); // in a Journey too: the press that starts it is heard
   if (!hidden) heard.cues.push(...answered);
   speakers.play(heard);
