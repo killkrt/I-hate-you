@@ -70,8 +70,8 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: none; }
 #screen .dim { color: var(--dim); }
 #screen button { min-width: 170px; min-height: 48px; margin: 4px; padding: 10px 22px; background: var(--fire); color: #1a0f04; border: 0; border-radius: 8px; font: 700 20px/1.2 var(--title); letter-spacing: .04em; }
 #screen button:focus-visible, #screen.steered button:focus { outline: 3px solid var(--pale); outline-offset: 3px; }
-#screen .actions.quiet button, #screen .villages button, #screen .improvements button { background: rgb(12 10 16 / .6); color: var(--pale); border: 1px solid rgb(255 255 255 / .3); }
-#screen .actions.quiet button { font: 400 18px/1.2 var(--text); letter-spacing: 0; color: var(--dim); }
+#screen .actions.quiet button, #screen .actions .quiet, #screen .villages button, #screen .improvements button { background: rgb(12 10 16 / .6); color: var(--pale); border: 1px solid rgb(255 255 255 / .3); }
+#screen .actions.quiet button, #screen .actions .quiet { font: 400 18px/1.2 var(--text); letter-spacing: 0; color: var(--dim); }
 #screen .villages { display: grid; grid-template-columns: repeat(3, minmax(0, 230px)); gap: 12px; justify-content: center; margin: 0 0 14px; }
 #screen .villages button { min-width: 0; min-height: 96px; margin: 0; padding: 10px 12px; }
 #screen .villages strong { display: block; font-weight: 700; font-size: clamp(17px, 2.8vw, 22px); }

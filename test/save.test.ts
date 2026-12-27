@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CampaignSave } from '../src/save.ts';
+import { CampaignSave, SoundSave } from '../src/save.ts';
 import { createCampaign, type Campaign } from '../src/sim/campaign.ts';
 import { FakeShelf } from './helpers.ts';
 
@@ -123,4 +123,36 @@ test('while the browser refuses to save, what this tab remembers is what counts'
   save.store(lit(3));
   shelf.full = true; // it starts to refuse just now
   assert.deepEqual(save.latest(lit(16)), lit(16));
+});
+
+// ---------------------------------------------------------------- sound on or off
+
+test('sound is on until the player turns it off', () => {
+  assert.equal(new SoundSave(() => new FakeShelf()).load(), true);
+});
+
+test('sound on or off is still as the player left it after closing the page', () => {
+  const shelf = new FakeShelf();
+  for (const on of [false, true]) {
+    new SoundSave(() => shelf).store(on);
+    assert.equal(new SoundSave(() => shelf).load(), on);
+  }
+});
+
+test('erasing the Campaign does not turn the sound back on', () => {
+  const shelf = shelfWith('{"best":{"ashford":16}}');
+  new SoundSave(() => shelf).store(false);
+  new CampaignSave(() => shelf).store(createCampaign()); // this is all that erasing does
+  assert.equal(new SoundSave(() => shelf).load(), false);
+});
+
+test('where the browser refuses to keep the setting, or has a damaged one, the game plays on with sound on', () => {
+  const full = new FakeShelf(), damaged = new FakeShelf();
+  full.full = true;
+  damaged.texts.set('i-hate-you.sound', 'perhaps');
+  for (const shelf of [() => full, (): never => { throw new DOMException('no', 'SecurityError'); }]) {
+    new SoundSave(shelf).store(false);
+    assert.equal(new SoundSave(shelf).load(), true);
+  }
+  assert.equal(new SoundSave(() => damaged).load(), true);
 });

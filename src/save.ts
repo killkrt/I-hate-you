@@ -8,6 +8,7 @@ import { VILLAGES } from './sim/villages.ts';
 
 const CAMPAIGN_KEY = 'i-hate-you.campaign';
 const JOURNEY_KEY = 'i-hate-you.journey';
+const SOUND_KEY = 'i-hate-you.sound';
 
 /** The part of the browser's storage that the game uses. */
 export type Shelf = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -93,6 +94,22 @@ export class JourneySave {
 
   clear(): void {
     try { this.shelf().removeItem(JOURNEY_KEY); } catch { /* then nothing was saved either */ }
+  }
+}
+
+/** Keeps whether sound is on, apart from the Campaign and the Journey, so that erasing them never turns it back on. */
+export class SoundSave {
+  private readonly shelf: () => Shelf;
+
+  constructor(shelf: () => Shelf) { this.shelf = shelf; }
+
+  /** On, unless the player turned it off. */
+  load(): boolean {
+    try { return this.shelf().getItem(SOUND_KEY) !== 'off'; } catch { return true; }
+  }
+
+  store(on: boolean): void {
+    try { this.shelf().setItem(SOUND_KEY, on ? 'on' : 'off'); } catch { /* it holds until the page is closed */ }
   }
 }
 

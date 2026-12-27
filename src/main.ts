@@ -1,6 +1,6 @@
 import { loadPictures } from './render/art.ts';
 import { Scene } from './render/scene.ts';
-import { CampaignSave, JourneySave } from './save.ts';
+import { CampaignSave, JourneySave, SoundSave } from './save.ts';
 import { buy, chooseCompanion, createCampaign, recordJourney, VILLAGE_IDS, villageIdOf, type VillageId } from './sim/campaign.ts';
 import { forecast, type Forecast } from './sim/cart.ts';
 import { DT } from './sim/config.ts';
@@ -39,8 +39,12 @@ let trial: ImprovementId[] | null = null; // Improvements to try without buying 
 let trialCompanion: FollowerKind | undefined; // the Companion of such a trial
 let speed = 1;
 
-const controls = new Controls(touchLayer), hud = new Hud(), screens = new Screens();
-const score = new Score(), speakers = new Speakers();
+const score = new Score(), speakers = new Speakers(), soundSave = new SoundSave(() => localStorage);
+score.on = soundSave.load();
+const controls = new Controls(touchLayer), hud = new Hud(), screens = new Screens({
+  get on() { return score.on; },
+  flip() { score.on = !score.on; soundSave.store(score.on); },
+});
 const scene = await start();
 
 async function start(): Promise<Scene> {
@@ -180,6 +184,7 @@ function advance(input: Input): void {
 function listen(events: readonly GameEvent[] = []): void {
   const playedOut = (mode === 'playing' || mode === 'ending') && !document.hidden;
   speakers.play(playedOut ? score.read(journey, events, scene.listener) : silence());
+  if (!playedOut) speakers.cut();
 }
 
 let last = 0, owed = 0, forecastIn = 0;

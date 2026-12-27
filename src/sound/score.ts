@@ -83,12 +83,13 @@ export interface Heard {
 
 const SILENT: Tone = { level: 0, side: 0, body: 0, broken: 0 };
 
-/** Nothing to hear. Only a Journey being played out is heard: this is for the screens and for the pause. */
+/** Nothing to hear. Only a Journey being played out is heard: this is for the screens, for the pause and for when sound is off. */
 export function silence(): Heard {
   return { cues: [], tones: { wind: SILENT, cartFire: SILENT, torch: SILENT } };
 }
 
 export class Score {
+  on = true; // whether the player wants sound
   private readonly chance: () => number;
   private readonly waits: Partial<Record<ChanceSound, number>> = {}; // seconds of the Journey until each is heard again
   private time = 0; // of the Journey, when it was last read
@@ -97,6 +98,7 @@ export class Score {
   constructor(chance: () => number = Math.random) { this.chance = chance; }
 
   read(j: Journey, events: readonly GameEvent[], listener: Listener): Heard {
+    if (!this.on) return silence();
     const cues: Cue[] = [];
     for (const event of events) {
       const sound = SOUND_OF[event.type];

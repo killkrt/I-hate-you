@@ -36,7 +36,7 @@ This needs two settings on GitHub: *General → Default branch* set to `main`, a
 | `src/sound/` | Makes a Journey heard. Reads the simulation, never changes it |
 | `src/art/` | The pictures, made by `tools/art/`. Do not edit them by hand |
 | `src/ui/` | Controls (keyboard, touch, gamepad), HUD and screens |
-| `src/save.ts` | Keeps the Campaign and the Journey in progress in the browser |
+| `src/save.ts` | Keeps the Campaign, the Journey in progress and whether sound is on in the browser |
 | `tools/` | Scripted players and the balance report |
 | `tools/sound/` | The sound test page and the command that measures the sounds |
 | `tools/art/` | Models of everything that is drawn, as Python scripts for Blender |
@@ -70,7 +70,8 @@ Continuous sounds are made by code while the game runs; short ones are CC0 recor
 - Nightfall and dawn have no sound of their own: they are heard in the wind. It darkens through dusk, drops to almost nothing just after nightfall and comes back as the wind of Night; at dawn it swells, then settles into the wind of Day. How long this takes is at the top of the Score.
 - The Cart's fire follows the Load and the Torch follows its own Fire. Both break below the levels at which the screen warns too: `LOW_LOAD` and `LOW_TORCH`, in `src/sim/fire.ts`. The arrival and the loss of the Fire have no sound of their own: the Cart's fire flares or goes silent.
 - Fire spent has no sound, because it always comes with what it was spent on, and that is what is heard. A theft carries farther than any other sound (`FALL_OFF_OF`, in the Score), so that it is noticed off the screen.
-- Only a Journey being played out is heard, the seconds of its ending included. On every screen, on pause and while the page is hidden the game plays `silence()`, from the Score; `listen`, in `src/main.ts`, chooses between the two.
+- Only a Journey being played out is heard, the seconds of its ending included. On every screen, on pause and while the page is hidden the game plays `silence()`, from the Score; `listen`, in `src/main.ts`, chooses between the two, and cuts the short sounds still going.
+- The player turns sound on or off on the title screen, on the one that offers to resume a Journey and on pause. It is `on` in the Score, which gives only `silence()` when it is off. `SoundSave`, in `src/save.ts`, keeps it apart from the Campaign and the Journey, so erasing the Campaign leaves it as it is. If the browser refuses to keep it, it holds until the page is closed, and sound is on the next time.
 - Browsers allow sound only after a press, so it starts with the player's first one, on the title screen or on the screen that offers to resume a Journey, even though those screens are silent. Where the browser gives no sound, or its sound fails, the game plays on in silence.
 
 ### Judging a sound

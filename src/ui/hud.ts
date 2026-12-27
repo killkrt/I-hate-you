@@ -156,9 +156,18 @@ export interface CampaignActions {
   erase: () => void;
 }
 
+/** The player's one control over sound. */
+export interface SoundSwitch {
+  readonly on: boolean;
+  flip: () => void;
+}
+
 export class Screens {
   private readonly root = $('#screen');
+  private readonly sound: SoundSwitch;
   private onBack: (() => void) | null = null;
+
+  constructor(sound: SoundSwitch) { this.sound = sound; }
 
   get open(): boolean { return this.root.classList.contains('on'); }
   hide(): void { this.root.classList.remove('on'); this.root.replaceChildren(); this.onBack = null; }
@@ -182,6 +191,13 @@ export class Screens {
     this.onBack = onBack;
     this.root.classList.add('on');
     bar.querySelector('button')?.focus({ preventScroll: true });
+  }
+
+  /** Last among the buttons of this screen. Pressing it changes only its words, so the player stays on it. */
+  private addSoundButton(): void {
+    const label = (): string => `Sound: ${this.sound.on ? 'on' : 'off'}`;
+    const button = addButton(this.root.querySelector('.actions')!, label(), () => { this.sound.flip(); button.textContent = label(); });
+    button.classList.add('quiet');
   }
 
   /** The harmless answer comes first, and is also what going back means. */
@@ -225,16 +241,19 @@ export class Screens {
 
   title(touch: boolean, begin: () => void): void {
     this.show(`<h1>I Hate You</h1><p>Bring the Fire to the Village. Whatever you spend never arrives.</p>${touch ? '' : keys()}`, [['Begin', begin]]);
+    this.addSoundButton();
   }
 
   /** In place of the title, when the game was closed during a Journey. */
   interrupted(j: Journey, resume: () => void, leave: () => void): void {
     this.show(`<h1>I Hate You</h1><p>Your Journey to ${j.village.name} is not over. It goes on from the ${j.day === 1 ? 'start' : `dawn of Day ${j.day}`}.</p>`,
       [['Continue', resume], ['The Campaign', leave]]);
+    this.addSoundButton();
   }
 
   pause(touch: boolean, resume: () => void, restart: () => void, leave: () => void): void {
     this.show(`<h1>Paused</h1>${touch ? '' : keys()}`, [['Resume', resume], ['Start over', restart], ['Leave', leave]], resume);
+    this.addSoundButton();
   }
 
   end(j: Journey, again: () => void, campaign: () => void): void {

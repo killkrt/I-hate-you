@@ -8,6 +8,7 @@ import { CONTINUOUS_SOUNDS, SHORT_SOUNDS, type ContinuousSound, type Cue, type H
 
 const VOLUME = 0.8; // of everything together
 const FADE = 0.4; // seconds a continuous sound takes to follow what the Score says of it
+const CUT = 0.05; // the same, for a short sound that is cut: fast, but without a click
 
 /** What a continuous sound is built from. */
 interface Kit {
@@ -219,6 +220,7 @@ export class Instruments {
   private readonly going = {} as Record<ContinuousSound, { fader: GainNode; place?: StereoPannerNode; shape: Voice['shape']; told: Tone }>; // the continuous sounds, and what each was last told
   private readonly takes = {} as Record<ShortSound, AudioBuffer[]>; // the recordings that are ready
   private readonly played = {} as Record<ShortSound, number>; // how many times each short sound was played
+  private readonly sounding = new Map<AudioBufferSourceNode, GainNode>(); // the short sounds still being heard, and how loud each is
 
   constructor(ctx: BaseAudioContext) {
     this.ctx = ctx;
@@ -257,6 +259,16 @@ export class Instruments {
     for (const cue of heard.cues) this.start(cue, now);
   }
 
+  /** Ends the short sounds still being heard. */
+  cut(): void {
+    const now = this.ctx.currentTime;
+    for (const [source, loud] of this.sounding) {
+      loud.gain.setTargetAtTime(0, now, CUT);
+      source.stop(now + CUT * 8);
+    }
+    this.sounding.clear();
+  }
+
   private start(cue: Cue, at: number): void {
     const { ctx } = this, takes = this.takes[cue.sound];
     if (!takes.length) return;
@@ -270,6 +282,8 @@ export class Instruments {
       side.pan.value = cue.side;
       loud.connect(side).connect(this.out);
     } else loud.connect(this.out);
+    this.sounding.set(source, loud);
+    source.onended = () => this.sounding.delete(source);
     source.start(at);
   }
 }
@@ -305,6 +319,12 @@ export class Speakers {
   play(heard: Heard): void {
     if (!this.running) return;
     try { this.instruments!.play(heard); } catch (error) { this.giveUp(error); }
+  }
+
+  /** For when the Journey stops being heard: a short sound would otherwise go on to its end. */
+  cut(): void {
+    if (!this.running) return;
+    try { this.instruments!.cut(); } catch (error) { this.giveUp(error); }
   }
 
   /** The game goes on without sound. */

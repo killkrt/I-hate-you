@@ -45,6 +45,15 @@ test('silence, which is all there is on a screen or on pause, has nothing in it'
   for (const sound of CONTINUOUS_SOUNDS) assert.equal(nothing.tones[sound].level, 0, sound);
 });
 
+testEachVillage('with sound off nothing at all is heard of a Journey, and turning it on brings everything back', (village) => {
+  const j = emptyJourney(village), again = emptyJourney(village), score = new Score();
+  score.on = false;
+  hold(j, 120, { strike: true }, () => assert.deepEqual(score.read(j, j.events, listenerAt(j.bearer.x)), silence()));
+  score.on = true;
+  assert.ok(score.read(again, [], listenerAt(again.bearer.x)).tones.wind.level > 0);
+  assert.deepEqual(names(listen(again, DT, { strike: true }, score)), ['strike']);
+});
+
 /** The sound of a Strike that happens this far to the right of the centre of the screen. */
 function strikeAt(village: Village, offset: number, score = new Score()): Cue | undefined {
   const j = emptyJourney(village);
@@ -317,11 +326,11 @@ type Flaw = 'cannot read a recording' | 'cannot be made' | 'fails while it is se
 
 /** Just enough of a browser's Web Audio for the Instruments to play on. `log` says what reached it. */
 function fakeAudio(flaw?: Flaw) {
-  const log = { contexts: 0, started: 0, sides: [] as { value: number }[], closed: false };
+  const log = { contexts: 0, started: 0, stopped: 0, sides: [] as { value: number }[], closed: false };
     const broken = (): never => { throw new Error('broken'); };
   const setting = () => ({ value: 0, setTargetAtTime: flaw === 'fails while it plays' ? broken : () => {} });
   const node = (more: object = {}) => ({ connect: (to: unknown) => to, gain: setting(), frequency: setting(), Q: setting(), playbackRate: setting(), ...more });
-  const source = () => node({ start: () => { log.started++; }, stop() {} });
+  const source = () => node({ start: () => { log.started++; }, stop: () => { log.stopped++; } });
   class Context {
     state = 'suspended';
     currentTime = 0;
@@ -443,4 +452,22 @@ test('a Move whose recording is not ready yet, or cannot be read, is not heard, 
       assert.equal(log.started, before, 'nor is it played late');
     });
   }
+});
+
+test('a short sound still going when the Journey stops being heard is cut, once, and later ones are heard', async () => {
+  const { Context, log } = fakeAudio();
+  await withAudio(Context, async () => {
+    const speakers = new Speakers();
+    speakers.cut(); // before any press there is nothing to cut
+    speakers.start();
+    await recordingsRead();
+    speakers.play(twoStrikes());
+    speakers.cut();
+    speakers.cut();
+    assert.equal(log.stopped, 2, 'both Strikes, and nothing that goes on');
+    const before = log.started;
+    speakers.play(twoStrikes());
+    assert.equal(log.started, before + 2);
+    assert.equal(speakers.running, true);
+  });
 });
