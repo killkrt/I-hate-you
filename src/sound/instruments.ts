@@ -105,7 +105,7 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/creak-2.wav', import.meta.url).href,
       new URL('./recordings/creak-3.wav', import.meta.url).href,
     ],
-    loudness: 0.5,
+    loudness: 1.3,
     lasts: 3.2,
   },
 };

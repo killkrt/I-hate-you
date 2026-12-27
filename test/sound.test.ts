@@ -177,7 +177,8 @@ function creaks(village: Village, seconds: number, score = new Score()): Array<C
 
 testEachVillage('dead trees creak now and then, from both sides, never at regular intervals', (village) => {
   const heard = creaks(village, 3600), { every } = soundOf(village).byChance.creak;
-  assert.ok(heard.every((cue) => cue.sound === 'creak' && cue.loudness > 0));
+  assert.ok(heard.every((cue) => cue.sound === 'creak' && cue.loudness > 0.3), 'near enough to be noticed');
+  assert.ok(heard.every((cue) => Math.abs(cue.side) > 0.5), 'never from the middle, where the Cart usually is');
   assert.ok(heard.length > 0.7 * 3600 / every && heard.length < 1.4 * 3600 / every, `${heard.length} in an hour`);
   const waits = heard.slice(1).map((cue, i) => cue.at - heard[i].at);
   assert.ok(Math.min(...waits) > every / 4, 'one at a time');

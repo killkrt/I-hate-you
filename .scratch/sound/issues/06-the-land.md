@@ -38,4 +38,5 @@ Read the Comments of ticket 04 first.
 - The author heard the winds of both Villages, by Day and at Night, and nightfall and dawn, on their own: they are fine.
 - The measuring command now also makes a sound as it is in each Village, by Day and at Night, when it changes there.
 - For ticket 08: a sound that no event starts goes in `BY_CHANCE`, in the Score, with its settings in `byChance` for each Village. Crows still need their own rule for Day only. Bird tapes in the same CC0 collections, not listened to yet: `GOLD_TAPE_21_Birds`, `Red_Library_Animals_Birds`, `SSE_Library_BIRDS`.
+- Changed after the author played: the creaks were hardly heard, two in three minutes, and could be taken for the Cart. They now come only from the sides, never from the middle nor from far beyond the edge, are much louder, and a little more frequent.
 - ⚠️ Not heard by the author yet: the land during a whole Journey, together with the fires, and on a real phone.

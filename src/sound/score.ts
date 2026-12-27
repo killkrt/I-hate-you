@@ -56,7 +56,7 @@ const NIGHTFALL = 4; // seconds the wind takes to be wholly that of the Night, o
 const HUSH = { level: 0.25, after: 4, until: 14 }; // at nightfall the wind drops to this share of itself, then comes back
 const SWELL = { level: 1.25, after: 6, until: 18 }; // at dawn it rises to this much of itself, then settles
 const LEAST_WAIT = 0.4; // what comes by itself waits between this share of its usual time and as much above it as this is below
-const CHANCE_REACH = 1; // screens from the centre within which what comes by itself happens
+const AROUND = { nearest: 0.35, farthest: 0.7 }; // screens from the centre at which what comes by itself happens: never in the middle, where it would seem to come from the Cart, nor too far to be noticed
 const BREAKS_AT = 0.5; // how broken a fire is as soon as it falls below its warning; it is wholly so when nothing is left
 
 /** One short sound to start. */
@@ -121,7 +121,9 @@ export class Score {
     const draw = (): number => soundOf(j.village).byChance[sound].every * (LEAST_WAIT + 2 * (1 - LEAST_WAIT) * this.chance());
     const left = (this.waits[sound] ?? draw()) - passed;
     this.waits[sound] = left > 0 ? left : draw();
-    return left > 0 ? [] : this.byChance(sound, j, listener.x + (this.chance() * 2 - 1) * CHANCE_REACH * listener.width, listener);
+    if (left > 0) return [];
+    const where = this.chance() * 2 - 1, away = lerp(AROUND.nearest, AROUND.farthest, Math.abs(where)); // the sign is the side
+    return this.byChance(sound, j, listener.x + (where < 0 ? -away : away) * listener.width, listener);
   }
 
   /** A short sound to start at this place: none if it is too far to be heard. */
