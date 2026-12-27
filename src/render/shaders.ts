@@ -1,5 +1,5 @@
 export const MAX_LIGHTS = 12;
-export const MAX_FLAMES = 8;
+export const MAX_FLAMES = 16;
 
 // Everything is measured in world units, x to the right and y down, from the
 // top left corner of the view.
@@ -120,6 +120,7 @@ uniform int uLights, uFlames;
 uniform vec4 uLight[${MAX_LIGHTS}];
 uniform vec3 uLightColour[${MAX_LIGHTS}];
 uniform vec4 uFlame[${MAX_FLAMES}];
+uniform float uFlameSeed[${MAX_FLAMES}];
 uniform vec3 uSkyTop, uSkyLow, uAmbient, uFogColour;
 out vec4 o;
 const vec3 MOONLIGHT = vec3(.80, .84, .88);
@@ -261,7 +262,7 @@ void main(){
   if (uFlames > 0 && uSmoke > 0.) { vec4 s = smoke(p, uFlame[0]); col = col * (1. - s.a) + s.rgb * s.a; }
   for (int i = 0; i < ${MAX_FLAMES}; i++) {
     if (i >= uFlames) break;
-    vec4 f = fire(p, uFlame[i], float(i) * .317 + .11);
+    vec4 f = fire(p, uFlame[i], uFlameSeed[i]);
     col = col * (1. - f.a) + f.rgb;
   }
   // a filmic curve: deep blacks, soft highlights

@@ -8,6 +8,7 @@ export class FireList {
   readonly lights = new Float32Array(MAX_LIGHTS * 4);
   readonly colours = new Float32Array(MAX_LIGHTS * 3);
   readonly flames = new Float32Array(MAX_FLAMES * 4);
+  readonly seeds = new Float32Array(MAX_FLAMES).map((_, i) => i * 0.317 + 0.11);
   lightCount = 0;
   flameCount = 0;
 
@@ -21,8 +22,10 @@ export class FireList {
     this.lights.set([x, y, radius, 0], i * 4);
     this.colours.set([r, g, b], i * 3);
   }
-  flame(x: number, y: number, height: number, halfWidth: number): void {
+  /** `seed` gives a flame its own way of moving: things that come and go need one, or their flames would jump. */
+  flame(x: number, y: number, height: number, halfWidth: number, seed = this.flameCount * 0.317 + 0.11): void {
     if (this.flameCount >= MAX_FLAMES || height < 1) return;
+    this.seeds[this.flameCount] = seed;
     this.setFlame(this.flameCount++, x, y, height, halfWidth);
   }
   setFlame(i: number, x: number, y: number, height: number, halfWidth: number): void { this.flames.set([x, y, height, halfWidth], i * 4); }
@@ -230,6 +233,7 @@ export class Gpu {
     gl.uniform3fv(u.uLightColour, fires.colours);
     gl.uniform1i(u.uFlames, fires.flameCount);
     gl.uniform4fv(u.uFlame, fires.flames);
+    gl.uniform1fv(u.uFlameSeed, fires.seeds);
     gl.uniform3fv(u.uSkyTop, look.top);
     gl.uniform3fv(u.uSkyLow, look.low);
     gl.uniform3fv(u.uAmbient, look.ambient);
