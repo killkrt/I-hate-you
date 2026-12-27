@@ -62,8 +62,9 @@ Sound is made by code while the game runs, with no audio files ([ADR 0003](adr/0
 - Sound reads the Journey and never changes it: it never calls the rules and never draws from the Journey's seed. What varies from one sound to the next comes from a chance of the Score's own. A test plays a whole Journey with and without the Score and checks that both end the same.
 - Every sound is named once, in `SHORT_SOUNDS` or `CONTINUOUS_SOUNDS` in the Score. A new one needs its name there, how it is made in `SHORT` or `CONTINUOUS` in the Instruments (the type check says so if it is missing), and, for a short one, the event that starts it in `SOUND_OF`.
 - Every kind of event either starts a sound or is in `SILENT_EVENTS`, in the Score; a test checks it. Giving a sound to an event means taking it off that list.
-- A sound is heard from the side of the screen where it happens, and fainter with distance, down to nothing about one screen beyond the edge. The curve is at the top of the Score.
-- Browsers allow sound only after a press, so it starts with the player's first one, on the title screen or on the screen that offers to resume a Journey. Where the browser gives no sound the game plays on in silence.
+- A sound is heard from the side of the screen where it happens, and fainter with distance, down to nothing about one screen beyond the edge. How far to one side the edge of the screen is, and the curve of distance, are at the top of the Score; the Instruments place a sound where the Score says.
+- Only a Journey being played out is heard, the seconds of its ending included. On every screen, on pause and while the page is hidden the game plays `silence()`, from the Score; `listen`, in `src/main.ts`, chooses between the two.
+- Browsers allow sound only after a press, so it starts with the player's first one, on the title screen or on the screen that offers to resume a Journey, even though those screens are silent. Where the browser gives no sound, or its sound fails, the game plays on in silence.
 
 ## How a frame is drawn
 

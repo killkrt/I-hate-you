@@ -6,7 +6,6 @@ import { CONTINUOUS_SOUNDS, type ContinuousSound, type Cue, type Heard, type Sho
 // how each sound is made. Every number below is tuning, to be judged by ear.
 
 const VOLUME = 0.8; // of everything together
-const WIDTH = 0.8; // how far to one side the edge of the screen is heard; 1 would be one ear only
 const FADE = 0.4; // seconds a continuous sound takes to follow its level
 
 /** What a sound is built from. */
@@ -15,8 +14,10 @@ interface Kit {
   noise: AudioBuffer; // one channel
   air: AudioBuffer; // two channels that differ, for sounds that are all around
 }
-/** One short sound being made: where it goes, when it starts and how it differs from the last one. */
-interface Voice extends Kit { out: AudioNode; at: number; pitch: number; from: number }
+/** One short sound being made: where it goes, when it starts, and how it differs from the last one: its pitch and the stretch of noise it uses. */
+interface Voice extends Kit { out: AudioNode; at: number; pitch: number; noiseAt: number }
+/** The pitch a part of a sound slides from and to, in Hz at the usual pitch, how loud it is at its loudest and how long it lasts. */
+interface Shape { from: number; to: number; peak: number; lasts: number }
 
 interface ShortRecipe { lasts: number; make: (v: Voice) => void }
 
@@ -81,9 +82,9 @@ export const lastsFor = (sound: ShortSound): number => SHORT[sound].lasts;
 export class Instruments {
   private readonly kit: Kit;
   private readonly out: GainNode;
-  private readonly levels = {} as Record<ContinuousSound, GainNode>;
-  private readonly heard = {} as Record<ContinuousSound, number>; // the level each continuous sound was last told
-  private noiseFrom = 0;
+  private readonly faders = {} as Record<ContinuousSound, GainNode>; // what turns each continuous sound up and down
+  private readonly lastLevel = {} as Record<ContinuousSound, number>; // the level each one was last told
+  private noiseAt = 0; // where in the noise the next short sound starts, from 0 to 1
 
   constructor(ctx: BaseAudioContext) {
     this.kit = { ctx, noise: noiseOf(ctx, 1, 2), air: noiseOf(ctx, 2, 5) };
@@ -91,9 +92,9 @@ export class Instruments {
     this.out.gain.value = VOLUME;
     this.out.connect(ctx.destination);
     for (const name of CONTINUOUS_SOUNDS) {
-      const level = this.levels[name] = ctx.createGain();
-      level.gain.value = this.heard[name] = 0;
-      CONTINUOUS[name](this.kit).connect(level).connect(this.out);
+      const fader = this.faders[name] = ctx.createGain();
+      fader.gain.value = this.lastLevel[name] = 0;
+      CONTINUOUS[name](this.kit).connect(fader).connect(this.out);
     }
   }
 
@@ -101,9 +102,9 @@ export class Instruments {
     const now = this.kit.ctx.currentTime;
     for (const name of CONTINUOUS_SOUNDS) {
       const level = heard.levels[name];
-      if (Math.abs(level - this.heard[name]) < 0.001) continue;
-      this.heard[name] = level;
-      this.levels[name].gain.setTargetAtTime(level, now, FADE);
+      if (Math.abs(level - this.lastLevel[name]) < 0.001) continue;
+      this.lastLevel[name] = level;
+      this.faders[name].gain.setTargetAtTime(level, now, FADE);
     }
     for (const cue of heard.cues) this.start(cue, now);
   }
@@ -113,11 +114,11 @@ export class Instruments {
     loud.gain.value = cue.loudness;
     if (ctx.createStereoPanner) { // where it is missing, everything comes from the middle
       const side = ctx.createStereoPanner();
-      side.pan.value = cue.side * WIDTH;
+      side.pan.value = cue.side;
       loud.connect(side).connect(this.out);
     } else loud.connect(this.out);
-    this.noiseFrom = (this.noiseFrom + 0.37) % 1; // not the same stretch of noise every time
-    SHORT[cue.sound].make({ ...this.kit, out: loud, at, pitch: cue.pitch, from: this.noiseFrom });
+    this.noiseAt = (this.noiseAt + 0.37) % 1; // not the same stretch of noise every time
+    SHORT[cue.sound].make({ ...this.kit, out: loud, at, pitch: cue.pitch, noiseAt: this.noiseAt });
   }
 }
 
@@ -160,29 +161,33 @@ export class Speakers {
 // ---------------------------------------------------------------- what sounds are built from
 
 /** Noise through a filter that slides from one pitch to another, rising fast and dying away. */
-function hiss(v: Voice, o: { type: BiquadFilterType; from: number; to: number; q: number; peak: number; attack: number; lasts: number }): void {
+function hiss(v: Voice, o: Shape & { type: BiquadFilterType; q: number; attack: number }): void {
   const source = v.ctx.createBufferSource(), filter = v.ctx.createBiquadFilter(), gain = v.ctx.createGain();
   source.buffer = v.noise;
   source.loop = true;
   filter.type = o.type;
   filter.Q.value = o.q;
-  filter.frequency.setValueAtTime(o.from * v.pitch, v.at);
-  filter.frequency.exponentialRampToValueAtTime(o.to * v.pitch, v.at + o.lasts);
+  slide(filter.frequency, v, o);
   swell(gain.gain, v.at, o.peak, o.attack, o.lasts);
   source.connect(filter).connect(gain).connect(v.out);
-  source.start(v.at, v.from * v.noise.duration);
+  source.start(v.at, v.noiseAt * v.noise.duration);
   source.stop(v.at + o.lasts);
 }
 
 /** A low tone that slides down: the body of a blow. */
-function thump(v: Voice, o: { from: number; to: number; peak: number; lasts: number }): void {
+function thump(v: Voice, o: Shape): void {
   const tone = v.ctx.createOscillator(), gain = v.ctx.createGain();
-  tone.frequency.setValueAtTime(o.from * v.pitch, v.at);
-  tone.frequency.exponentialRampToValueAtTime(o.to * v.pitch, v.at + o.lasts);
+  slide(tone.frequency, v, o);
   swell(gain.gain, v.at, o.peak, 0.005, o.lasts);
   tone.connect(gain).connect(v.out);
   tone.start(v.at);
   tone.stop(v.at + o.lasts);
+}
+
+/** Slides a frequency from where the shape starts to where it ends, over its length. */
+function slide(frequency: AudioParam, v: Voice, o: Shape): void {
+  frequency.setValueAtTime(o.from * v.pitch, v.at);
+  frequency.exponentialRampToValueAtTime(o.to * v.pitch, v.at + o.lasts);
 }
 
 /** From nothing up to `peak`, then dying away to nothing by the end. */

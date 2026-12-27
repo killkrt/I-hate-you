@@ -7,6 +7,7 @@ import { barricadeHp, torchSize } from '../sim/improvements.ts';
 import { inLamplight } from '../sim/light.ts';
 import { heightAt, slopeAt } from '../sim/road.ts';
 import type { Follower, FollowerKind, GameEvent, Journey, ShadeKind, Side } from '../sim/types.ts';
+import type { Listener } from '../sound/score.ts';
 import { frames, glowOf, sprite, type Pictures, type Point, type Sprite } from './art.ts';
 import { Backdrop, groundY } from './backdrop.ts';
 import { Batch, type DrawOptions } from './batch.ts';
@@ -157,7 +158,7 @@ export class Scene {
 
   get size(): string { return `${this.canvas.width}x${this.canvas.height}`; }
   /** The centre of the screen along the Road and how much of the Road the screen shows: where the game is heard from. */
-  get listener(): { x: number; width: number } { return { x: this.camX, width: this.view.w }; }
+  get listener(): Listener { return { x: this.camX, width: this.view.w }; }
 
   // ---------------------------------------------------------------- what just happened
 

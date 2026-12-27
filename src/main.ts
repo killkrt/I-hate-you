@@ -10,7 +10,7 @@ import { createJourney, step } from './sim/journey.ts';
 import { NO_INPUT, type FollowerKind, type GameEvent, type Input, type Journey } from './sim/types.ts';
 import { VILLAGES } from './sim/villages.ts';
 import { Speakers } from './sound/instruments.ts';
-import { Score } from './sound/score.ts';
+import { Score, silence } from './sound/score.ts';
 import { Controls } from './ui/controls.ts';
 import { Hud, Screens } from './ui/hud.ts';
 
@@ -149,7 +149,7 @@ controls.onTouch = () => {
 document.querySelector<HTMLElement>('#pause')!.onclick = pause;
 // Browsers allow sound only after a press: the first one starts it, on the title screen or on the one that offers to resume a Journey.
 for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click'] as const) addEventListener(type, () => speakers.start(), { capture: true });
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); listen(); } }); // no frame is drawn while hidden, so the silence starts here
 addEventListener('resize', () => scene.resize());
 
 function advance(input: Input): void {
@@ -170,8 +170,11 @@ function advance(input: Input): void {
   }
 }
 
-/** Sound reads the Journey as drawing does, and never changes it. */
-function listen(events: readonly GameEvent[]): void { speakers.play(score.read(journey, events, scene.listener)); }
+/** Sound reads the Journey as drawing does, and never changes it. Only a Journey being played out is heard: screens, the pause and a hidden page are silent. */
+function listen(events: readonly GameEvent[] = []): void {
+  const playedOut = (mode === 'playing' || mode === 'ending') && !document.hidden;
+  speakers.play(playedOut ? score.read(journey, events, scene.listener) : silence());
+}
 
 let last = 0, owed = 0, forecastIn = 0;
 function frame(now: number): void {
@@ -196,7 +199,7 @@ function frame(now: number): void {
   forecastIn -= elapsed;
   if (forecastIn <= 0) { forecastIn = 0.2; ahead = forecast(journey); }
   scene.draw(journey, ahead, mode === 'paused' ? 0 : elapsed);
-  if (mode !== 'playing') listen([]); // nothing happens, but the wind goes on
+  if (mode !== 'playing') listen(); // no step was made: an ending is still heard, a screen is not
   hud.update(journey, ahead, elapsed);
   watchSpeed(elapsed);
 }

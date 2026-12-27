@@ -31,6 +31,7 @@ export const SILENT_EVENTS: readonly EventType[] = [
 export interface Listener { x: number; width: number }
 
 // ---- tuning
+const EDGE_SIDE = 0.8; // how far to one side the edge of the screen is heard; 1 would be one ear only
 const SILENT_BEYOND_EDGE = 1; // screens beyond the edge at which nothing is heard any more
 const FALL_OFF = 1.5; // above 1, loudness drops faster near the listener than far away
 const PITCH_SPREAD = 0.07; // how far above or below its usual pitch a short sound can be
@@ -38,7 +39,7 @@ const PITCH_SPREAD = 0.07; // how far above or below its usual pitch a short sou
 /** One short sound to start. */
 export interface Cue {
   sound: ShortSound;
-  side: number; // from -1, the left edge of the screen, to 1, the right edge
+  side: number; // from -1, the left ear only, to 1, the right ear only; 0 is the middle
   loudness: number; // above 0, up to 1 at the centre of the screen
   pitch: number; // around 1, the usual pitch: no two are quite the same
 }
@@ -47,6 +48,11 @@ export interface Cue {
 export interface Heard {
   cues: Cue[];
   levels: Record<ContinuousSound, number>;
+}
+
+/** Nothing to hear. Only a Journey being played out is heard: this is for the screens and for the pause. */
+export function silence(): Heard {
+  return { cues: [], levels: Object.fromEntries(CONTINUOUS_SOUNDS.map((sound) => [sound, 0])) as Record<ContinuousSound, number> };
 }
 
 export class Score {
@@ -63,7 +69,7 @@ export class Score {
       const away = 'x' in event ? event.x - listener.x : 0; // what has no place is heard from the centre
       const loudness = loudnessAt(Math.abs(away), listener.width);
       if (loudness <= 0) continue;
-      cues.push({ sound, side: clamp(away / (listener.width / 2), -1, 1), loudness, pitch: 1 + (this.chance() * 2 - 1) * PITCH_SPREAD });
+      cues.push({ sound, side: clamp(away / (listener.width / 2), -1, 1) * EDGE_SIDE, loudness, pitch: 1 + (this.chance() * 2 - 1) * PITCH_SPREAD });
     }
     return { cues, levels: { wind: 1 } };
   }

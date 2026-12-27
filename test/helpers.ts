@@ -18,12 +18,13 @@ export function emptyJourney(village: Village, seed = 1, improvements: Improveme
   return j;
 }
 
-/** Holds the given buttons for some seconds and returns everything that happened. */
-export function hold(j: Journey, seconds: number, input: Partial<Input> = {}): GameEvent[] {
+/** Holds the given buttons for some seconds and returns everything that happened. `afterStep` looks at the Journey after every step. */
+export function hold(j: Journey, seconds: number, input: Partial<Input> = {}, afterStep?: (j: Journey) => void): GameEvent[] {
   const events: GameEvent[] = [];
   for (let i = 0; i < Math.round(seconds / DT); i++) {
     step(j, { ...NO_INPUT, ...input });
     events.push(...j.events);
+    afterStep?.(j);
   }
   return events;
 }

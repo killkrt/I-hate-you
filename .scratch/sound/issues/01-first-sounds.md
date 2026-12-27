@@ -31,7 +31,7 @@ What was done
 
 - `src/sound/score.ts`, the Score: `new Score(chance).read(journey, events, listener)` returns the short sounds to start (`cues`: which sound, side, loudness, pitch) and the level of every continuous sound (`levels`). No browser code. Every sound is named once, in `SHORT_SOUNDS` and `CONTINUOUS_SOUNDS`; events without a sound are in `SILENT_EVENTS` (24 of the 28 kinds, for the next tickets to shorten).
 - `src/sound/instruments.ts`, the Instruments: `Instruments` makes a description on any Web Audio context (the speakers, or one that only computes, for the measuring command of ticket 02); `Speakers` is the game's way to the real speakers, silent until the first press. Wind is filtered noise that sways slowly; the four sounds of the Moves are filtered noise sliding in pitch, three of them over a low blow. No file, no library.
-- `src/main.ts` reads the Score at every step and once per frame on screens; `Scene.listener` gives the centre and the width of the screen. Nothing about sound is saved, and nothing in `src/sim/` or `src/save.ts` changed.
+- `src/main.ts` reads the Score at every step of a Journey; `Scene.listener` gives the centre and the width of the screen. Nothing about sound is saved, and nothing in `src/sim/` or `src/save.ts` changed.
 - `docs/DEVELOPMENT.md`: the new folder in the table, and a section *How a Journey is heard*.
 
 How it was checked
@@ -46,11 +46,27 @@ Left to the ear (ticket 04)
 
 - ⚠️ Nobody has heard any of this. The measures say that the sounds exist, differ and do not distort, not that they sound like wind, fire or a blow. The first box is ticked on those measures only.
 - ⚠️ Strike and the landing of a Throw are both short and bright: they may be hard to tell apart. Only Strike, Burst and Throw had to differ.
-- Every loudness, the wind's level against the Moves, the curve of distance and how far to one side the edge of the screen is heard (0.8, not one ear only) are first guesses.
+- Every loudness, the wind's level against the Moves, the curve of distance and how far to one side the edge of the screen is heard (0.8, not one ear only; `EDGE_SIDE` in the Score) are first guesses.
 
 Known gaps, by design of the split
 
-- ⚠️ The wind does not stop when the game is paused or the page hidden: that is ticket 03.
 - ⚠️ A gamepad's button may not count as a press for the browser: the game asks for sound then too, but it may only start with the first key, click or touch. To be tried in ticket 11.
 - 🔀 A cue has no importance yet: ranks come with ticket 10, when there is more than one. It has a pitch instead, which the spec lists under chance.
 - 🔀 One test more than the spec's first seam: `Speakers` in Node, which has no Web Audio, to check that nothing breaks where the browser gives no sound.
+
+### 2026-12-27 — after the review
+
+What changed
+
+- 🔀 Corrected: the wind was heard under every screen, which this ticket does not ask for. Now only a Journey being played out is heard, the seconds of its ending included. On every screen, on pause and while the page is hidden the game plays `silence()`, from the Score; `listen`, in `src/main.ts`, chooses. The audio context still starts with the first press, on a silent screen. Quiet wind under the screens stays with ticket 09, and the switch with ticket 03.
+- How far to one side the edge of the screen is heard moved from the Instruments to the Score (`EDGE_SIDE`): a cue's side now goes from -1, one ear only, to 1, and the Instruments place it there as it is.
+- Tests: the rules of wind, Moves, side, distance, events and variation run once per Village. The whole-Journey test also checks, on every event the rules really report, that it starts a sound or is in `SILENT_EVENTS` (20 kinds seen on the Road to Ashford, 21 to Hollowmere). `Speakers` is tested on a small fake of Web Audio: nothing before a press; each Move on its side; and silence, with nothing thrown, when the audio context cannot be made, fails while it is set up or fails while it plays; still heard when the browser cannot place sounds left or right.
+- Names in the Instruments mean one thing each (`noiseAt`, `faders`, `lastLevel`), the slide of a pitch is written once, `Scene.listener` uses the Score's `Listener`, and the sound tests step a Journey with `hold`, from the test helpers.
+
+How it was checked
+
+- `npm test` (194 pass, 25 of them on sound), `npm run check`, `npm run build`.
+- The windowless Chrome again, 73 checks, all passed. New: the Campaign screen and the screen at the end are silent with the audio context running; the pause is silent and the wind is back after it; the wind goes on through the ending seconds; a hidden page goes silent, during play and during an ending. The earlier note's "wind measured on the Campaign screen" no longer holds.
+- ⚠️ The hidden page was imitated (the page told it is hidden, and its frames held back): a windowless Chrome has no tab to switch to. To be tried by hand with ticket 11.
+- ⚠️ Going silent takes about a second, as the wind fades rather than stops, and a Move already started plays to its end (under a second).
+
