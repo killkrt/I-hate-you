@@ -44,3 +44,9 @@ The author heard both fires on the sound test page and rejected them:
 - The author did not like the flaps, and asked for a real torch played over and over, with a filter that takes away more of its high part the less Fire is left. Done so: the filter closes from 10 kHz to 400 Hz, evenly to the ear. It is not played slower any more.
 - The flaps, the crackles alone and the puffs are gone. Versions on the test page: A a real torch (in the game now), B a torch swung about, C as A with crackles over it.
 - The tapes start with a technician speaking: the stretches used come after.
+
+### 2026-12-27 — after a fourth listen
+
+- Of the three torches the author likes A best, but still finds it bad. Why: the tape is a flame swung through the air, a gust about every 3 seconds, with little in its high part. Only 9 seconds of it were used, and raising its high part also raised the hiss of the tape.
+- Three more versions on the test page, 16 seconds each: D as A, longer and untouched, E a steady flame that crackles (another tape, of a fire and not of a torch), F as E with the gusts of A under it. The game still plays A.
+- No CC0 recording of a torch that is held still was found on sites that can be searched by a program.
