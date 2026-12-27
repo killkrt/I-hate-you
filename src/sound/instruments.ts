@@ -308,7 +308,7 @@ const CONTINUOUS: Record<ContinuousSound, (kit: Kit) => Voice> = {
   // air through a gap that opens and closes slowly, wide and high by Day, low and dark at Night, with a hum that grows in the dark
   wind: ({ ctx, air }) => {
     const source = loop(ctx, air), dull = ctx.createBiquadFilter(), gap = ctx.createBiquadFilter(), hollow = ctx.createBiquadFilter();
-    const rush = ctx.createGain(), hum = ctx.createGain(), gusts = ctx.createGain(), gustDepth = ctx.createGain();
+    const rush = ctx.createGain(), hum = ctx.createGain(), gusts = ctx.createGain(), gustDepth = ctx.createGain(), out = ctx.createGain();
     dull.type = 'lowpass';
     gap.type = hollow.type = 'bandpass';
     gap.Q.value = 0.7;
@@ -319,6 +319,8 @@ const CONTINUOUS: Record<ContinuousSound, (kit: Kit) => Voice> = {
     source.connect(dull).connect(gap).connect(rush).connect(gusts);
     source.connect(hollow).connect(hum).connect(gusts);
     loop(ctx, wander(ctx, 23, 0.05, 0.5)).connect(gustDepth).connect(gusts.gain);
+    out.gain.value = 0.4; // always underneath: the author wanted it 8 dB quieter than it was first made
+    gusts.connect(out);
     const shape: Voice['shape'] = ({ body, broken }, set) => {
       const between = (open: number, dark: number): number => open * (dark / open) ** body; // as the ear hears pitch
       set(dull.frequency, between(1700, 650));
@@ -329,7 +331,7 @@ const CONTINUOUS: Record<ContinuousSound, (kit: Kit) => Voice> = {
       set(gustDepth.gain, 0.8 * broken);
     };
     shape(SILENT, (setting, value) => { setting.value = value; });
-    return { out: gusts, shape };
+    return { out, shape };
   },
   // a hearth close by, crackling: deeper with more Load, and duller the farther it is
   cartFire: (kit) => fire(kit, LOOPS.cartFire, ({ body, near }) => ({ loud: 0.23, deep: 0.9 * body, dullAbove: 500 * 16 ** near })),
