@@ -213,3 +213,4 @@ The author, on the sound test page and then in a Journey, on a PC with headphone
 - The main risk is written in `docs/CONCEPT.md`: steps, wood and blows made by code may sound false next to a realistic look.
 - Left to tuning: every loudness, the distance curve, the Load and Torch levels at which the fires change, how often crows and creaks come, each Village's settings, the limit on sounds at once.
 - Phone speakers barely separate left and right; the game already tells the side on the screen, so nothing is lost there.
+- Changed on 2026-12-27, after the first listen (ticket 04): short sounds are CC0 recordings from the start, continuous ones stay made by code. This replaces what is said above about the crows being the only audio file and about other recordings being out of scope. See ADR 0003.

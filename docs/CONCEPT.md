@@ -138,7 +138,7 @@ At the Cart, a press let go halfway between tap and hold does nothing, and walki
   - **Lettering:** Cinzel, capitals as if cut in stone, for titles and buttons; EB Garamond for texts and numbers (2026-12-26: they replaced a terminal font).
 - Sound is ambience first: wind, steps, and a fire whose crackle tells how much Load is left. Dark ambient music follows what is happening rather than playing as a fixed soundtrack. Decided on 2026-12-27:
   - **Never the only way to know something.** The game is fully playable with the sound off; what matters (Load, Torch) is always on the screen.
-  - **Made by code**, without audio files; a recording only where code fails to the ear (see [ADR 0003](adr/0003-sound-is-generated-by-code.md)).
+  - **Continuous sounds made by code, short ones from free recordings** (see [ADR 0003](adr/0003-sound-is-generated-by-code.md)).
   - **The two fires speak.** The Cart's fire is full and deep with a large Load, thin and broken with a small one. The Torch has a smaller sound of its own that sputters before it goes out.
   - **Shades** have sounds that are neither human nor animal, one per kind, so that a kind can be told by ear.
   - **People have no voice:** Bearer, Followers and Wanderers are heard only through bodies and tools.
@@ -230,7 +230,7 @@ The average player in Hollowmere, 400 Journeys each. Where there is a Companion,
 - **Size.** Seven hand-shaped Roads, about eight kinds of Followers, eight to ten kinds of Shades, Weather, Sites, modelled art and shaders on two platforms is a lot for a personal project. Build in layers and expect to cut.
 - **Random Weather on a learnable Road.** Weather that changes without the player's doing can undo a plan; the warning must be early and readable.
 - **Shaders on phones.** Full-resolution lighting must stay cheap enough for mobile browsers.
-- **Generated sound against a realistic look.** Steps, wood and blows made by code may sound false, and only the author's ear can judge them.
+- **Two sources of sound.** Recordings of short sounds sit beside wind and fires made by code (decided on 2026-12-27, after blows made by code sounded false). They may not seem to belong to one place, and only the author's ear can judge that.
 
 ## Not decided yet
 

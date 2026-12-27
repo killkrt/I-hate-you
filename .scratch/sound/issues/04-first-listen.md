@@ -1,6 +1,6 @@
 # 04 — First listen: is generated sound good enough?
 
-Status: ready-for-human
+Status: resolved
 Blocked by: 01, 02
 Spec: `.scratch/sound/spec.md`
 
@@ -12,9 +12,9 @@ Listen with headphones on a PC and on a phone's own speaker.
 
 ## Done when
 
-- [ ] The wind and the four sounds of the Moves were heard on a PC with headphones and on a real phone
-- [ ] The author says one of: go on as decided; go on, with the changes written below; stop and reopen ADR 0003
-- [ ] What sounded false, and in which way, is written under Comments, so that the next tickets start from it
+- [x] The wind and the four sounds of the Moves were heard on a PC with headphones and on a real phone
+- [x] The author says one of: go on as decided; go on, with the changes written below; stop and reopen ADR 0003
+- [x] What sounded false, and in which way, is written under Comments, so that the next tickets start from it
 
 ## Comments
 
@@ -34,3 +34,9 @@ Listen with headphones on a PC and on a phone's own speaker.
 - They replace the sounds made by code in `src/sound/instruments.ts`; the takes are in `src/sound/recordings/` (about 410 KB), with sources and licence in `CC0.txt`.
 - For the next tickets: blows, bodies and wood (07) are likely to have the same problem. The same collections on the Internet Archive have more of them.
 - ⚠️ Still open: the wind, the Moves heard during a Journey, and a real phone.
+
+### 2026-12-27 — closed by the author
+
+- Heard on a PC and on a real phone, wind and recorded Moves: it works.
+- Verdict: go on, with one change. Continuous sounds (wind, the two fires) are made by code; short ones (blows, wood, bodies, steps) are CC0 recordings from the start, without trying them in code first. ADR 0003 says so now.
+- For the tickets that add short sounds: the agent finds and cuts alternatives, the author chooses by ear, sources and licence go in `src/sound/recordings/CC0.txt`.

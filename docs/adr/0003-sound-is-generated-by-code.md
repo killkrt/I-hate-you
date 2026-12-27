@@ -19,3 +19,11 @@ This covers ambience and effects only. Where the music comes from is not decided
 - No human or animal voices are generated: people are heard only through bodies and tools, and Shades have sounds that are neither human nor animal.
 - First exception: the crows heard by Day are a CC0 recording, because generated bird calls sound false.
 - Second exception, decided by the author on 2026-12-27: the Bearer's Moves (Strike, Burst, Throw and a Throw landing) are CC0 recordings. Two versions made by code were heard and rejected: no body, and still ugly after a second try. Sources and licence are in `src/sound/recordings/CC0.txt`.
+
+## Amended on 2026-12-27
+
+After the first listen, the author chose the option rejected above: **continuous sounds are made by code, short ones are CC0 recordings from the start.** The wind made by code convinced, on a PC and on a phone; the blows did not, twice. The reason for the rejection, not knowing which sounds need a recording, no longer holds.
+
+- The Fire still follows the Load and the Torch, because its sound is continuous.
+- Short sounds are no longer exceptions to be decided one by one, but each file is still listed with its source and licence in `src/sound/recordings/CC0.txt`.
+- The cost is accepted: two ways of working, and a larger download. Keep recordings short, in one channel and at 24000 samples per second.
