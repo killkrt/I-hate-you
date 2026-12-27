@@ -5,6 +5,7 @@ on the pages below. Found and cut on 2026-12-27.
 They come from the USC Cinema and Sunset Editorial collections of sound effects, on
 the Internet Archive:
 
+  Red Library: Creaks        https://archive.org/details/Red_Library_Creaks
   Red Library: Fire          https://archive.org/details/Red_Library_Fire
   SSE Library: FIRE          https://archive.org/details/SSE_Library_FIRE
   SSE Library: EXPLOSIONS    https://archive.org/details/SSE_Library_EXPLOSIONS
@@ -31,6 +32,9 @@ Each file is a stretch of a longer tape. The time is where the stretch starts.
   stoke-1.wav         GAS/FIREGas_Igniting gas jets; trike and gas flame_CS_USC.wav  2.25 s
   fall-1.wav          STEAM/WATRStm_Large burst of steam_CS_USC.wav          0.40 s
   rise-1.wav          R09-72-Lighting of Torch.wav, 0.9 times as fast        8.80 s
+  creak-1.wav         R26-05-Very Large Door Creaks.wav, 0.9 times as fast    0.66 s
+  creak-2.wav         the same, 0.9 times as fast                           13.44 s
+  creak-3.wav         the same, 0.9 times as fast                           21.00 s
 
 Changes: nothing below 40 Hz (below 60 for steal and rise, 120 for fall, 300 for
-gather), a fade at both ends, the same loudness for the takes of one sound, one channel, 24000 samples per second, 16 bits.
+gather, 90 for creak), nothing above 4500 Hz for creak, a fade at both ends, the same loudness for the takes of one sound, one channel, 24000 samples per second, 16 bits.

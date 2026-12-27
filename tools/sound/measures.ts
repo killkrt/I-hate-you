@@ -4,8 +4,8 @@
 /** One sound as it was computed: samples for the left and for the right, from -1 to 1 when nothing distorts. */
 export interface Recording { rate: number; left: Float32Array; right: Float32Array }
 
-/** The same sound made at the centre of the screen; at the left edge and at the right edge, when it has a place; with a small Load and with a large one, when it follows the Load. */
-export interface Takes { centre: Recording; left?: Recording; right?: Recording; small?: Recording; large?: Recording }
+/** The same sound made at the centre of the screen; at the left edge and at the right edge, when it has a place; with a small Load and with a large one, when it follows the Load; in the other Villages and at Night, when it changes there. */
+export interface Takes { centre: Recording; left?: Recording; right?: Recording; small?: Recording; large?: Recording; elsewhere?: Recording[] }
 
 /** A sound to judge. `lasts` is the time a short one is expected to end within, in seconds; a continuous one has none. */
 export interface Judged { name: string; lasts?: number }
@@ -28,19 +28,20 @@ export const secondsToMake = (sound: Judged): number => (sound.lasts === undefin
 /** Not silent, not distorted, on its side when it has one; a short sound ends in time, a continuous one holds its level. */
 export function judge(sound: Judged, takes: Takes): Verdict {
   const found: string[] = [], wrong: string[] = [];
-  const all = [takes.centre, takes.left, takes.right, takes.small, takes.large].filter((take) => take !== undefined), peak = Math.max(...all.map(loudest));
+  const all = [takes.centre, takes.left, takes.right, takes.small, takes.large, ...(takes.elsewhere ?? [])].filter((take) => take !== undefined), everywhere = [takes.centre, ...(takes.elsewhere ?? [])], peak = Math.max(...all.map(loudest));
   if (Number.isNaN(peak)) wrong.push('broken: not a number at some moment');
   else if (peak > 1) wrong.push(`distorted: peak ${peak.toFixed(2)}`);
   else found.push(`peak ${peak.toFixed(2)}`);
   if (loudest(takes.centre) < HEARD) wrong.push('silent');
+  else if (everywhere.some((take) => loudest(take) < HEARD)) wrong.push('silent in some Village, by Day or at Night');
   if (sound.lasts !== undefined) {
     const end = Math.max(...all.map(endsAt));
     if (end > sound.lasts) wrong.push(`ends at ${end.toFixed(2)} s, not within ${sound.lasts.toFixed(2)}`);
     else found.push(`ends at ${end.toFixed(2)} s`);
   } else {
-    const [quietest, loudestSecond] = levelsHeld(takes.centre), range = `${quietest.toFixed(3)} to ${loudestSecond.toFixed(3)}`;
-    if (quietest < loudestSecond * STEADY) wrong.push(`does not hold its level: ${range}`);
-    else found.push(`holds its level: ${range}`);
+    const held = everywhere.map(levelsHeld), ranges = held.map(([quietest, loudest]) => `${quietest.toFixed(3)} to ${loudest.toFixed(3)}`).join(', ');
+    if (held.some(([quietest, loudest]) => quietest < loudest * STEADY)) wrong.push(`does not hold its level: ${ranges}`);
+    else found.push(`holds its level: ${ranges}`);
   }
   if (takes.left && takes.right) {
     const misplaced = [misplacedOn('left', takes.left), misplacedOn('right', takes.right)].filter((flaw) => flaw !== undefined);

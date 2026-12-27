@@ -81,6 +81,14 @@ test('a continuous sound that stops and starts fails', () => {
   assert.equal(judge({ name: 'wind' }, { centre: lasting((t) => (t > 6 && t < 8 ? 0 : 0.3)) }).ok, false);
 });
 
+test('a sound that works in one Village and not in another, or not at Night, fails', () => {
+  const centre = lasting(() => 0.2);
+  assert.equal(judge({ name: 'wind' }, { centre, elsewhere: [lasting(() => 0.1)] }).ok, true);
+  assert.match(judge({ name: 'wind' }, { centre, elsewhere: [centre, lasting(() => 0)] }).line, /^FAIL +wind .*silent in some Village/);
+  assert.match(judge({ name: 'wind' }, { centre, elsewhere: [lasting((t) => 0.3 * Math.exp(-t / 2))] }).line, /^FAIL +wind .*does not hold its level/);
+  assert.match(judge({ name: 'strike', lasts: 0.2 }, { ...blows(0.18), elsewhere: [blow(0.4)] }).line, /^FAIL +strike .*ends at 0\.40 s/);
+});
+
 test('the time a continuous sound takes to come up is not held against it', () => {
   assert.equal(judge({ name: 'wind' }, { centre: lasting((t) => (t < 1.5 ? 0 : 0.2)) }).ok, true);
 });
