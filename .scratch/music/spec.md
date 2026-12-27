@@ -78,7 +78,7 @@ Changed by the author on 2026-12-27, after hearing the Music in the game:
 - Sounds and Music are independent: each has a switch and a volume of its own, and neither changes the other.
 - During a Journey, two buttons on the screen beside the one for pause turn them on and off.
 - A `Sound` screen, reached from pause and from both title screens, has the switches and the volumes. The Music is heard there, so that its volume is chosen by ear.
-- On and at full volume by default. Kept in the browser, and not erased with the Campaign.
+- Both on by default, the sounds at 50% and the Music at 100%. Kept in the browser, and not erased with the Campaign.
 
 ### Weight
 

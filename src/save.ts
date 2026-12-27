@@ -104,7 +104,7 @@ export class SoundSave {
 
   constructor(shelf: () => Shelf) { this.shelf = shelf; }
 
-  /** What makes no sense is as usual: on, at full volume. */
+  /** What makes no sense is as usual. */
   load(): SoundSettings {
     const settings = usualSettings();
     let saved: Partial<Record<string, { on?: unknown; volume?: unknown } | null>> | null = null;

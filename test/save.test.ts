@@ -130,7 +130,8 @@ test('while the browser refuses to save, what this tab remembers is what counts'
 
 const chosen: SoundSettings = { sounds: { on: false, volume: 0.3 }, music: { on: true, volume: 0.7 } };
 
-test('sounds and Music are on, at full volume, until the player decides otherwise', () => {
+test('sounds and Music are on, the sounds at half volume, until the player decides otherwise', () => {
+  assert.deepEqual(usualSettings(), { sounds: { on: true, volume: 0.5 }, music: { on: true, volume: 1 } });
   assert.deepEqual(new SoundSave(() => new FakeShelf()).load(), usualSettings());
 });
 
@@ -163,5 +164,5 @@ test('where the browser refuses to keep the settings, or has damaged ones, what 
     assert.deepEqual(new SoundSave(() => damaged).load(), usualSettings(), text);
   }
   damaged.texts.set('i-hate-you.sound', '{"sounds":{"on":false},"music":{"volume":0.4}}');
-  assert.deepEqual(new SoundSave(() => damaged).load(), { sounds: { on: false, volume: 1 }, music: { on: true, volume: 0.4 } }, 'what makes sense is kept');
+  assert.deepEqual(new SoundSave(() => damaged).load(), { sounds: { on: false, volume: 0.5 }, music: { on: true, volume: 0.4 } }, 'what makes sense is kept');
 });
