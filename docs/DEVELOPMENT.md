@@ -8,7 +8,7 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md). The design is in [C
 |---|---|
 | `npm install` | Once, after cloning (Node 24 or later) |
 | `npm run dev` | Play on this computer |
-| `npm run phone` | Same, and prints the address to open on a phone on the same Wi-Fi |
+| `npm run phone` | Same, and prints the address to open on a phone on the same Wi-Fi. Stop `npm run dev` first: only one of the two can run at a time |
 | `npm test` | Tests of the rules, of the balance report and of the light of Day and Night |
 | `npm run check` | Type check |
 | `npm run balance` | Plays many Journeys to Ashford with scripted players and prints how they went |

@@ -16,3 +16,21 @@ A person plays the whole mini-campaign on both devices. Scripted players cannot 
 - [ ] Closing the game during a Journey and coming back works on the phone
 - [ ] Buying an Improvement feels worth it, the Lamplighter included
 - [ ] Problems found are written as new tickets
+
+## Comments
+
+**2026-12-27** — 🔀 Not done: this ticket is for a person, and no box above is ticked. What a machine can check was checked first, so that the try by hand starts on firm ground.
+
+Checked, on this Mac only:
+
+- `npm run check`, `npm test` (169 tests) and `npm run build` pass.
+- In a windowless Chrome set up as a phone with touch, from 640 x 312 to 932 x 430: during a Journey nothing overlaps, leaves the screen or is cut, the longest label of the action button ("Hire Lamplighter") included.
+- Closing the page in Hollowmere's second Night and opening it again offers "Continue" and resumes from the dawn of Day 2. Hiding the page pauses the game.
+- The most crowded Night is Ashford's third: up to 41 Shades at once (Hollowmere: 33 to 35). There the game holds 60 frames per second even with the processor slowed six times, so the rules and the list of sprites are not the weight. ⚠️ This used the Mac's graphics card: it says nothing about a phone's, which is what the box above asks.
+- ⚠️ The Campaign screen does not fit a phone's height once the Companion is bought: ticket 12.
+- ⚠️ `npm run phone` refuses to start while `npm run dev` is running in another terminal. Now said in `docs/DEVELOPMENT.md`.
+
+Shortcuts for the try by hand, after the address that `npm run phone` prints. Each starts a new Journey in place of the one in progress:
+
+- `#village=ashford&seed=15&bot=skilled&skip=530` — a scripted player in the most crowded Night; the 41 Shades come about 20 seconds later. Only to watch whether it stays smooth.
+- `#village=hollowmere&improvements=lamplighters,companion&companion=lamplighter` — Hollowmere with a Lamplighter from the start, without buying anything. The real purchases still have to be tried from the Campaign screen.
