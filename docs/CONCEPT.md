@@ -136,7 +136,17 @@ At the Cart, a press let go halfway between tap and hold does nothing, and walki
   - **Hollowmere** has the same land in another air: pale green mist that never quite clears, mostly dead trees, a larger moon, and a broken viaduct across a valley instead of the castle. Everything above about light and dark holds there too, but none of its Days is fully clear and its Night is slightly green instead of blue.
   - **Scale:** the screen is 200 units tall; a person is about 24.
   - **Lettering:** Cinzel, capitals as if cut in stone, for titles and buttons; EB Garamond for texts and numbers (2026-12-26: they replaced a terminal font).
-- Sound is ambience first: wind, steps, and a fire whose crackle tells how much Load is left. Dark ambient music follows what is happening rather than playing as a fixed soundtrack.
+- Sound is ambience first: wind, steps, and a fire whose crackle tells how much Load is left. Dark ambient music follows what is happening rather than playing as a fixed soundtrack. Decided on 2026-12-27:
+  - **Never the only way to know something.** The game is fully playable with the sound off; what matters (Load, Torch) is always on the screen.
+  - **Made by code**, without audio files; a recording only where code fails to the ear (see [ADR 0003](adr/0003-sound-is-generated-by-code.md)).
+  - **The two fires speak.** The Cart's fire is full and deep with a large Load, thin and broken with a small one. The Torch has a smaller sound of its own that sputters before it goes out.
+  - **Shades** have sounds that are neither human nor animal, one per kind, so that a kind can be told by ear.
+  - **People have no voice:** Bearer, Followers and Wanderers are heard only through bodies and tools.
+  - **The land** is wind, creaking trees, the Cart's wheels, and a few distant crows by Day that fall silent at nightfall. Every Village uses the same sounds with its own settings; Day and Night sound different.
+  - **Left and right.** A sound comes from the side where it happens, as seen from the centre of the screen, and fades with distance, down to silence about one screen beyond the edge.
+  - **Nightfall, dawn, arrival and the loss of the Fire** are marked by the sounds of the world changing, not by notes.
+  - **When sounds pile up**, this order stays audible: the Torch going out and Fire being stolen, the Bearer's Moves, Shades, Followers, ambience.
+  - **Screens** have a few quiet sounds, with the wind going on underneath. The player has one control: sound on or off, on the title and pause screens.
 - The first Village teaches by playing, without tutorial text.
 
 ## What the prototype showed
@@ -220,6 +230,7 @@ The average player in Hollowmere, 400 Journeys each. Where there is a Companion,
 - **Size.** Seven hand-shaped Roads, about eight kinds of Followers, eight to ten kinds of Shades, Weather, Sites, modelled art and shaders on two platforms is a lot for a personal project. Build in layers and expect to cut.
 - **Random Weather on a learnable Road.** Weather that changes without the player's doing can undo a plan; the warning must be early and readable.
 - **Shaders on phones.** Full-resolution lighting must stay cheap enough for mobile browsers.
+- **Generated sound against a realistic look.** Steps, wood and blows made by code may sound false, and only the author's ear can judge them.
 
 ## Not decided yet
 
@@ -228,6 +239,7 @@ The average player in Hollowmere, 400 Journeys each. Where there is a Companion,
 - The names of the Villages after Cairnwick.
 - The exact Sites and Weather effects.
 - What makes the final Journey different, beyond being longer and harder.
+- Where the music comes from and how it follows the scene.
 
 ## Build order
 
@@ -235,4 +247,5 @@ The average player in Hollowmere, 400 Journeys each. Where there is a Companion,
 2. **Core Journey** — built: one complete Journey with the new rules, on the code base the real game will use (see [DEVELOPMENT.md](DEVELOPMENT.md)). Played by a person on a PC and on a real phone, as part of step 4.
 3. **Realistic art** — built: the whole core Journey in the look of the reference, described under *Look and sound*. Seen on a real phone as part of step 4.
 4. **Mini-campaign** — built: Ashford, Hollowmere and the first four Improvements. Cairnwick is shown but closed. No Sites, Weather or sound. Played by a person on a PC and on a real phone on 2026-12-27.
-5. Everything after that is to be planned.
+5. **Sound** — decided, not specified: ambience and effects as described under *Look and sound*, with a sound test page to judge them by ear. No music. Branch `milestone-sound`.
+6. Everything after that is to be planned.
