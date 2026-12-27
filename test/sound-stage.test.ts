@@ -109,6 +109,14 @@ test('a sound the Score gives no side to is measured once, with no left or right
   assert.equal(wind.right, undefined);
 });
 
+test('Village and Day or Night change the wind, and it is measured as it is in each', () => {
+  const wind = (setting: Partial<Setting>): string => JSON.stringify(hear(new Score(), { ...usualSetting(), ...setting }, { on: ['wind'] }).tones.wind);
+  const all = (['ashford', 'hollowmere'] as const).flatMap((village) => [false, true].map((night) => wind({ village, night })));
+  assert.equal(new Set(all).size, 4);
+  const measured = toMeasure().find((sound) => sound.name === 'wind')!;
+  assert.deepEqual(new Set([measured.centre, ...measured.elsewhere].map((heard) => JSON.stringify(heard.tones.wind))), new Set(all));
+});
+
 test('measuring twice asks for exactly the same sounds', () => {
   assert.deepEqual(toMeasure(), toMeasure());
 });

@@ -1,11 +1,11 @@
-import type { VillageId } from '../../src/sim/campaign.ts';
+import { VILLAGE_IDS, type VillageId } from '../../src/sim/campaign.ts';
 import { CFG } from '../../src/sim/config.ts';
 import { FOLLOWER_KINDS } from '../../src/sim/followers.ts';
 import { createJourney } from '../../src/sim/journey.ts';
 import type { GameEvent, Journey, ShadeKind, Side } from '../../src/sim/types.ts';
 import { VILLAGES } from '../../src/sim/villages.ts';
 import { lastsFor } from '../../src/sound/instruments.ts';
-import { CONTINUOUS_SOUNDS, Score, SHORT_SOUNDS, silence, type ContinuousSound, type Heard, type Listener, type ShortSound } from '../../src/sound/score.ts';
+import { BY_CHANCE, CONTINUOUS_SOUNDS, Score, SHORT_SOUNDS, silence, type ContinuousSound, type Cue, type Heard, type Listener, type ShortSound } from '../../src/sound/score.ts';
 
 // The stage of the sound test: a Journey set as the author asks, and read by the
 // Score like any other. Nothing here decides what is heard: the sound test page and
@@ -96,10 +96,13 @@ const EVENTS: readonly GameEvent[] = [
 /** What the Score says is heard when one short sound starts, over the continuous sounds that are switched on. */
 export function hear(score: Score, setting: Setting, play: { start?: ShortSound; on?: readonly ContinuousSound[] }): Heard {
   const { journey, listener, there } = stage(setting);
-  const heard = score.read(journey, play.start ? eventsThatStart(play.start, score, journey).map((event) => ('x' in event ? { ...event, x: there } : event)) : [], listener);
+  const byItself = BY_CHANCE.find((sound) => sound === play.start); // no event starts it: it is asked for
+  const events = play.start && !byItself ? eventsThatStart(play.start, score, journey).map((event) => ('x' in event ? { ...event, x: there } : event)) : [];
+  const heard = score.read(journey, events, listener);
+  const cues: Cue[] = byItself ? score.byChance(byItself, journey, there, listener) : heard.cues.filter((cue) => cue.sound === play.start);
   const tones = { ...heard.tones };
   for (const sound of CONTINUOUS_SOUNDS) if (!play.on?.includes(sound)) tones[sound] = silence().tones[sound];
-  return { cues: heard.cues.filter((cue) => cue.sound === play.start), tones };
+  return { cues, tones };
 }
 
 /** The Score is asked which event starts a sound: one event at a time, heard from where it happens. */
@@ -112,8 +115,8 @@ function eventsThatStart(sound: ShortSound, score: Score, journey: Journey): Gam
 const SMALL_LOAD = 4; // the end is close
 
 /** A sound alone, as the Score describes it at the centre of the screen and, when the Score gives it a side, at the left edge and at the right edge.
- * One that follows the Load comes with a small one and with a large one too. */
-export type Measured = Sound & { centre: Heard; left?: Heard; right?: Heard; small?: Heard; large?: Heard };
+ * One that follows the Load comes with a small one and with a large one too, and one that changes with the Village or the Night comes as it is in each of them. */
+export type Measured = Sound & { centre: Heard; left?: Heard; right?: Heard; small?: Heard; large?: Heard; elsewhere: Heard[] };
 
 /** What the measuring command makes: every sound alone, at the start of a Journey to Ashford. */
 export function toMeasure(): Measured[] {
@@ -122,6 +125,7 @@ export function toMeasure(): Measured[] {
     const as = (setting: Partial<Setting>): Heard => hear(score, { ...usualSetting(), ...setting }, sound.lasts === undefined ? { on: [sound.name] } : { start: sound.name });
     const left = as({ side: -1, distance: EDGE }), right = as({ side: 1, distance: EDGE }), small = as({ load: SMALL_LOAD }), large = as({ load: LARGEST.load });
     const same = (a: Heard, b: Heard): boolean => JSON.stringify(a) === JSON.stringify(b);
-    return { ...sound, centre: as({}), ...(same(left, right) ? {} : { left, right }), ...(same(small, large) ? {} : { small, large }) };
+    const centre = as({}), elsewhere = VILLAGE_IDS.flatMap((village) => [false, true].map((night) => as({ village, night }))).filter((heard) => !same(heard, centre));
+    return { ...sound, centre, elsewhere, ...(same(left, right) ? {} : { left, right }), ...(same(small, large) ? {} : { small, large }) };
   });
 }

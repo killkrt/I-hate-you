@@ -98,27 +98,45 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
     loudness: 1.1,
     lasts: 0.95,
   },
+  // the wood of a large tree straining
+  creak: {
+    takes: [
+      new URL('./recordings/creak-1.wav', import.meta.url).href,
+      new URL('./recordings/creak-2.wav', import.meta.url).href,
+      new URL('./recordings/creak-3.wav', import.meta.url).href,
+    ],
+    loudness: 0.5,
+    lasts: 3.2,
+  },
 };
 
 /** Each continuous sound, built once and left running; what comes out of it is turned up and down, and placed, by what the Score says. */
 const CONTINUOUS: Record<ContinuousSound, (kit: Kit) => Voice> = {
-  // air through a narrow gap that opens and closes slowly, in gusts
+  // air through a gap that opens and closes slowly, wide and high by Day, low and dark at Night, with a hum that grows in the dark
   wind: ({ ctx, air }) => {
-    const source = ctx.createBufferSource(), dull = ctx.createBiquadFilter(), gap = ctx.createBiquadFilter(), gust = ctx.createGain();
-    source.buffer = air;
-    source.loop = true;
+    const source = loop(ctx, air), dull = ctx.createBiquadFilter(), gap = ctx.createBiquadFilter(), hollow = ctx.createBiquadFilter();
+    const rush = ctx.createGain(), hum = ctx.createGain(), gusts = ctx.createGain(), gustDepth = ctx.createGain();
     dull.type = 'lowpass';
-    dull.frequency.value = 1200;
-    gap.type = 'bandpass';
-    gap.frequency.value = 380;
+    gap.type = hollow.type = 'bandpass';
     gap.Q.value = 0.7;
-    gust.gain.value = 0.35;
-    sway(ctx, gap.frequency, 0.13, 150);
-    sway(ctx, gap.frequency, 0.31, 80);
-    sway(ctx, gust.gain, 0.09, 0.11);
-    source.connect(dull).connect(gap).connect(gust);
-    source.start();
-    return { out: gust };
+    hollow.Q.value = 9;
+    sway(ctx, gap.frequency, 0.13, 70);
+    sway(ctx, gap.frequency, 0.31, 40);
+    sway(ctx, hollow.frequency, 0.07, 45);
+    source.connect(dull).connect(gap).connect(rush).connect(gusts);
+    source.connect(hollow).connect(hum).connect(gusts);
+    loop(ctx, wander(ctx, 23, 0.05, 0.5)).connect(gustDepth).connect(gusts.gain);
+    const shape: Voice['shape'] = ({ body, broken }, set) => {
+      const between = (open: number, dark: number): number => open * (dark / open) ** body; // as the ear hears pitch
+      set(dull.frequency, between(1700, 650));
+      set(gap.frequency, between(520, 210));
+      set(hollow.frequency, between(620, 360));
+      set(rush.gain, between(0.42, 0.6)); // a lower wind needs more to be heard as loud
+      set(hum.gain, 0.9 * body ** 2);
+      set(gustDepth.gain, 0.8 * broken);
+    };
+    shape({ level: 0, side: 0, body: 0, broken: 0 }, (setting, value) => { setting.value = value; });
+    return { out: gusts, shape };
   },
   // a large fire: a deep roar under slow, heavy crackles
   cartFire: (kit) => fire(kit, { roarBelow: [420, 150], roar: [0.35, 4.2], hissAround: 1300, hiss: [0.1, 0.16], crackles: [0.5, 0.75], popsPerSecond: 9, popsAround: 1100, flicker: [1, 5], depth: 0.3 }),

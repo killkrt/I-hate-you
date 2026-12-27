@@ -1,15 +1,20 @@
 import { CFG } from '../sim/config.ts';
 import { LOW_LOAD, LOW_TORCH } from '../sim/fire.ts';
-import { clamp } from '../sim/math.ts';
+import { clamp, lerp } from '../sim/math.ts';
 import type { GameEvent, Journey } from '../sim/types.ts';
+import { soundOf, type Wind } from './places.ts';
 
 // The Score decides what should be heard. It reads the Journey and never changes
 // it, never calls the rules and never draws from the Journey's seed. No browser
 // code here: how each sound is made is in instruments.ts.
 
 /** Every sound that starts, plays once and ends. */
-export const SHORT_SOUNDS = ['strike', 'burst', 'throw', 'throwLands', 'steal', 'gather', 'stoke', 'fall', 'rise'] as const;
+export const SHORT_SOUNDS = ['strike', 'burst', 'throw', 'throwLands', 'steal', 'gather', 'stoke', 'fall', 'rise', 'creak'] as const;
 export type ShortSound = (typeof SHORT_SOUNDS)[number];
+
+/** The short sounds no event starts: they come by themselves, now and then. How often is a setting of each Village. */
+export const BY_CHANCE = ['creak'] as const satisfies readonly ShortSound[];
+export type ChanceSound = (typeof BY_CHANCE)[number];
 
 /** Every sound that goes on for as long as its level is above zero. */
 export const CONTINUOUS_SOUNDS = ['wind', 'cartFire', 'torch'] as const;
@@ -30,7 +35,7 @@ export const SILENT_EVENTS: readonly EventType[] = [
   'shadeHit', 'shadeDies', 'shadeBurns', 'lurkerWakes',
   'followerHit', 'followerAttacks', 'followerDies', 'barricadeHit', 'barricadeBreaks',
   'hire', 'build', 'camp',
-  'nightfall', 'dawn',
+  'nightfall', 'dawn', // heard in the wind, which drops or opens up again
   'arrived', 'lost', // heard in the Cart's fire, which flares or dies
 ];
 
@@ -46,6 +51,12 @@ const ARRIVAL_FALL_OFF = 0.5; // the flare of an arrival carries as far as a the
 const PITCH_SPREAD = 0.07; // how far above or below its usual pitch a short sound can be
 const CART_FIRE = { least: 0.25, most: 0.75 }; // how loud the Cart's fire is with next to no Load and with a full one; only the flare of an arrival is at 1
 const TORCH_LEAST = 0.6; // how loud the Torch is when it is about to go out: still heard, since its sputter is a warning
+const DUSK = 26, DAWN = 9; // seconds before nightfall in which the wind begins to darken, and seconds before and after dawn in which it opens up: as long as the sky takes
+const NIGHTFALL = 4; // seconds the wind takes to be wholly that of the Night, once Night has fallen
+const HUSH = { level: 0.25, after: 4, until: 14 }; // at nightfall the wind drops to this share of itself, then comes back
+const SWELL = { level: 1.25, after: 6, until: 18 }; // at dawn it rises to this much of itself, then settles
+const LEAST_WAIT = 0.4; // what comes by itself waits between this share of its usual time and as much above it as this is below
+const CHANCE_REACH = 1; // screens from the centre within which what comes by itself happens
 const BREAKS_AT = 0.5; // how broken a fire is as soon as it falls below its warning; it is wholly so when nothing is left
 
 /** One short sound to start. */
@@ -79,6 +90,8 @@ export function silence(): Heard {
 
 export class Score {
   private readonly chance: () => number;
+  private readonly waits: Partial<Record<ChanceSound, number>> = {}; // seconds of the Journey until each is heard again
+  private time = 0; // of the Journey, when it was last read
 
   /** `chance` gives the variations between one sound and the next: a source of its own, never the Journey's seed. */
   constructor(chance: () => number = Math.random) { this.chance = chance; }
@@ -89,13 +102,50 @@ export class Score {
       const sound = SOUND_OF[event.type];
       if (!sound) continue;
       const x = 'x' in event ? event.x : event.type === 'stoke' ? j.cart.x : listener.x; // what has no place is heard from the centre
-      const loudness = loudnessAt(x, listener, FALL_OFF_OF[sound]);
-      if (loudness <= 0) continue;
-      cues.push({ sound, side: sideAt(x, listener), loudness, pitch: 1 + (this.chance() * 2 - 1) * PITCH_SPREAD });
+      cues.push(...this.cue(sound, x, listener));
     }
-    return { cues, tones: { wind: { level: 1, side: 0, body: 1, broken: 0 }, cartFire: cartFire(j, listener), torch: torch(j, listener) } };
+    const passed = j.time - this.time;
+    this.time = j.time;
+    if (passed > 0 && passed < 1) for (const sound of BY_CHANCE) cues.push(...this.wait(sound, passed, j, listener)); // otherwise it is another Journey, or the same moment again
+    return { cues, tones: { wind: wind(j), cartFire: cartFire(j, listener), torch: torch(j, listener) } };
+  }
+
+  /** One of the sounds that come by themselves, heard now from this place, as it is in this Village. */
+  byChance(sound: ChanceSound, j: Journey, x: number, listener: Listener): Cue[] {
+    const { loudness, pitch } = soundOf(j.village).byChance[sound];
+    return this.cue(sound, x, listener, loudness, pitch);
+  }
+
+  /** Lets time pass for a sound that comes by itself. When its moment comes it is heard from somewhere around, and the next moment is drawn. */
+  private wait(sound: ChanceSound, passed: number, j: Journey, listener: Listener): Cue[] {
+    const draw = (): number => soundOf(j.village).byChance[sound].every * (LEAST_WAIT + 2 * (1 - LEAST_WAIT) * this.chance());
+    const left = (this.waits[sound] ?? draw()) - passed;
+    this.waits[sound] = left > 0 ? left : draw();
+    return left > 0 ? [] : this.byChance(sound, j, listener.x + (this.chance() * 2 - 1) * CHANCE_REACH * listener.width, listener);
+  }
+
+  /** A short sound to start at this place: none if it is too far to be heard. */
+  private cue(sound: ShortSound, x: number, listener: Listener, loud = 1, usualPitch = 1): Cue[] {
+    const loudness = loud * loudnessAt(x, listener, FALL_OFF_OF[sound]);
+    return loudness > 0 ? [{ sound, side: sideAt(x, listener), loudness, pitch: usualPitch * (1 + (this.chance() * 2 - 1) * PITCH_SPREAD) }] : [];
   }
 }
+
+/** All around, so it has no side. Each Village has its own by Day and at Night. Nightfall is heard as it drops and darkens, dawn as it opens up again. */
+function wind(j: Journey): Tone {
+  const { day, night } = soundOf(j.village), dark = darkness(j), now = (part: keyof Wind): number => lerp(day[part], night[part], dark);
+  const change = j.phase === 'night' ? HUSH : j.day > 1 ? SWELL : null; // no dawn comes before the first Day
+  const share = change ? lerp(1, change.level, Math.min(ramp(j.clock, 0, change.after), 1 - ramp(j.clock, change.after, change.until))) : 1;
+  return { level: Math.min(1, now('level') * share), side: 0, body: now('body'), broken: now('broken') };
+}
+
+/** From 0 by Day to 1 at Night, and half way at nightfall and at dawn. */
+function darkness(j: Journey): number {
+  if (j.phase === 'night') return Math.min(0.5 + 0.5 * ramp(j.clock, 0, NIGHTFALL), 1 - 0.5 * ramp(j.clock, CFG.NIGHT - DAWN, CFG.NIGHT));
+  return 0.5 * Math.max(ramp(j.clock, CFG.DAY - DUSK, CFG.DAY), j.day > 1 ? 1 - ramp(j.clock, 0, DAWN) : 0);
+}
+
+const ramp = (v: number, from: number, to: number): number => clamp((v - from) / (to - from), 0, 1);
 
 /** Follows the Load, and flares when the Cart arrives. When the Fire is lost there is no Load left, so it is silent. */
 function cartFire(j: Journey, listener: Listener): Tone {
