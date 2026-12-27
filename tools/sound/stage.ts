@@ -1,11 +1,12 @@
 import { VILLAGE_IDS, type VillageId } from '../../src/sim/campaign.ts';
 import { CFG } from '../../src/sim/config.ts';
-import { FOLLOWER_KINDS } from '../../src/sim/followers.ts';
+import { addFollower, FOLLOWER_KINDS } from '../../src/sim/followers.ts';
 import { createJourney } from '../../src/sim/journey.ts';
+import { spawnShade } from '../../src/sim/shades.ts';
 import type { GameEvent, Journey, ShadeKind, Side } from '../../src/sim/types.ts';
 import { VILLAGES } from '../../src/sim/villages.ts';
 import { lastsFor } from '../../src/sound/instruments.ts';
-import { BY_CHANCE, CONTINUOUS_SOUNDS, Score, SHORT_SOUNDS, silence, type ContinuousSound, type Cue, type Heard, type Listener, type ShortSound } from '../../src/sound/score.ts';
+import { CONTINUOUS_SOUNDS, Score, SHORT_SOUNDS, silence, WITHOUT_EVENT, type ContinuousSound, type Cue, type Heard, type Listener, type ShortSound } from '../../src/sound/score.ts';
 
 // The stage of the sound test: a Journey set as the author asks, and read by the
 // Score like any other. Nothing here decides what is heard: the sound test page and
@@ -13,6 +14,7 @@ import { BY_CHANCE, CONTINUOUS_SOUNDS, Score, SHORT_SOUNDS, silence, type Contin
 
 const SCREEN = 356; // world units from the left edge of the screen to the right one, as on a 16:9 screen
 const EDGE = 0.5; // the edge of the screen, in screens from its centre
+const SHADE_KINDS = Object.keys(CFG.SHADES) as ShadeKind[];
 
 /** A sound of the game. A short one says the time it is expected to end within, in seconds; a continuous one has none. */
 export type Sound = { name: ShortSound; lasts: number } | { name: ContinuousSound; lasts?: undefined };
@@ -27,23 +29,29 @@ export interface Setting {
   load: number;
   torch: number; // Fire in the Torch
   side: Side; // of the screen, where what is heard happens
+  stoked: boolean;
+  shades: number; // how many of each kind there are, on each side of the screen
   outcome: Journey['outcome'];
   distance: number; // how far from the centre of the screen that is, in screens: 0.5 is the edge
 }
 
 /** The most each of them can be set to on the sound test page. */
-export const LARGEST = { load: CFG.HEAVY_AT, torch: CFG.TORCH_MAX, distance: 2 };
+export const LARGEST = { load: CFG.HEAVY_AT, torch: CFG.TORCH_MAX, shades: 12, distance: 2 };
 
 /** The start of a Journey, heard from where it happens. */
 export function usualSetting(village: VillageId = 'ashford'): Setting {
   const { load, bearer } = createJourney(1, VILLAGES[village]);
-  return { village, night: false, load, torch: bearer.torch, outcome: 'travelling', side: 1, distance: 0 };
+  return { village, night: false, load, torch: bearer.torch, stoked: false, shades: 1, outcome: 'travelling', side: 1, distance: 0 };
 }
 
-/** The Journey the Score is shown, where it is heard from and where what is heard happens: the Bearer at the centre of the screen, the Cart at that place. */
+/** The Journey the Score is shown, where it is heard from and where what is heard happens: the Bearer at the centre of the screen, the Cart and a Follower at that place, and Shades as far from the centre, on both sides. */
 function stage(setting: Setting): { journey: Journey; listener: Listener; there: number } {
   const journey = createJourney(1, VILLAGES[setting.village]), there = journey.bearer.x + setting.side * setting.distance * SCREEN;
   journey.cart.x = there;
+  journey.cart.stoke = setting.stoked ? CFG.STOKE_TIME : 0;
+  addFollower(journey, 'guard', there);
+  journey.followers[0].id = EVERY_EVENT.followerHit.id;
+  for (const side of [-1, 1]) for (const kind of SHADE_KINDS) for (let i = 0; i < setting.shades; i++) spawnShade(journey, kind, journey.bearer.x + side * Math.max(1, setting.distance * SCREEN)); // never at the very centre, which is on no side
   journey.outcome = setting.outcome;
   journey.load = setting.outcome === 'lost' ? 0 : setting.load; // that is what losing means
   journey.bearer.torch = setting.torch;
@@ -85,10 +93,10 @@ export const EVERY_EVENT: { [T in GameEvent['type']]: Extract<GameEvent, { type:
 };
 
 /** The same events in every variant the rules can report, in case a sound is started by one of them only. */
-const EVENTS: readonly GameEvent[] = [
+export const EVENTS: readonly GameEvent[] = [
   ...Object.values(EVERY_EVENT),
   ...(['load', 'target'] as const).map((reason): GameEvent => ({ type: 'refused', reason })),
-  ...(Object.keys(CFG.SHADES) as ShadeKind[]).flatMap((kind): GameEvent[] => [{ type: 'shadeDies', x: 0, kind }, { type: 'shadeBurns', x: 0, kind }]),
+  ...SHADE_KINDS.flatMap((kind): GameEvent[] => [{ type: 'shadeDies', x: 0, kind }, { type: 'shadeBurns', x: 0, kind }]),
   ...FOLLOWER_KINDS.flatMap((kind): GameEvent[] => [{ type: 'followerAttacks', id: 1, kind, x: 0, to: 10 }, { type: 'hire', x: 0, follower: kind }]),
   { type: 'camp', made: false },
 ];
@@ -96,10 +104,10 @@ const EVENTS: readonly GameEvent[] = [
 /** What the Score says is heard when one short sound starts, over the continuous sounds that are switched on. */
 export function hear(score: Score, setting: Setting, play: { start?: ShortSound; on?: readonly ContinuousSound[] }): Heard {
   const { journey, listener, there } = stage(setting);
-  const byItself = BY_CHANCE.find((sound) => sound === play.start); // no event starts it: it is asked for
+  const byItself = WITHOUT_EVENT.find((sound) => sound === play.start); // no event starts it: it is asked for
   const events = play.start && !byItself ? eventsThatStart(play.start, score, journey).map((event) => ('x' in event ? { ...event, x: there } : event)) : [];
   const heard = score.read(journey, events, listener);
-  const cues: Cue[] = byItself ? score.byChance(byItself, journey, there, listener) : heard.cues.filter((cue) => cue.sound === play.start);
+  const cues: Cue[] = byItself ? score.withoutEvent(byItself, journey, there, listener) : heard.cues.filter((cue) => cue.sound === play.start);
   const tones = { ...heard.tones };
   for (const sound of CONTINUOUS_SOUNDS) if (!play.on?.includes(sound)) tones[sound] = silence().tones[sound];
   return { cues, tones };
@@ -115,17 +123,22 @@ function eventsThatStart(sound: ShortSound, score: Score, journey: Journey): Gam
 const SMALL_LOAD = 4; // the end is close
 
 /** A sound alone, as the Score describes it at the centre of the screen and, when the Score gives it a side, at the left edge and at the right edge.
- * One that follows the Load comes with a small one and with a large one too, and one that changes with the Village or the Night comes as it is in each of them. */
+ * One that follows the Load comes with a small one and with a large one too, and one that changes with the Village, the Night or the number of Shades comes as it is in each of them. */
 export type Measured = Sound & { centre: Heard; left?: Heard; right?: Heard; small?: Heard; large?: Heard; elsewhere: Heard[] };
 
 /** What the measuring command makes: every sound alone, at the start of a Journey to Ashford. */
 export function toMeasure(): Measured[] {
   const score = new Score(() => 0.5); // the usual pitch, and the same at every run
   return SOUNDS.map((sound) => {
+    const isHeard = (heard: Heard): boolean => sound.lasts !== undefined || heard.tones[sound.name].level > 0; // some are silent on purpose, as the wheels are at Night
     const as = (setting: Partial<Setting>): Heard => hear(score, { ...usualSetting(), ...setting }, sound.lasts === undefined ? { on: [sound.name] } : { start: sound.name });
     const left = as({ side: -1, distance: EDGE }), right = as({ side: 1, distance: EDGE }), small = as({ load: SMALL_LOAD }), large = as({ load: LARGEST.load });
     const same = (a: Heard, b: Heard): boolean => JSON.stringify(a) === JSON.stringify(b);
-    const centre = as({}), elsewhere = VILLAGE_IDS.flatMap((village) => [false, true].map((night) => as({ village, night }))).filter((heard) => !same(heard, centre));
+    const centre = as({}), elsewhere = VILLAGE_IDS.flatMap((village) => [false, true].map((night) => as({ village, night }))).filter((heard) => !same(heard, centre) && isHeard(heard));
+    const crowded = as({ shades: LARGEST.shades });
+    if (!same(crowded, centre)) elsewhere.push(crowded);
+    if (sound.name.endsWith('Left')) return { ...sound, centre, elsewhere, left }; // only ever heard on its own side
+    if (sound.name.endsWith('Right')) return { ...sound, centre, elsewhere, right };
     return { ...sound, centre, elsewhere, ...(same(left, right) ? {} : { left, right }), ...(same(small, large) ? {} : { small, large }) };
   });
 }

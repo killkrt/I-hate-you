@@ -64,7 +64,7 @@ export function openSoundTest(): void {
   }
 
   /** A slider for a number of the setting, with what it stands for beside it. */
-  function slider(title: string, key: 'load' | 'torch' | 'distance', step: number, says: (value: number) => string): Child {
+  function slider(title: string, key: 'load' | 'torch' | 'shades' | 'distance', step: number, says: (value: number) => string): Child {
     const input = make('input', { type: 'range', min: '0', max: String(LARGEST[key]), step: String(step) }), value = make('output');
     input.oninput = () => { setting[key] = Number(input.value); show(); };
     refresh.push(() => { input.value = String(setting[key]); value.textContent = says(setting[key]); });
@@ -98,10 +98,12 @@ export function openSoundTest(): void {
       slider('Distance', 'distance', 0.05, (distance) => `${distance.toFixed(2)} screens`), // from the centre of the screen
       slider('Load', 'load', 1, (load) => String(load)),
       slider('Fire in the Torch', 'torch', 0.1, (torch) => torch.toFixed(1)),
+      slider('Shades of each kind, on each side', 'shades', 1, (shades) => String(shades)),
     ),
     make('section', { className: 'setting' },
       ...choice('Village', VILLAGE_IDS, (id) => VILLAGES[id].name, () => setting.village, (id) => { setting.village = id; }),
       ...choice('Day or Night', [false, true], (night) => (night ? 'Night' : 'Day'), () => setting.night, (night) => { setting.night = night; }),
+      ...choice('The Cart', [false, true], (stoked) => (stoked ? 'Stoked' : 'Not Stoked'), () => setting.stoked, (stoked) => { setting.stoked = stoked; }),
       ...choice('The Journey', ['travelling', 'arrived', 'lost'] as const, (outcome) => words(outcome), () => setting.outcome, (outcome) => { setting.outcome = outcome; }),
       make('h2', {}, 'The Score says'), told,
     ),
@@ -123,8 +125,8 @@ export function openSoundTest(): void {
   function show(): void {
     for (const again of refresh) again();
     const lines = [...on].map((sound) => {
-      const { level, side, body, broken } = hear(score, setting, { on: [sound] }).tones[sound];
-      return `${words(sound)}: level ${level.toFixed(2)}, side ${side.toFixed(2)}, body ${body.toFixed(2)}, broken ${broken.toFixed(2)}`;
+      const { level, side, body, broken, pace } = hear(score, setting, { on: [sound] }).tones[sound];
+      return `${words(sound)}: level ${level.toFixed(2)}, side ${side.toFixed(2)}, body ${body.toFixed(2)}, broken ${broken.toFixed(2)}, pace ${pace.toFixed(2)}`;
     });
     if (last) {
       const cue = last.heard.cues[0];

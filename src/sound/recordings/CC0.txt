@@ -10,6 +10,18 @@ the Internet Archive:
   SSE Library: FIRE          https://archive.org/details/SSE_Library_FIRE
   SSE Library: EXPLOSIONS    https://archive.org/details/SSE_Library_EXPLOSIONS
   SSE Library: WATER         https://archive.org/details/SSE_Library_WATER
+  Gold Tape 24: Body Falls       https://archive.org/details/GOLD_TAPE_24_Body_Falls
+  Red Library: Fights            https://archive.org/details/Red_Library_Fights
+  Red Library: Foley Props 2     https://archive.org/details/Red_Library_Foley_Props_2
+  Red Library: Foley Props 5     https://archive.org/details/Red_Library_Foley_Props_5
+  Red Library: Footsteps 4       https://archive.org/details/Red_Library_Footsteps_4
+  Red Library: Impacts           https://archive.org/details/Red_Library_Impacts
+  Red Library: Tools             https://archive.org/details/Red_Library_Tools
+  Red Library: Wagons            https://archive.org/details/Red_Library_Wagons
+  SSE Library: AIR               https://archive.org/details/SSE_Library_AIR
+  SSE Library: DESTRUCTION       https://archive.org/details/SSE_Library_DESTRUCTION
+  SSE Library: SWOOSHES          https://archive.org/details/SSE_Library_SWOOSHES
+  SSE Library: WEAPONS           https://archive.org/details/SSE_Library_WEAPONS
 
 Each file is a stretch of a longer tape. The time is where the stretch starts.
 
@@ -35,6 +47,49 @@ Each file is a stretch of a longer tape. The time is where the stretch starts.
   creak-1.wav         R26-05-Very Large Door Creaks.wav, 0.9 times as fast    0.66 s
   creak-2.wav         the same, 0.9 times as fast                           13.44 s
   creak-3.wav         the same, 0.9 times as fast                           21.00 s
+  step-1.wav              R19-19-Slow Footsteps Deep Dirt.wav                                          0.80 s
+  step-2.wav              the same                                                                     1.49 s
+  step-3.wav              the same                                                                     6.85 s
+  step-4.wav              the same                                                                     9.90 s
+  struck-1.wav            R15-20-Padded Hits.wav                                                       4.94 s
+  struck-2.wav            the same                                                                     5.76 s
+  struck-3.wav            the same                                                                     6.89 s
+  refused-1.wav           R19-36-Chopping with Knife.wav                                               3.68 s
+  hire-1.wav              R27-41-Metal Gear Rattles on Army.wav                                        9.08 s
+  hire-2.wav              the same                                                                     7.62 s
+  build-1.wav             R28-41-Hammer Metal Stakes or Nails.wav                                     36.21 s
+  make-camp-1.wav         R21-66-Wooden Wagon Stops.wav                                                3.95 s
+  break-camp-1.wav        R22-02-Metal Rattle Wood Rattle for Wagon.wav                                9.37 s
+  break-camp-2.wav        the same                                                                    19.94 s
+  guard-blow-1.wav        SWORD/WEAPSwrd_Hitting large object with sword_CS_USC.wav                    2.37 s
+  guard-blow-2.wav        the same                                                                     3.07 s
+  guard-blow-3.wav        the same                                                                     5.24 s
+  slinger-shot-1.wav      WHIP/WEAPWhip_Whip swishes; several_CS_USC.wav                               8.31 s
+  slinger-shot-2.wav      the same                                                                    16.13 s
+  slinger-shot-3.wav      the same                                                                    20.17 s
+  follower-hit-1.wav      R17-40-Padded Punches.wav                                                    1.44 s
+  follower-hit-2.wav      the same                                                                     8.45 s
+  follower-hit-3.wav      the same                                                                    16.54 s
+  follower-dies-1.wav     G24-05-Object falling with Cloth Rustling.wav                                6.08 s
+  follower-dies-2.wav     the same                                                                     9.45 s
+  follower-dies-3.wav     the same                                                                    13.24 s
+  barricade-hit-1.wav     R27-18-Axe Hits Wood Door.wav                                                1.25 s
+  barricade-hit-2.wav     the same                                                                    11.61 s
+  barricade-hit-3.wav     the same                                                                    19.81 s
+  barricade-breaks-1.wav  COLLAPSE/DESTRClpse_Wooden building collapses quickly_CS_USC.wav             2.20 s
+  shade-hit-1.wav         R27-14-Break Sticks and Twigs.wav, 0.6 times as fast                         3.77 s
+  shade-hit-2.wav         the same, 0.6 times as fast                                                 13.95 s
+  shade-hit-3.wav         the same, 0.6 times as fast                                                 21.40 s
+  shade-dies-1.wav        WHOOSH/WHSH_Scifi swish by_CS_USC.wav                                       34.45 s
+  shade-burns-1.wav       TORCH/FIRETrch_Acetylene torch; multiple pops_CS_USC.wav                     1.93 s
+  shade-burns-2.wav       the same                                                                     8.44 s
+  shade-burns-3.wav       the same                                                                     0.16 s
+  ambush-1.wav            BURST/AIRBrst_Carbon dioxide fire extinguisher; long blast_CS_USC.wav, 0.7 times as fast   1.08 s
+  wheels-loop.wav         R04-55-Creaky Wagon.wav                                                      4.60 s
 
 Changes: nothing below 40 Hz (below 60 for steal and rise, 120 for fall, 300 for
-gather, 90 for creak), nothing above 4500 Hz for creak, a fade at both ends, the same loudness for the takes of one sound, one channel, 24000 samples per second, 16 bits.
+gather, 90 for creak, 60 for every file after creak, 50 for wheels-loop), nothing above
+4500 Hz for creak, 1400 for refused and 7000 for wheels-loop, a fade at both ends, the
+same loudness for the takes of one sound, one channel, 24000 samples per second, 16 bits.
+The end of wheels-loop is blended into its start instead, so that it can be played over
+and over.
