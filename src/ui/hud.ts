@@ -227,6 +227,12 @@ export class Screens {
     this.show(`<h1>I Hate You</h1><p>Bring the Fire to the Village. Whatever you spend never arrives.</p>${touch ? '' : keys()}`, [['Begin', begin]]);
   }
 
+  /** In place of the title, when the game was closed during a Journey. */
+  interrupted(j: Journey, resume: () => void, leave: () => void): void {
+    this.show(`<h1>I Hate You</h1><p>Your Journey to ${j.village.name} is not over. It goes on from the ${j.day === 1 ? 'start' : `dawn of Day ${j.day}`}.</p>`,
+      [['Continue', resume], ['The Campaign', leave]]);
+  }
+
   pause(touch: boolean, resume: () => void, restart: () => void, leave: () => void): void {
     this.show(`<h1>Paused</h1>${touch ? '' : keys()}`, [['Resume', resume], ['Start over', restart], ['Leave', leave]], resume);
   }

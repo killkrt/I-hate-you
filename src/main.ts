@@ -1,7 +1,7 @@
 import { loadPictures } from './render/art.ts';
 import { Scene } from './render/scene.ts';
-import { CampaignSave } from './save.ts';
-import { buy, chooseCompanion, createCampaign, recordJourney, VILLAGE_IDS, type VillageId } from './sim/campaign.ts';
+import { CampaignSave, JourneySave } from './save.ts';
+import { buy, chooseCompanion, createCampaign, recordJourney, VILLAGE_IDS, villageIdOf, type VillageId } from './sim/campaign.ts';
 import { forecast, type Forecast } from './sim/cart.ts';
 import { DT } from './sim/config.ts';
 import { FOLLOWER_KINDS } from './sim/followers.ts';
@@ -19,8 +19,10 @@ const touchLayer = document.querySelector<HTMLElement>('#touch')!;
 let touch = matchMedia('(pointer: coarse)').matches;
 const save = new CampaignSave(() => localStorage);
 let campaign = save.load();
-let village: VillageId = 'ashford'; // where the Journey goes
-let journey: Journey = createJourney(newSeed(), VILLAGES[village]);
+const journeySave = new JourneySave(() => localStorage);
+const interrupted = journeySave.load(); // the Journey in progress when the page was closed
+let village: VillageId = interrupted ? villageIdOf(interrupted.village) : 'ashford'; // where the Journey goes
+let journey: Journey = interrupted ?? createJourney(newSeed(), VILLAGES[village]);
 let ahead: Forecast = forecast(journey);
 let mode: 'title' | 'campaign' | 'playing' | 'paused' | 'ending' | 'over' = 'title';
 let endingTime = 0;
@@ -54,13 +56,33 @@ function newSeed(): number { return (Math.random() * 2 ** 31) | 0; }
 
 function begin(seed = newSeed()): void {
   campaign = save.latest(campaign); // another tab may have bought something
-  journey = createJourney(seed, VILLAGES[village], trial ?? campaign.improvements, trialCompanion ?? campaign.companion);
+  enter(createJourney(seed, VILLAGES[village], trial ?? campaign.improvements, trialCompanion ?? campaign.companion));
+  journeySave.clear(); // if the new one cannot be saved, the one before must not come back
+  keepJourney();
+}
+function keepJourney(): void {
+  journeySave.store(journey);
+  if (journeySave.refused && !save.refused) hud.say('This browser refuses to save your Journey', 5); // otherwise the Campaign screen has said it
+}
+function enter(j: Journey): void {
+  journey = j;
   ahead = forecast(journey);
   scene.reset(journey);
   controls.release();
   screens.hide();
   mode = 'playing';
   showControls();
+}
+/** The first screen. A Journey that was interrupted comes first; going to the Campaign instead gives it up. */
+function showTitle(): void {
+  if (!interrupted) { screens.title(touch, () => showCampaign()); return; }
+  screens.interrupted(interrupted, () => {
+    const saved = journeySave.load(); // another tab may have ended it, or gone further
+    if (!saved) { showCampaign(); return; }
+    village = villageIdOf(saved.village);
+    enter(saved);
+    hud.react(journey, journey.events); // says which Day it is, as at any dawn
+  }, () => askToLeave(showTitle));
 }
 /** `pressed` is what was just bought or chosen there. */
 function showCampaign(pressed?: ImprovementId | FollowerKind): void {
@@ -86,8 +108,11 @@ function askToErase(): void {
     showCampaign();
   }]);
 }
-function askToLeave(): void {
-  screens.confirm('Leave the Journey?', 'It will be given up, and its Fire with it.', ['Stay', showPause], ['Leave', () => showCampaign()]);
+function askToLeave(stay: () => void): void {
+  screens.confirm('Leave the Journey?', 'It will be given up, and its Fire with it.', ['Stay', stay], ['Leave', () => {
+    journeySave.clear();
+    showCampaign();
+  }]);
 }
 function showControls(): void {
   document.body.classList.toggle('touch', touch);
@@ -101,7 +126,7 @@ function pause(): void {
   showPause();
   showControls();
 }
-function showPause(): void { screens.pause(touch, resume, () => begin(), askToLeave); }
+function showPause(): void { screens.pause(touch, resume, () => begin(), () => askToLeave(showPause)); }
 function resume(): void {
   if (mode !== 'paused') return;
   screens.hide();
@@ -126,6 +151,7 @@ function advance(input: Input): void {
   step(journey, input);
   scene.react(journey, journey.events);
   hud.react(journey, journey.events);
+  if (journey.outcome !== 'travelling' || journey.events.some((e) => e.type === 'dawn')) keepJourney();
   if (journey.outcome !== 'travelling' && mode === 'playing') {
     mode = 'ending';
     if (journey.outcome === 'arrived') { // saved now, in case the page is closed before the next screen
@@ -177,7 +203,7 @@ function watchSpeed(elapsed: number): void {
   if (slowTime >= 3) { slowTime = 0; scene.save(); }
 }
 
-screens.title(touch, () => showCampaign());
+showTitle();
 showControls();
 requestAnimationFrame(frame);
 
