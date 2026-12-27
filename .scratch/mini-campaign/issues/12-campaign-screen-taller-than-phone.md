@@ -1,6 +1,6 @@
 # 12 — The Campaign screen is taller than a phone once the Companion is bought
 
-Status: needs-triage
+Status: resolved
 Blocked by: none
 Spec: `.scratch/mini-campaign/spec.md`
 
@@ -26,5 +26,15 @@ How far the screen has to be scrolled to see its end, in pixels:
 
 ## Done when
 
-- [ ] The user has looked at it on a real phone and said whether it needs fixing
-- [ ] If it does: with every Improvement owned, the three Villages, the Companion and all four Improvements are in sight together at 667 x 331 and at 932 x 430
+- [x] The user has said whether it needs fixing — asked for the fix on 2026-12-27; how it looks on a real phone is still for ticket 11
+- [x] If it does: with every Improvement owned, the three Villages, the Companion and all four Improvements are in sight together at 667 x 331 and at 932 x 430
+
+## Comments
+
+**2026-12-27** — Done, in `src/ui/style.css` only. Measured in a windowless Chrome; not yet seen on a real phone (ticket 11).
+
+- With every Improvement owned, the Villages, the Companion and all four Improvements are in sight together at all five sizes of the table. The tightest is 640 x 312, with 3 pixels to spare.
+- "Erase the Campaign" is still reached by scrolling on the four smaller sizes (12 to 67 pixels); at 932 x 430 nothing scrolls.
+- The smaller sizes of the screens now begin under 540 pixels of height instead of 420, so a large phone and a low window on a computer get them too. The Villages' buttons and the space between rows grow with the height, up to what a computer shows.
+- Lowest buttons: the Companion's 44 pixels, an Improvement 47. Text sizes are unchanged, apart from a smaller title.
+- The title, pause, confirmation and end screens still fit without scrolling, and the HUD of a Journey is unchanged.
