@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { judge, notMade, secondsToMake, type Recording } from '../tools/sound/measures.ts';
+import { judge, judgeCrowd, notMade, secondsToMake, type Recording } from '../tools/sound/measures.ts';
 
 const RATE = 8000; // samples per second: enough for these tests
 
@@ -141,4 +141,18 @@ test('a sound that follows the Load must be louder and deeper with a large one t
   assert.match(verdict(hum(0.4, 600), hum(0.1, 200)).line, /^FAIL .*not louder/);
   assert.match(verdict(hum(0.1, 200), hum(0.4, 600)).line, /^FAIL .*not deeper/);
   assert.match(verdict(hum(0, 600), hum(0.4, 200)).line, /^FAIL .*silent with a small Load/);
+});
+
+test('in a crowd, what must be heard has to stand out every time, and nothing may be held back', () => {
+  /** A hum of 1000 Hz for four seconds, this loud at each moment. */
+  const hum = (level: (second: number) => number): Recording => {
+    const samples = Float32Array.from({ length: 4 * RATE }, (_, i) => level(i / RATE) * Math.sin(2 * Math.PI * 1000 * i / RATE));
+    return { rate: RATE, left: samples, right: samples };
+  };
+  const moments = [{ at: 1, lasts: 0.4 }, { at: 3, lasts: 0.4 }], alone = hum(() => 0.2);
+  const verdict = (others: Recording, together = hum(() => 0.5), when = moments) => judgeCrowd('steal', { alone, others, together, moments: when, unbent: 0.9 });
+  assert.match(verdict(hum(() => 0.1)).line, /^ok +steal .*heard 2 times, 6\.0 to 6\.0 dB/);
+  assert.match(verdict(hum((second) => (second < 2 ? 0.1 : 0.4))).line, /^FAIL .*lost in the crowd: -6\.0 dB/, 'once is enough');
+  assert.match(verdict(hum(() => 0.1), hum(() => 0.95)).line, /^FAIL .*distorted: peak 0\.95/);
+  assert.match(verdict(hum(() => 0.1), undefined, []).line, /^FAIL .*it never happens/);
 });

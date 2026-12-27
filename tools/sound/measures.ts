@@ -19,7 +19,9 @@ const AFTER = 0.5; // seconds computed after a short sound should have ended, to
 const COMES_UP = 2; // seconds a continuous sound is given to come up, before it is measured
 const HELD = 12; // seconds a continuous sound is then measured for: longer than its slowest sway
 const STEADY = 0.25; // the quietest second of a continuous sound is at least this much of its loudest one
-const NAME = 15; // letters kept for a sound's name, so that the lines stay in columns
+const STANDS_OUT = 0; // dB over everything else together at which a sound is clearly heard in a crowd
+const LOW = 500; // Hz below which a sound counts less and less in a crowd
+const NAME = 20; // letters kept for a sound's name, so that the lines stay in columns
 const CLEARLY = 1.25; // a sound is on one side when it is this many times louder there than on the other, and louder or deeper than another when it is so by this much
 
 /** How many seconds of a sound have to be computed to judge it. */
@@ -58,6 +60,32 @@ export function judge(sound: Judged, takes: Takes): Verdict {
     if (loud > quiet * CLEARLY && high > low * CLEARLY) found.push(`louder and deeper with a large Load: ${quiet.toFixed(3)} to ${loud.toFixed(3)}, ${high.toFixed(0)} to ${low.toFixed(0)} Hz`);
   }
   return verdict(sound, wrong, found);
+}
+
+/** A crowded moment as it was computed: what must be heard, by itself; everything else, by itself; all of it together; and when what must be heard starts and for how long it is listened to, in seconds; and up to which peak the Instruments leave the sounds together as they are. */
+export interface Crowd { alone: Recording; others: Recording; together: Recording; moments: readonly { at: number; lasts: number }[]; unbent: number }
+
+/** Whether something is clearly heard every time it happens in a crowd, and whether the crowd as a whole stays below the point where the Instruments begin to hold it back. */
+export function judgeCrowd(name: string, { alone, others, together, moments, unbent }: Crowd): Verdict {
+  const found: string[] = [], wrong: string[] = [], peak = loudest(together);
+  const over = moments.map(({ at, lasts }) => {
+    const [mine, theirs] = [alone, others].map((r) => Math.hypot(...[r.left, r.right].map((samples) => level(asHeard(samples, r.rate), Math.round(at * r.rate), Math.round(lasts * r.rate)))));
+    return 20 * Math.log10(mine / theirs);
+  });
+  const least = Math.min(...over);
+  if (!moments.length) wrong.push('it never happens');
+  else if (!(least >= STANDS_OUT)) wrong.push(`lost in the crowd: ${least.toFixed(1)} dB over the rest at worst`);
+  else found.push(`heard ${moments.length} times, ${least.toFixed(1)} to ${Math.max(...over).toFixed(1)} dB over the rest`);
+  if (!(peak <= unbent)) wrong.push(`distorted: peak ${peak.toFixed(2)}`);
+  else found.push(`peak ${peak.toFixed(2)} all together`);
+  return verdict({ name }, wrong, found);
+}
+
+/** Leaves out most of what is low, which the ear, and a phone even more, hears much less than its samples say. */
+function asHeard(samples: Float32Array, rate: number): Float32Array {
+  const keeps = 1 / (1 + 2 * Math.PI * LOW / rate), out = new Float32Array(samples.length);
+  for (let i = 1; i < samples.length; i++) out[i] = keeps * (out[i - 1] + samples[i] - samples[i - 1]);
+  return out;
 }
 
 /** Around which pitch a sound is, in Hz: the faster its samples change for how loud it is, the higher. */

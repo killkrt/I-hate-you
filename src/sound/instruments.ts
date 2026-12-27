@@ -1,6 +1,6 @@
 import { clamp, randomFrom } from '../sim/math.ts';
 import type { ShadeKind } from '../sim/types.ts';
-import { CONTINUOUS_SOUNDS, SHORT_SOUNDS, SILENT, type ContinuousSound, type Cue, type Heard, type ShortSound, type Tone } from './score.ts';
+import { CONTINUOUS_SOUNDS, rankOf, RANKS, SHORT_SOUNDS, SILENT, type ContinuousSound, type Cue, type Heard, type Rank, type ShortSound, type Tone } from './score.ts';
 
 // The Instruments make what the Score describes, with the browser's Web Audio and
 // no library. The land and the fires are made by code; the wheels, the Shades and every
@@ -10,6 +10,7 @@ import { CONTINUOUS_SOUNDS, SHORT_SOUNDS, SILENT, type ContinuousSound, type Cue
 const VOLUME = 0.8; // of everything together
 const FADE = 0.4; // seconds a continuous sound takes to follow what the Score says of it
 const CUT = 0.05; // the same, for a short sound that is cut: fast, but without a click
+const DUCK = { down: 0.04, up: 0.25 }; // the same, for a rank that is turned down, at once, and for one that comes back
 
 /** What a continuous sound is built from. */
 interface Kit {
@@ -22,8 +23,8 @@ interface Kit {
 /** A continuous sound once built: where it comes out, and, when it can change, what makes it fuller, thinner or broken. */
 interface Voice { out: AudioNode; shape?: (tone: Tone, set: (setting: AudioParam, value: number) => void) => void }
 
-/** A short sound: the takes it is played from, one after the other, how loud they are played, and the seconds within which it ends. */
-interface ShortRecipe { takes: readonly string[]; loudness: number; lasts: number }
+/** A short sound: the takes it is played from, one after the other, and how loud they are played. */
+interface ShortRecipe { takes: readonly string[]; loudness: number }
 
 // Where each recording comes from is in recordings/CC0.txt. The addresses are written whole because the build looks for them.
 const SHORT: Record<ShortSound, ShortRecipe> = {
@@ -35,7 +36,6 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/strike-3.wav', import.meta.url).href,
     ],
     loudness: 1.1,
-    lasts: 0.5,
   },
   // one blast of a flame thrower
   burst: {
@@ -45,7 +45,6 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/burst-3.wav', import.meta.url).href,
     ],
     loudness: 1.55,
-    lasts: 1.7,
   },
   // a fire bottle flying by, made faster and lighter
   throw: {
@@ -55,13 +54,11 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/throw-3.wav', import.meta.url).href,
     ],
     loudness: 0.67,
-    lasts: 0.55,
   },
   // a small, muffled explosion
   throwLands: {
     takes: [new URL('./recordings/throw-lands-1.wav', import.meta.url).href],
     loudness: 1.55,
-    lasts: 0.95,
   },
   // a torch catching fire: flames torn away
   steal: {
@@ -71,7 +68,6 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/steal-3.wav', import.meta.url).href,
     ],
     loudness: 1.6,
-    lasts: 0.8,
   },
   // a few twigs crackling
   gather: {
@@ -81,25 +77,21 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/gather-3.wav', import.meta.url).href,
     ],
     loudness: 0.6,
-    lasts: 0.35,
   },
   // jets of gas lit all at once
   stoke: {
     takes: [new URL('./recordings/stoke-1.wav', import.meta.url).href],
     loudness: 1.2,
-    lasts: 2.1,
   },
   // a burst of steam that dies away: the Torch put out
   fall: {
     takes: [new URL('./recordings/fall-1.wav', import.meta.url).href],
     loudness: 1.3,
-    lasts: 1.45,
   },
   // a torch being lit
   rise: {
     takes: [new URL('./recordings/rise-1.wav', import.meta.url).href],
     loudness: 1.1,
-    lasts: 0.95,
   },
   // a flame flapping like cloth
   torchLow: {
@@ -108,13 +100,11 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/torch-low-2.wav', import.meta.url).href,
     ],
     loudness: 1.5,
-    lasts: 0.55,
   },
   // a jet of gas catching
   torchFull: {
     takes: [new URL('./recordings/torch-full-1.wav', import.meta.url).href],
     loudness: 1.5,
-    lasts: 1.1,
   },
   // slow steps in loose earth
   step: {
@@ -125,7 +115,6 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/step-4.wav', import.meta.url).href,
     ],
     loudness: 0.25,
-    lasts: 0.5,
   },
   // blows on something padded
   struck: {
@@ -135,13 +124,11 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/struck-3.wav', import.meta.url).href,
     ],
     loudness: 1.4,
-    lasts: 0.4,
   },
   // a tap of a knife on a board, dulled
   refused: {
     takes: [new URL('./recordings/refused-1.wav', import.meta.url).href],
     loudness: 0.65,
-    lasts: 0.15,
   },
   // gear rattling on someone's back
   hire: {
@@ -150,19 +137,16 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/hire-2.wav', import.meta.url).href,
     ],
     loudness: 0.75,
-    lasts: 0.85,
   },
   // three blows of a hammer on stakes
   build: {
     takes: [new URL('./recordings/build-1.wav', import.meta.url).href],
     loudness: 1,
-    lasts: 1.4,
   },
   // a wooden wagon coming to a stop
   makeCamp: {
     takes: [new URL('./recordings/make-camp-1.wav', import.meta.url).href],
     loudness: 1,
-    lasts: 1.95,
   },
   // the rattle of a wagon
   breakCamp: {
@@ -171,7 +155,6 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/break-camp-2.wav', import.meta.url).href,
     ],
     loudness: 1,
-    lasts: 0.9,
   },
   // a sword on something large
   guardBlow: {
@@ -181,7 +164,6 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/guard-blow-3.wav', import.meta.url).href,
     ],
     loudness: 0.65,
-    lasts: 0.5,
   },
   // a thin whip, quicker
   slingerShot: {
@@ -191,7 +173,6 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/slinger-shot-3.wav', import.meta.url).href,
     ],
     loudness: 0.6,
-    lasts: 0.4,
   },
   // punches on cloth
   followerHit: {
@@ -201,7 +182,6 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/follower-hit-3.wav', import.meta.url).href,
     ],
     loudness: 0.7,
-    lasts: 0.4,
   },
   // something falling, with a rustle of cloth
   followerDies: {
@@ -211,7 +191,6 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/follower-dies-3.wav', import.meta.url).href,
     ],
     loudness: 1.1,
-    lasts: 1.65,
   },
   // an axe on a door
   barricadeHit: {
@@ -221,13 +200,11 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/barricade-hit-3.wav', import.meta.url).href,
     ],
     loudness: 0.9,
-    lasts: 0.4,
   },
   // a wooden building collapsing
   barricadeBreaks: {
     takes: [new URL('./recordings/barricade-breaks-1.wav', import.meta.url).href],
     loudness: 1.5,
-    lasts: 2.3,
   },
   // twigs breaking, slowed down
   shadeHit: {
@@ -237,13 +214,11 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/shade-hit-3.wav', import.meta.url).href,
     ],
     loudness: 0.8,
-    lasts: 0.6,
   },
   // an unnatural breath going by
   shadeDies: {
     takes: [new URL('./recordings/shade-dies-1.wav', import.meta.url).href],
     loudness: 1.1,
-    lasts: 1.55,
   },
   // pops of a gas flame
   shadeBurns: {
@@ -253,13 +228,11 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/shade-burns-3.wav', import.meta.url).href,
     ],
     loudness: 1,
-    lasts: 0.5,
   },
   // a sudden jet of gas, slowed down
   ambush: {
     takes: [new URL('./recordings/ambush-1.wav', import.meta.url).href],
     loudness: 1.9,
-    lasts: 1.2,
   },
   // the wood of a large tree straining
   creak: {
@@ -269,7 +242,6 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/creak-3.wav', import.meta.url).href,
     ],
     loudness: 1.3,
-    lasts: 3.2,
   },
   // a crow far away, cawing two or three times
   crow: {
@@ -279,7 +251,6 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/crow-3.wav', import.meta.url).href,
     ],
     loudness: 1.2,
-    lasts: 3.9,
   },
   // on the screens, where everything is kept quiet: a cup set down on a table
   menuMove: {
@@ -289,7 +260,6 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/menu-move-3.wav', import.meta.url).href,
     ],
     loudness: 0.4,
-    lasts: 0.2,
   },
   // something small put down on a wooden table
   menuPress: {
@@ -298,13 +268,11 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/menu-press-2.wav', import.meta.url).href,
     ],
     loudness: 0.45,
-    lasts: 0.3,
   },
   // a sand bag dropped on a wooden floor
   menuBack: {
     takes: [new URL('./recordings/menu-back-1.wav', import.meta.url).href],
     loudness: 0.45,
-    lasts: 0.4,
   },
   // a match struck and lit
   menuBuy: {
@@ -313,7 +281,6 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/menu-buy-2.wav', import.meta.url).href,
     ],
     loudness: 0.65,
-    lasts: 0.85,
   },
   // a flat, dull knock on wood
   menuRefused: {
@@ -322,7 +289,6 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/menu-refused-2.wav', import.meta.url).href,
     ],
     loudness: 0.6,
-    lasts: 0.3,
   },
 };
 
@@ -480,9 +446,6 @@ function fire({ ctx, hiss: noise }: Kit, recipe: FireRecipe): Voice {
   return { out: gasps, shape };
 }
 
-/** How long a short sound lasts, in seconds. */
-export const lastsFor = (sound: ShortSound): number => SHORT[sound].lasts;
-
 const files = new Map<string, Promise<ArrayBuffer>>(); // every recording asked for, by address: downloaded once
 
 /** The content of a recording. One that cannot be downloaded is asked for again the next time. */
@@ -508,13 +471,20 @@ export class Instruments {
   private readonly going = {} as Record<ContinuousSound, { fader: GainNode; place?: StereoPannerNode; shape: Voice['shape']; told: Tone }>; // the continuous sounds, and what each was last told
   private readonly takes = {} as Record<ShortSound, AudioBuffer[]>; // the recordings that are ready
   private readonly played = {} as Record<ShortSound, number>; // how many times each short sound was played
-  private readonly sounding = new Map<AudioBufferSourceNode, GainNode>(); // the short sounds still being heard, and how loud each is
+  private readonly sounding = new Map<Cue, { source: AudioBufferSourceNode; loud: GainNode }>(); // the short sounds still being heard
+  private readonly ranks = {} as Record<Rank, { all: GainNode; told: number }>; // everything of one rank passes through here, to be turned down together
 
   constructor(ctx: BaseAudioContext) {
     this.ctx = ctx;
     this.out = ctx.createGain();
     this.out.gain.value = VOLUME;
     this.out.connect(ceiling(ctx, ctx.destination)); // many Moves at once are held back, not cut off
+    for (const rank of RANKS) {
+      const all = ctx.createGain();
+      all.gain.value = 1;
+      all.connect(this.out);
+      this.ranks[rank] = { all, told: 1 };
+    }
     const loops: Promise<void>[] = [];
     const replay: Kit['replay'] = (address, pace = 1, from = 0) => {
       const source = ctx.createBufferSource();
@@ -528,7 +498,7 @@ export class Instruments {
       const fader = ctx.createGain(), place = ctx.createStereoPanner?.(), { out, shape } = CONTINUOUS[name](kit); // where it cannot be placed, everything comes from the middle
       fader.gain.value = 0;
       out.connect(fader);
-      (place ? fader.connect(place) : fader).connect(this.out);
+      (place ? fader.connect(place) : fader).connect(this.ranks[rankOf(name)].all);
       this.going[name] = { fader, place, shape, told: SILENT };
     }
     this.ready = Promise.all([...loops, ...SHORT_SOUNDS.map(async (name) => {
@@ -552,6 +522,13 @@ export class Instruments {
       if (going.place) going.place.pan.setTargetAtTime(tone.side, now, fade);
       going.shape?.(tone, (setting, value) => setting.setTargetAtTime(value, now, fade));
     }
+    for (const rank of RANKS) {
+      const going = this.ranks[rank], share = heard.shares[rank];
+      if (share === going.told || (share !== 1 && Math.abs(share - going.told) < 0.004)) continue;
+      going.all.gain.setTargetAtTime(share, now, share < going.told ? DUCK.down : DUCK.up);
+      going.told = share;
+    }
+    for (const cue of heard.dropped) this.stop(cue, now);
     for (const cue of heard.cues) this.start(cue, now);
   }
 
@@ -565,11 +542,15 @@ export class Instruments {
   /** Ends the short sounds still being heard. */
   cut(): void {
     const now = this.ctx.currentTime;
-    for (const [source, loud] of this.sounding) {
-      loud.gain.setTargetAtTime(0, now, CUT);
-      source.stop(now + CUT * 8);
-    }
-    this.sounding.clear();
+    for (const cue of this.sounding.keys()) this.stop(cue, now);
+  }
+
+  private stop(cue: Cue, at: number): void {
+    const going = this.sounding.get(cue);
+    if (!going) return; // it had ended, or was never ready to be played
+    going.loud.gain.setTargetAtTime(0, at, CUT);
+    going.source.stop(at + CUT * 8);
+    this.sounding.delete(cue);
   }
 
   private async read(address: string): Promise<AudioBuffer> {
@@ -577,7 +558,7 @@ export class Instruments {
   }
 
   private start(cue: Cue, at: number): void {
-    const { ctx } = this, takes = this.takes[cue.sound];
+    const { ctx } = this, takes = this.takes[cue.sound], out = this.ranks[rankOf(cue.sound)].all;
     if (!takes.length) return;
     const source = ctx.createBufferSource(), loud = ctx.createGain();
     source.buffer = takes[this.played[cue.sound]++ % takes.length]; // not the same take twice in a row, where there is more than one
@@ -587,10 +568,10 @@ export class Instruments {
     if (ctx.createStereoPanner) { // where it is missing, everything comes from the middle
       const side = ctx.createStereoPanner();
       side.pan.value = cue.side;
-      loud.connect(side).connect(this.out);
-    } else loud.connect(this.out);
-    this.sounding.set(source, loud);
-    source.onended = () => this.sounding.delete(source);
+      loud.connect(side).connect(out);
+    } else loud.connect(out);
+    this.sounding.set(cue, { source, loud });
+    source.onended = () => this.sounding.delete(cue);
     source.start(at);
   }
 }
@@ -696,14 +677,15 @@ function sway(ctx: BaseAudioContext, setting: AudioParam, timesPerSecond: number
   wave.start();
 }
 
+export const UNBENT = 0.92; // how loud the sounds together can be and still come out exactly as they are
 const REACH = 4; // how loud the sounds together can be before they are simply cut
 
-/** Where to send what must never go above 1 on the way to `out`: nothing changes up to 0.7, then it is bent. */
+/** Where to send what must never go above 1 on the way to `out`: nothing changes up to UNBENT, then it is bent. */
 function ceiling(ctx: BaseAudioContext, out: AudioNode): AudioNode {
   const into = ctx.createGain(), shaper = ctx.createWaveShaper(), curve = new Float32Array(4097); // odd, so that silence stays silence
   for (let i = 0; i < curve.length; i++) {
-    const loudness = (i / (curve.length - 1) * 2 - 1) * REACH, over = Math.abs(loudness) - 0.7;
-    curve[i] = over <= 0 ? loudness : Math.sign(loudness) * (0.7 + 0.3 * Math.tanh(over / 0.3));
+    const loudness = (i / (curve.length - 1) * 2 - 1) * REACH, over = Math.abs(loudness) - UNBENT, room = 1 - UNBENT;
+    curve[i] = over <= 0 ? loudness : Math.sign(loudness) * (UNBENT + room * Math.tanh(over / room));
   }
   into.gain.value = 1 / REACH;
   shaper.curve = curve;

@@ -44,6 +44,42 @@ export const CONTINUOUS_SOUNDS = [
 ] as const;
 export type ContinuousSound = (typeof CONTINUOUS_SOUNDS)[number];
 
+/** How important a sound is, from 1, what decides the Journey, to 5, the ambience. While a sound plays, those of the ranks below it are turned down. */
+export const RANKS = [1, 2, 3, 4, 5] as const;
+export type Rank = (typeof RANKS)[number];
+
+/** The rank of every short sound, and the seconds within which it ends. */
+const SHORT: Record<ShortSound, { rank: Rank; lasts: number }> = {
+  // what decides the Journey: the Torch going out and Fire being stolen
+  steal: { rank: 1, lasts: 0.8 }, fall: { rank: 1, lasts: 1.45 }, torchLow: { rank: 1, lasts: 0.55 },
+  // the Bearer's Moves, and what the Bearer has to know at once
+  strike: { rank: 2, lasts: 0.5 }, burst: { rank: 2, lasts: 1.7 }, throw: { rank: 2, lasts: 0.55 }, throwLands: { rank: 2, lasts: 0.95 },
+  rise: { rank: 2, lasts: 0.95 }, struck: { rank: 2, lasts: 0.4 }, refused: { rank: 2, lasts: 0.15 },
+  // the Shades
+  shadeHit: { rank: 3, lasts: 0.6 }, shadeDies: { rank: 3, lasts: 1.55 }, shadeBurns: { rank: 3, lasts: 0.5 }, ambush: { rank: 3, lasts: 1.2 },
+  // the Caravan: Followers, barricades, and what the Bearer does for it
+  gather: { rank: 4, lasts: 0.35 }, stoke: { rank: 4, lasts: 2.1 }, torchFull: { rank: 4, lasts: 1.1 }, hire: { rank: 4, lasts: 0.85 },
+  build: { rank: 4, lasts: 1.4 }, makeCamp: { rank: 4, lasts: 1.95 }, breakCamp: { rank: 4, lasts: 0.9 }, guardBlow: { rank: 4, lasts: 0.5 },
+  slingerShot: { rank: 4, lasts: 0.4 }, followerHit: { rank: 4, lasts: 0.4 }, followerDies: { rank: 4, lasts: 1.65 }, barricadeHit: { rank: 4, lasts: 0.4 },
+  barricadeBreaks: { rank: 4, lasts: 2.3 },
+  // the ambience, and the screens, where nothing else is heard
+  step: { rank: 5, lasts: 0.5 }, creak: { rank: 5, lasts: 3.2 }, crow: { rank: 5, lasts: 3.9 }, menuMove: { rank: 5, lasts: 0.2 },
+  menuPress: { rank: 5, lasts: 0.3 }, menuBack: { rank: 5, lasts: 0.4 }, menuBuy: { rank: 5, lasts: 0.85 }, menuRefused: { rank: 5, lasts: 0.3 },
+};
+
+/** The rank of every continuous sound. Only the Shades turn others down for as long as they are heard: the rest is nearly always there, and nothing would ever be at its usual level. The Torch does so in its gasps, when it is low. */
+const CONTINUOUS: Record<ContinuousSound, Rank> = {
+  torch: 1,
+  prowlerLeft: 3, prowlerRight: 3, thiefLeft: 3, thiefRight: 3, bruteLeft: 3, bruteRight: 3, lurkerLeft: 3, lurkerRight: 3,
+  refill: 4,
+  wind: 5, cartFire: 5, wheels: 5,
+};
+
+export const rankOf = (sound: ShortSound | ContinuousSound): Rank => (sound in SHORT ? SHORT[sound as ShortSound].rank : CONTINUOUS[sound as ContinuousSound]);
+
+/** How long a short sound lasts, in seconds. */
+export const lastsFor = (sound: ShortSound): number => SHORT[sound].lasts;
+
 type EventType = GameEvent['type'];
 
 /** The short sound each event starts. */
@@ -97,6 +133,16 @@ const WHEELS = { least: 0.5, most: 0.8 }; // how loud the wheels are under next 
 const STEP = 11.5; // world units from one step of the Bearer to the next: half of the walk that is drawn
 const SHADE_FALL_OFF = 4; // Shades fade with distance much faster than the rest: many far away must not sound like one that is near
 const ONE_SHADE = 0.35; // how loud a single Shade is at the centre of the screen; each one more adds as large a share of what is left up to 1
+export const MOST_AT_ONCE = 8; // short sounds playing together: only the worst moments of a crowded Night have more
+/** How much of each rank is left while a sound of a rank above it plays at its loudest. */
+const LEAVES: Record<Rank, Partial<Record<Rank, number>>> = {
+  1: { 2: 0.45, 3: 0.3, 4: 0.25, 5: 0.25 },
+  2: { 3: 0.55, 4: 0.5, 5: 0.5 },
+  3: { 4: 0.65, 5: 0.6 },
+  4: { 5: 0.8 },
+  5: {},
+};
+const BACK_IN = 1.5; // seconds a rank would take to come back from silence, once nothing holds it down
 const UNDER_SCREENS = { share: 0.5, least: 0.1 }; // how much of the Journey's wind goes on under a screen, and the least of it: it is heard even if the Journey was paused in the hush of nightfall
 const BREAKS_AT = 0.5; // how broken a fire is as soon as it falls below its warning; it is wholly so when nothing is left
 
@@ -121,15 +167,22 @@ export interface Tone {
 /** What should be heard now. */
 export interface Heard {
   cues: Cue[];
+  dropped: readonly Cue[]; // short sounds started before, to be stopped to make room
   tones: Record<ContinuousSound, Tone>;
+  shares: Record<Rank, number>; // how much of each rank is heard, from 0 to 1: less while something more important plays
 }
+
+const ALL: Heard['shares'] = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 }; // nothing is turned down
 
 export const SILENT: Tone = { level: 0, side: 0, body: 0, broken: 0, pace: 1, near: 1 };
 
 /** Nothing to hear: for a hidden page and for when sound is off. */
 export function silence(): Heard {
-  return { cues: [], tones: Object.fromEntries(CONTINUOUS_SOUNDS.map((sound) => [sound, SILENT])) as Heard['tones'] };
+  return { cues: [], dropped: [], shares: ALL, tones: Object.fromEntries(CONTINUOUS_SOUNDS.map((sound) => [sound, SILENT])) as Heard['tones'] };
 }
+
+/** A short sound that was started, and the seconds until it ends. */
+interface Playing { cue: Cue; left: number }
 
 export class Score {
   on = true; // whether the player wants sound
@@ -139,6 +192,9 @@ export class Score {
   private bearerX = 0; // where the Bearer was then
   private walked = 0; // how far since the last step that was heard
   private gasp = 0; // seconds until the Torch gasps again, once it is low
+  private journey: Journey | null = null; // the one last read
+  private playing: Playing[] = []; // the short sounds started and not ended yet, from the oldest
+  private shares = ALL;
   private thirsty = false; // whether the Torch has been low enough for the end of its refill to be heard
 
   /** `chance` gives the variations between one sound and the next: a source of its own, never the Journey's seed. */
@@ -153,6 +209,8 @@ export class Score {
       if (event.type === 'shadeHit' && events[i + 1]?.type === 'shadeDies') return; // the blow that kills it is heard as its death
       started.push(...this.cue(sound, x, listener));
     });
+    if (j !== this.journey) this.forget();
+    this.journey = j;
     const cues = oncePerSide(started), passed = j.time - this.time, walked = Math.abs(j.bearer.x - this.bearerX);
     this.time = j.time;
     this.bearerX = j.bearer.x;
@@ -160,17 +218,49 @@ export class Score {
       cues.push(...this.walk(walked, j, listener), ...this.tell(passed, j, listener));
       for (const sound of BY_CHANCE) cues.push(...this.wait(sound, passed, j, listener));
     }
-    return { cues, tones: {
+    const tones: Heard['tones'] = {
       wind: wind(j), cartFire: cartFire(j, listener), torch: torch(j, listener), refill: refill(j, listener), wheels: wheels(j, listener),
       prowlerLeft: shades(j, 'prowler', -1, listener), prowlerRight: shades(j, 'prowler', 1, listener),
       thiefLeft: shades(j, 'thief', -1, listener), thiefRight: shades(j, 'thief', 1, listener),
       bruteLeft: shades(j, 'brute', -1, listener), bruteRight: shades(j, 'brute', 1, listener),
       lurkerLeft: shades(j, 'lurker', -1, listener), lurkerRight: shades(j, 'lurker', 1, listener),
-    } };
+    };
+    const { room, dropped } = this.makeRoom(cues, passed);
+    this.shares = j.outcome === 'travelling' ? this.turnDown(tones, passed) : ALL; // an ending is heard whole
+    return { cues: room, dropped, tones, shares: this.shares };
   }
+
+  /** Lets the short sounds under way go on, and starts the new ones. Beyond the limit the least important are dropped, then the faintest, which are the farthest, then the oldest. */
+  private makeRoom(started: readonly Cue[], passed: number): { room: Cue[]; dropped: Cue[] } {
+    for (const sound of this.playing) sound.left -= passed;
+    const before = this.playing.filter(({ left }) => left > 0), all = [...before, ...started.map((cue) => ({ cue, left: lastsFor(cue.sound) / cue.pitch }))];
+    const leastFirst = [...all].sort(({ cue: a }, { cue: b }) => rankOf(b.sound) - rankOf(a.sound) || a.loudness - b.loudness);
+    const out = new Set(leastFirst.slice(0, Math.max(0, all.length - MOST_AT_ONCE)).map(({ cue }) => cue));
+    this.playing = all.filter(({ cue }) => !out.has(cue));
+    return { room: started.filter((cue) => !out.has(cue)), dropped: before.map(({ cue }) => cue).filter((cue) => out.has(cue)) };
+  }
+
+  /** How much of each rank is left by what plays above it. A rank is turned down at once, and comes back little by little. */
+  private turnDown(tones: Heard['tones'], passed: number): Heard['shares'] {
+    const above = this.playing.map(({ cue }) => ({ rank: rankOf(cue.sound), weight: cue.loudness }));
+    for (const sound of CONTINUOUS_SOUNDS) if (rankOf(sound) === 3) above.push({ rank: 3, weight: tones[sound].level }); // the Shades: see CONTINUOUS
+    const share = (rank: Rank): number => {
+      const left = Math.min(1, ...above.map((sound) => lerp(1, LEAVES[sound.rank][rank] ?? 1, sound.rank === 1 ? 1 : sound.weight))); // the first rank counts in full from however far
+      return Math.min(left, this.shares[rank] + Math.max(0, passed) / BACK_IN);
+    };
+    return { 1: share(1), 2: share(2), 3: share(3), 4: share(4), 5: share(5) };
+  }
+
+  /** The short sounds of before are not heard any more: they were cut, or belong to another Journey. */
+  private forget(): void {
+    this.playing = [];
+    this.shares = ALL;
+  }
+
 
   /** What is heard on any screen, the pause included: nothing of the Journey behind it but its wind, quietly. */
   onScreen(j: Journey): Heard {
+    this.forget();
     const heard = silence();
     if (!this.on) return heard;
     const outside = wind(j);

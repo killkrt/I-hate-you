@@ -9,11 +9,12 @@ import type { Readable, Writable } from 'node:stream';
 import type { Verdict } from './measures.ts';
 
 // Makes every sound of the game without playing it, in a windowless Chrome, and
-// measures it: one line per sound, and a failure if any of them does not work.
+// measures it: one line per sound, and a failure if any of them does not work. Then
+// the most crowded Night of each Village: what must be heard there has to stand out.
 // It says that a sound works, not that it sounds good.
 // Usage: npm run sounds
 // Chrome is looked for where it is usually installed; CHROME=/path/to/chrome names another.
-// What is measured is in measures.ts, of which sounds in stage.ts, and render.ts makes them.
+// What is measured is in measures.ts, of which sounds in stage.ts and night.ts, and render.ts makes them.
 // Nothing is installed and nothing is left behind: Chrome is driven over the DevTools
 // protocol through a pipe, so it stops with this command, however this command ends.
 
@@ -115,7 +116,7 @@ async function measure(chrome: Chrome, address: string): Promise<Verdict[]> {
   await chrome.send('Page.navigate', { url: address }, sessionId);
   await loaded;
   const { result, exceptionDetails } = await chrome.send('Runtime.evaluate', {
-    expression: `import('/tools/sound/render.ts').then((made) => made.measureEverySound())`, awaitPromise: true, returnByValue: true,
+    expression: `import('/tools/sound/render.ts').then((made) => Promise.all([made.measureEverySound(), made.measureCrowdedNights()])).then((verdicts) => verdicts.flat())`, awaitPromise: true, returnByValue: true,
   }, sessionId);
   if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
   return result.value;
@@ -133,7 +134,7 @@ try {
   if (verdicts.length === 0) throw new Error('the game has no sound to measure');
   for (const verdict of verdicts) console.log(verdict.line);
   const failed = verdicts.filter((verdict) => !verdict.ok).length;
-  console.log(failed ? `${failed} of ${verdicts.length} sounds do not work` : `${verdicts.length} sounds, all of them work`);
+  console.log(failed ? `${failed} of ${verdicts.length} checks fail` : `${verdicts.length} checks, all of them pass`);
   process.exitCode = failed ? 1 : 0;
 } catch (error) {
   console.error(`The sounds could not be measured: ${error instanceof Error ? error.message : error}`);

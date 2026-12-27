@@ -5,8 +5,7 @@ import { createJourney } from '../../src/sim/journey.ts';
 import { spawnShade } from '../../src/sim/shades.ts';
 import type { GameEvent, Journey, ShadeKind, Side } from '../../src/sim/types.ts';
 import { VILLAGES } from '../../src/sim/villages.ts';
-import { lastsFor } from '../../src/sound/instruments.ts';
-import { CONTINUOUS_SOUNDS, Score, SHORT_SOUNDS, silence, WITHOUT_EVENT, type ContinuousSound, type Cue, type Heard, type Listener, type ShortSound } from '../../src/sound/score.ts';
+import { CONTINUOUS_SOUNDS, lastsFor, Score, SHORT_SOUNDS, silence, WITHOUT_EVENT, type ContinuousSound, type Cue, type Heard, type Listener, type ShortSound } from '../../src/sound/score.ts';
 
 // The stage of the sound test: a Journey set as the author asks, and read by the
 // Score like any other. Nothing here decides what is heard: the sound test page and
@@ -110,13 +109,13 @@ export function hear(score: Score, setting: Setting, play: { start?: ShortSound;
   const cues: Cue[] = byItself ? score.withoutEvent(byItself, journey, there, listener) : heard.cues.filter((cue) => cue.sound === play.start);
   const tones = { ...heard.tones };
   for (const sound of CONTINUOUS_SOUNDS) if (!play.on?.includes(sound)) tones[sound] = silence().tones[sound];
-  return { cues, tones };
+  return { ...silence(), cues, tones }; // nothing is turned down: each sound is judged at its own level
 }
 
-/** The Score is asked which event starts a sound: one event at a time, heard from where it happens. */
+/** The Score is asked which event starts a sound: one event at a time, each in a Journey of its own, heard from where it happens. */
 function eventsThatStart(sound: ShortSound, score: Score, journey: Journey): GameEvent[] {
   const here = { ...journey, cart: { ...journey.cart, x: 0 } }; // some events happen at the Cart, and do not say so
-  const event = EVENTS.find((event) => score.read(here, [event], { x: 0, width: SCREEN }).cues.some((cue) => cue.sound === sound));
+  const event = EVENTS.find((event) => score.read({ ...here }, [event], { x: 0, width: SCREEN }).cues.some((cue) => cue.sound === sound));
   return event ? [event] : [];
 }
 

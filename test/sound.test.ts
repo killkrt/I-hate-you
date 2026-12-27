@@ -10,7 +10,7 @@ import type { GameEvent, Input, Journey, ShadeKind, Side } from '../src/sim/type
 import { VILLAGES, type Village } from '../src/sim/villages.ts';
 import { Speakers } from '../src/sound/instruments.ts';
 import { soundOf } from '../src/sound/places.ts';
-import { CONTINUOUS_SOUNDS, Score, SCREEN_SOUNDS, SHORT_SOUNDS, SILENT_EVENTS, silence, WITHOUT_EVENT, type ChanceSound, type Cue, type Heard, type Listener, type Tone } from '../src/sound/score.ts';
+import { CONTINUOUS_SOUNDS, MOST_AT_ONCE, rankOf, RANKS, Score, SCREEN_SOUNDS, SHORT_SOUNDS, SILENT_EVENTS, silence, WITHOUT_EVENT, type ChanceSound, type Cue, type Heard, type Listener, type Rank, type Tone } from '../src/sound/score.ts';
 import { createBot, STYLES } from '../tools/bot.ts';
 import { EVENTS, EVERY_EVENT } from '../tools/sound/stage.ts';
 import { emptyJourney, FakeShelf, has, hold, testEachVillage } from './helpers.ts';
@@ -157,14 +157,14 @@ testEachVillage('a Journey ends exactly the same whether or not the Score reads 
 });
 
 testEachVillage('everything that happens in a whole Journey either starts a sound or is on the list of silent ones', (village) => {
-  const j = createJourney(7, village), bot = createBot(STYLES.skilled), score = new Score();
+  const j = createJourney(7, village), bot = createBot(STYLES.skilled);
   const silent: readonly string[] = SILENT_EVENTS, byItself: readonly string[] = WITHOUT_EVENT, seen = new Set<string>();
   while (j.outcome === 'travelling' && j.time < 30 * 60) {
     step(j, bot(j));
     for (const event of j.events) {
       const hit = event.type === 'followerHit' ? j.followers.find((f) => f.id === event.id) : undefined;
       if (event.type === 'followerHit' && !hit) { assert.ok(has(j.events, 'followerDies'), 'a Follower that is gone is heard dying instead'); continue; }
-      const sounds = score.read(j, [event], listenerAt('x' in event ? event.x : hit?.x ?? j.cart.x)).cues.some((cue) => !byItself.includes(cue.sound)); // heard from where it happens
+      const sounds = new Score().read(j, [event], listenerAt('x' in event ? event.x : hit?.x ?? j.cart.x)).cues.some((cue) => !byItself.includes(cue.sound)); // heard from where it happens, and alone, or in a crowd it could be dropped
       assert.notEqual(sounds, silent.includes(event.type), `${event.type} ${sounds ? 'starts a sound and is listed as silent' : 'is neither heard nor listed as silent'}`);
       seen.add(event.type);
     }
@@ -543,6 +543,101 @@ testEachVillage('however many Shades burn at dawn, one is heard on each side: th
   assert.deepEqual(all.map(({ side, loudness }) => [side, loudness]), alone.map(({ side, loudness }) => [side, loudness]));
 });
 
+// ---------------------------------------------------------------- what stays audible
+
+test('every sound has a rank, from what decides the Journey to the ambience', () => {
+  for (const sound of [...SHORT_SOUNDS, ...CONTINUOUS_SOUNDS]) assert.ok(RANKS.includes(rankOf(sound)), sound);
+  for (const [rank, sounds] of [
+    [1, ['steal', 'torchLow', 'fall', 'torch']],
+    [2, ['strike', 'burst', 'throw', 'throwLands']],
+    [3, ['shadeHit', 'shadeDies', 'shadeBurns', 'ambush', 'prowlerLeft', 'thiefRight', 'bruteLeft', 'lurkerRight']],
+    [4, ['guardBlow', 'slingerShot', 'followerHit', 'followerDies', 'barricadeHit', 'barricadeBreaks']],
+    [5, ['wind', 'creak', 'crow', 'wheels', 'step']],
+  ] as const) for (const sound of sounds) assert.equal(rankOf(sound), rank, sound);
+});
+
+/** Reads the Journey step by step, a little at a time, with these events in the first step. */
+function readOn(score: Score, j: Journey, seconds: number, events: GameEvent[] = []): Heard[] {
+  const heard: Heard[] = [];
+  for (let i = 0; i < Math.round(seconds / DT); i++) {
+    j.time += DT;
+    heard.push(score.read(j, i ? [] : events, listenerAt(j.bearer.x)));
+  }
+  return heard;
+}
+
+/** A Night with many Shades all around, where a Guard and a barricade are being hit. */
+function crowdedNight(village: Village): { j: Journey; fight: GameEvent[] } {
+  const j = emptyJourney(village), { x } = j.bearer;
+  j.phase = 'night';
+  j.clock = CFG.NIGHT / 2;
+  for (let i = 0; i < 12; i++) for (const side of [-1, 1]) spawnShade(j, i % 3 ? 'prowler' : 'thief', x + side * (15 + 10 * i));
+  return { j, fight: [{ type: 'strike', x, face: 1 }, { type: 'shadeHit', id: 1, x: x + 20 }, { type: 'barricadeHit', x: x + 30 }, { type: 'followerAttacks', id: 1, kind: 'guard', x: x - 20, to: x - 30 }] };
+}
+
+testEachVillage('a theft keeps its loudness in a crowded Night, while everything else is turned down, the ambience above all', (village) => {
+  const { j, fight } = crowdedNight(village), theft: GameEvent = { type: 'steal', x: j.cart.x, fire: 1 };
+  const quiet = emptyJourney(village);
+  const loud = (heard: Heard): number => heard.cues.find((cue) => cue.sound === 'steal')!.loudness * heard.shares[rankOf('steal')];
+  const [alone] = readOn(new Score(), quiet, DT, [theft]), [crowded] = readOn(new Score(), j, DT, [...fight, theft]);
+  assert.equal(loud(crowded), loud(alone));
+  assert.ok(crowded.shares[rankOf('wind')] < 0.5);
+  for (const rank of [2, 3, 4, 5] as const) assert.ok(crowded.shares[rank] < 1, `rank ${rank}`);
+});
+
+testEachVillage('each rank is turned down by the ranks above it and by none below', (village) => {
+  const j = emptyJourney(village), { x } = j.bearer;
+  const one: Record<Exclude<Rank, 5>, GameEvent> = { 1: { type: 'steal', x, fire: 1 }, 2: { type: 'strike', x, face: 1 }, 3: { type: 'shadeDies', x, kind: 'brute' }, 4: { type: 'barricadeHit', x } };
+  for (const above of [1, 2, 3, 4] as const) {
+    const [{ shares }] = readOn(new Score(), j, DT, [one[above]]);
+    for (const rank of RANKS) assert.equal(shares[rank] < 1, rank > above, `rank ${rank} while rank ${above} plays`);
+  }
+  assert.deepEqual(readOn(new Score(), j, DT)[0].shares, { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 }, 'alone, nothing is turned down');
+  spawnShade(j, 'brute', x + 20);
+  const [{ shares }] = readOn(new Score(), j, DT);
+  for (const rank of RANKS) assert.equal(shares[rank] < 1, rank > 3, `rank ${rank} while a Shade moves near`);
+});
+
+testEachVillage('what was turned down comes back without a jump when the fight ends, and wholly', (village) => {
+  const { j, fight } = crowdedNight(village), score = new Score();
+  readOn(score, j, 1, fight);
+  j.shades = [];
+  const levels = readOn(score, j, 4).map(({ shares }) => shares[5]);
+  levels.slice(1).forEach((level, i) => assert.ok(level >= levels[i] && level - levels[i] < 0.03, `from ${levels[i]} to ${level}`));
+  assert.ok(levels[0] < 0.8 && levels.at(-1) === 1);
+});
+
+testEachVillage('beyond the limit of short sounds at once, the least important and then the farthest are dropped', (village) => {
+  const j = emptyJourney(village), score = new Score(), { x } = j.bearer;
+  const hits = Array.from({ length: MOST_AT_ONCE }, (_, i): GameEvent => ({ type: 'barricadeHit', x: x + 10 * (i + 1) }));
+  const first = readOn(score, j, DT, hits)[0];
+  assert.equal(first.cues.length, MOST_AT_ONCE);
+  assert.deepEqual(first.dropped, []);
+  const [far] = readOn(score, j, DT, [{ type: 'barricadeHit', x: x + 200 }]);
+  assert.deepEqual([far.cues, far.dropped], [[], []], 'one still farther does not start');
+  const [theft] = readOn(score, j, DT, [{ type: 'steal', x: x + 200, fire: 1 }]);
+  assert.deepEqual(names(theft.cues), ['steal'], 'a theft does, however far');
+  assert.deepEqual(theft.dropped, [first.cues.at(-1)], 'in place of the farthest');
+  const [move] = readOn(score, j, DT, [{ type: 'strike', x, face: 1 }]);
+  assert.deepEqual([names(move.cues), move.dropped], [['strike'], [first.cues.at(-2)]], 'and so does a Move');
+  const later = readOn(score, j, 3).at(-1)!;
+  assert.deepEqual(later.dropped, []);
+  assert.equal(readOn(score, j, DT, hits)[0].cues.length, MOST_AT_ONCE, 'once they have ended there is room again');
+});
+
+testEachVillage('nothing is still turned down after a pause, in another Journey, or once the Journey has ended', (village) => {
+  const theft = (j: Journey): GameEvent[] => [{ type: 'steal', x: j.cart.x, fire: 1 }], full = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 };
+  const j = emptyJourney(village), score = new Score();
+  readOn(score, j, DT, theft(j));
+  assert.deepEqual(score.onScreen(j).shares, full);
+  assert.deepEqual(readOn(score, j, DT)[0].shares, full, 'after a pause, which cuts the short sounds');
+  readOn(score, j, DT, theft(j));
+  assert.deepEqual(readOn(score, emptyJourney(village), DT)[0].shares, full, 'in another Journey');
+  readOn(score, j, DT, theft(j));
+  j.outcome = 'arrived';
+  assert.deepEqual(score.read(j, [], listenerAt(j.bearer.x)).shares, full, 'at the arrival');
+});
+
 // ---------------------------------------------------------------- the way to the speakers
 
 type Flaw = 'cannot read a recording' | 'cannot be made' | 'fails while it is set up' | 'fails while it plays' | 'cannot place a sound left or right';
@@ -691,6 +786,20 @@ test('a short sound still going when the Journey stops being heard is cut, once,
     const before = log.started;
     speakers.play(twoStrikes());
     assert.equal(log.started, before + 2);
+    assert.equal(speakers.running, true);
+  });
+});
+
+test('a short sound that is dropped is stopped, and only that one', async () => {
+  const { Context, log } = fakeAudio();
+  await withAudio(Context, async () => {
+    const speakers = new Speakers(), strikes = twoStrikes();
+    speakers.start();
+    await recordingsRead();
+    speakers.play(strikes);
+    speakers.play({ ...strikes, cues: [], dropped: [strikes.cues[0]] });
+    speakers.play({ ...strikes, cues: [], dropped: [strikes.cues[0]] }); // already gone
+    assert.equal(log.stopped, 1);
     assert.equal(speakers.running, true);
   });
 });

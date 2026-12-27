@@ -1,6 +1,9 @@
-import { Instruments } from '../../src/sound/instruments.ts';
-import type { Heard } from '../../src/sound/score.ts';
-import { judge, notMade, secondsToMake, type Recording, type Verdict } from './measures.ts';
+import { VILLAGE_IDS } from '../../src/sim/campaign.ts';
+import { DT } from '../../src/sim/config.ts';
+import { Instruments, UNBENT } from '../../src/sound/instruments.ts';
+import { lastsFor, silence, SILENT, type ContinuousSound, type Heard, type ShortSound } from '../../src/sound/score.ts';
+import { judge, judgeCrowd, notMade, secondsToMake, type Recording, type Verdict } from './measures.ts';
+import { mostCrowded, MUST_BE_HEARD } from './night.ts';
 import { toMeasure } from './stage.ts';
 
 // Runs in the windowless Chrome of the measuring command (tools/sound/measure.ts):
@@ -23,12 +26,34 @@ export async function measureEverySound(): Promise<Verdict[]> {
   return verdicts;
 }
 
-/** What the Score describes, made from its first moment for some seconds without being played. */
-async function make(heard: Heard, seconds: number): Promise<Recording> {
+/** What must be heard in the most crowded Night of each Village: one verdict for each sound there. */
+export async function measureCrowdedNights(): Promise<Verdict[]> {
+  return (await Promise.all(VILLAGE_IDS.map(async (village) => {
+    const { heard, seconds } = mostCrowded(village), together = make(heard, seconds);
+    return Promise.all(MUST_BE_HEARD.map(async ({ sound, over }) => {
+      const moments = heard.flatMap(({ cues }, i) => (cues.some((cue) => cue.sound === sound) ? [{ at: i * DT, lasts: Math.min(HEARD_WITHIN, lastsFor(sound)) }] : [])).filter(({ at, lasts }) => at + lasts < seconds);
+      const [alone, others] = await Promise.all([make(heard.map((now) => part(now, true, sound, over)), seconds), make(heard.map((now) => part(now, false, sound, over)), seconds)]);
+      return judgeCrowd(`${sound}, ${village}`, { alone, others, together: await together, moments, unbent: UNBENT });
+    }));
+  }))).flat();
+}
+const HEARD_WITHIN = 0.4; // seconds from its start in which a sound must stand out
+
+/** Only a short sound, with the continuous one it is heard over, or everything but them. */
+function part(heard: Heard, only: boolean, sound: ShortSound, over?: ContinuousSound): Heard {
+  const tones = only ? silence().tones : { ...heard.tones };
+  if (over) tones[over] = only ? heard.tones[over] : SILENT;
+  return { ...heard, tones, cues: heard.cues.filter((cue) => (cue.sound === sound) === only) };
+}
+
+/** What the Score describes, made from its first moment for some seconds without being played: always the same, or, from a list, what it says at every step of a Journey. */
+async function make(heard: Heard | readonly Heard[], seconds: number): Promise<Recording> {
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE);
   const instruments = new Instruments(ctx);
   await instruments.ready;
-  instruments.play(heard);
+  const [first, ...next] = Array.isArray(heard) ? heard as readonly Heard[] : [heard as Heard];
+  instruments.play(first);
+  next.forEach((now, i) => void ctx.suspend((i + 1) * DT).then(() => { instruments.play(now); return ctx.resume(); }));
   const made = await ctx.startRendering();
   return { rate: RATE, left: made.getChannelData(0), right: made.getChannelData(1) };
 }
