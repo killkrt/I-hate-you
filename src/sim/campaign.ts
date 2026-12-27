@@ -3,11 +3,12 @@ import { availableKinds, FIRST_COMPANION } from './followers.ts';
 import { hasCompanion, IMPROVEMENT_IDS, IMPROVEMENTS, type Improvement, type ImprovementId } from './improvements.ts';
 import { deliveredFire } from './journey.ts';
 import type { FollowerKind, Journey } from './types.ts';
-import { VILLAGES } from './villages.ts';
+import { VILLAGES, type Village } from './villages.ts';
 
 export type VillageId = keyof typeof VILLAGES;
 /** The Villages that have a Road, in the order they are relit. */
 export const VILLAGE_IDS = Object.keys(VILLAGES) as VillageId[];
+export const villageIdOf = (village: Village): VillageId => VILLAGE_IDS.find((id) => VILLAGES[id] === village)!;
 /** Shown at the end of the chain, but there is no Road to it yet. */
 const OUT_OF_REACH = 'Cairnwick';
 

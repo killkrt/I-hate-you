@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { lookOf, type Look } from '../src/render/look.ts';
+import { placeOf } from '../src/render/places.ts';
 import { CFG } from '../src/sim/config.ts';
+import { random } from '../src/sim/shades.ts';
 import type { Journey } from '../src/sim/types.ts';
 import { VILLAGES } from '../src/sim/villages.ts';
 import { emptyJourney, testEachVillage } from './helpers.ts';
@@ -29,6 +31,31 @@ testEachVillage('the light never jumps when Night falls or ends', (village) => {
   };
   same(at(j, 1, 'day', CFG.DAY), at(j, 1, 'night', 0));
   same(at(j, 1, 'night', CFG.NIGHT), at(j, 2, 'day', 0));
+});
+
+testEachVillage('the sky of a Day stays the same when the rules use chance', (village) => {
+  for (let seed = 1; seed <= 10; seed++) {
+    const j = emptyJourney(village, seed);
+    for (const day of DAYS) {
+      const before = at(j, day, 'day', 30);
+      for (let draw = 1; draw <= 10; draw++) {
+        random(j);
+        assert.deepEqual(at(j, day, 'day', 30), before, `seed ${seed}, Day ${day}, draw ${draw}`);
+      }
+    }
+  }
+});
+
+testEachVillage('Journeys start under different skies, and Days follow each other in the order of the place', (village) => {
+  const near = (a: Look, b: Look): boolean => (Object.keys(a) as (keyof Look)[]).every((k) => a[k].every((v, i) => Math.abs(v - b[k][i]) < 1e-9));
+  const { days } = placeOf(village), starts = new Set<number>();
+  for (let seed = 1; seed <= 30; seed++) {
+    const j = emptyJourney(village, seed), seen = days.map((_, i) => at(j, i + 1, 'day', 30));
+    const start = days.findIndex((_, s) => seen.every((look, i) => near(look, days[(s + i) % days.length])));
+    assert.notEqual(start, -1, `seed ${seed}`);
+    starts.add(start);
+  }
+  assert.equal(starts.size, days.length);
 });
 
 test('each Village has a light of its own, by Day and at Night', () => {

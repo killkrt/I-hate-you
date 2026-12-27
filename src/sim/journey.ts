@@ -13,7 +13,7 @@ export function createJourney(
 ): Journey {
   const torch = torchSize({ improvements });
   const j: Journey = {
-    village, road: village.road, improvements: [...improvements], seed, nextId: 1, time: 0, outcome: 'travelling', day: 1, phase: 'day', clock: 0, waveIn: 0,
+    village, road: village.road, improvements: [...improvements], startSeed: seed, seed, nextId: 1, time: 0, outcome: 'travelling', day: 1, phase: 'day', clock: 0, waveIn: 0,
     load: village.startLoad,
     cart: { x: 56, stoke: 0, camped: false },
     bearer: {

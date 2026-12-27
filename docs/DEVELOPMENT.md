@@ -34,7 +34,7 @@ This needs two settings on GitHub: *General → Default branch* set to `main`, a
 | `src/render/` | Draws a Journey. Reads the simulation, never changes it |
 | `src/art/` | The pictures, made by `tools/art/`. Do not edit them by hand |
 | `src/ui/` | Controls (keyboard, touch, gamepad), HUD and screens |
-| `src/save.ts` | Keeps the Campaign in the browser |
+| `src/save.ts` | Keeps the Campaign and the Journey in progress in the browser |
 | `tools/` | Scripted players and the balance report |
 | `tools/art/` | Models of everything that is drawn, as Python scripts for Blender |
 | `prototype/` | The two throwaway prototypes, kept for reference |
@@ -47,6 +47,8 @@ This needs two settings on GitHub: *General → Default branch* set to `main`, a
 - The kinds of Followers are listed once, as `FOLLOWER_KINDS` in `src/sim/followers.ts`. A kind that needs an Improvement is named in `KIND_NEEDS`, beside it. Wanderers, the choice of the Companion and the save use `availableKinds`, which leaves out what the player cannot have yet.
 - Where it is light is decided in `src/sim/light.ts`: `inLight` is where the Torch does not burn down, `inLamplight` where Shades are slowed. The reach and the strength of a Lamplighter's light are in `LAMPLIGHT`, in `src/sim/config.ts`; the scene draws it as wide as it reaches.
 - Whatever a save contains, the game starts: results, Improvements and a Companion that make no sense are dropped, and if the browser refuses to save, the Campaign screen says so.
+- The Journey in progress is saved apart from the Campaign, when it starts and at every dawn, and is dropped when it ends or is given up. It is saved whole, so anything added to `Journey` must survive `JSON.stringify`: no `Map`, no `Infinity`, no object that is reached from two places and changed later. If the browser refuses to save only the Journey, a message says so during play; if it refuses everything, the Campaign screen does.
+- A saved Journey is dropped if it is damaged or if the rules have changed since. New numbers, Villages, Improvements and fields of `Journey` are noticed on their own. When only the code of the rules changes, raise `RULES_VERSION` in `src/save.ts`.
 - On a screen, arrows or the gamepad's cross choose a button, Enter or A presses it, Escape or B goes back. `Screens.show`, in `src/ui/hud.ts`, does this for every screen; where going back makes sense, tell it what that means.
 - A rule that holds everywhere is tested once per Village: write it with `testEachVillage`, in `test/helpers.ts`.
 
@@ -89,4 +91,4 @@ npm run balance -- hollowmere 100 STRIKE.cost=0.3 hollowmere.emberDrop=0.2 hollo
 - The scripted players are in `tools/bot.ts`. They decide only a few times per second, so they cannot aim closer than half a step: `goTo` allows for that, otherwise they walk back and forth for ever. After changing them, measure everything again.
 - The report ends with what the Camp site is worth: every Night of the average player is played again, with the same Caravan, on the highest ground of the Road and in its deepest Hollow.
 
-During development the page accepts options after `#`, for example `#village=hollowmere&seed=1&bot=skilled&skip=120&speed=4&improvements=torch,companion&companion=slinger`. `village` starts a Journey there at once, even if the Campaign has not opened it yet; `bot` lets a scripted player play, `skip` jumps ahead by that many seconds; `improvements` replaces the ones owned, without buying them, and `companion` the one chosen; a kind whose Improvement is not in the list becomes a Guard. Journeys that arrive this way are saved like any other.
+During development the page accepts options after `#`, for example `#village=hollowmere&seed=1&bot=skilled&skip=120&speed=4&improvements=torch,companion&companion=slinger`. `village` starts a Journey there at once, even if the Campaign has not opened it yet; `bot` lets a scripted player play, `skip` jumps ahead by that many seconds; `improvements` replaces the ones owned, without buying them, and `companion` the one chosen; a kind whose Improvement is not in the list becomes a Guard. Journeys played this way are saved like any other, and take the place of the one in progress.

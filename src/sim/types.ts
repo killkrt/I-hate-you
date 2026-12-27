@@ -112,7 +112,8 @@ export interface Journey {
   village: Village;
   road: Road; // the Village's
   improvements: readonly ImprovementId[]; // those owned when it started
-  seed: number;
+  startSeed: number; // the seed it was created with: it never changes, so whatever must stay the same for a whole Journey can depend on it
+  seed: number; // the state of the random generator: it moves on at every draw
   nextId: number;
   time: number;
   outcome: 'travelling' | 'arrived' | 'lost';

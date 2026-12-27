@@ -1,18 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CampaignSave, type Shelf } from '../src/save.ts';
+import { CampaignSave } from '../src/save.ts';
 import { createCampaign, type Campaign } from '../src/sim/campaign.ts';
+import { FakeShelf } from './helpers.ts';
 
-/** A browser's storage, as far as the game uses it. Everything written goes to the one key the game has. */
-class FakeShelf implements Shelf {
-  text: string | null;
-  full = false;
-  constructor(text: string | null = null) { this.text = text; }
-  getItem(): string | null { return this.text; }
-  setItem(_key: string, text: string): void {
-    if (this.full) throw new DOMException('full', 'QuotaExceededError');
-    this.text = text;
-  }
+const KEY = 'i-hate-you.campaign'; // must never change, or players lose their Campaign
+
+/** A browser's storage with this Campaign in it. */
+function shelfWith(text: string | null): FakeShelf {
+  const shelf = new FakeShelf();
+  if (text !== null) shelf.texts.set(KEY, text);
+  return shelf;
 }
 
 /** A Campaign with nothing in it but a result in Ashford. */
@@ -39,14 +37,14 @@ test('the last Companion chosen is still there after closing the page', () => {
 });
 
 test('a Lamplighter is kept as the Companion only together with its Improvement', () => {
-  const load = (improvements: string) => new CampaignSave(() => new FakeShelf(`{"improvements":${improvements},"companion":"lamplighter"}`)).load().companion;
+  const load = (improvements: string) => new CampaignSave(() => shelfWith(`{"improvements":${improvements},"companion":"lamplighter"}`)).load().companion;
   assert.equal(load('["lamplighters","companion"]'), 'lamplighter');
   assert.equal(load('["companion"]'), 'guard');
 });
 
 test('a missing or damaged Companion becomes the usual one, and the rest is kept', () => {
   for (const saved of ['', ',"companion":null', ',"companion":7', ',"companion":"dragon"', ',"companion":"toString"', ',"companion":["slinger"]']) {
-    const save = new CampaignSave(() => new FakeShelf(`{"best":{"ashford":16},"improvements":["companion"]${saved}}`));
+    const save = new CampaignSave(() => shelfWith(`{"best":{"ashford":16},"improvements":["companion"]${saved}}`));
     assert.deepEqual(save.load(), { ...lit(16), improvements: ['companion'], companion: 'guard' }, saved);
   }
 });
@@ -56,14 +54,14 @@ test('a damaged list of Improvements keeps those that make sense, once each', ()
     ['null', []], ['7', []], ['"torch"', []], ['{"torch":true}', []],
     ['["torch","wings",3,null,"toString","torch"]', ['torch']],
   ] as Array<[string, string[]]>) {
-    const save = new CampaignSave(() => new FakeShelf(`{"best":{"ashford":16},"improvements":${saved}}`));
+    const save = new CampaignSave(() => shelfWith(`{"best":{"ashford":16},"improvements":${saved}}`));
     assert.deepEqual(save.load(), { ...lit(16), improvements: kept }, saved);
   }
 });
 
 test('without a save, or with a damaged one, a new Campaign starts', () => {
   for (const text of [null, '', '{"best":{"ashf', 'null', '7', '"x"', '[]', '{}', '{"best":null}', '{"best":[3]}', '{"best":"x"}']) {
-    const save = new CampaignSave(() => new FakeShelf(text));
+    const save = new CampaignSave(() => shelfWith(text));
     assert.deepEqual(save.load(), createCampaign(), String(text));
     assert.equal(save.refused, false);
   }
@@ -71,19 +69,19 @@ test('without a save, or with a damaged one, a new Campaign starts', () => {
 
 test('a damaged result is dropped and the others are kept', () => {
   for (const bad of ['"9"', '-1', '2.5', '1e999', 'null', '{}']) {
-    const save = new CampaignSave(() => new FakeShelf(`{"best":{"ashford":16,"hollowmere":${bad},"atlantis":5}}`));
+    const save = new CampaignSave(() => shelfWith(`{"best":{"ashford":16,"hollowmere":${bad},"atlantis":5}}`));
     assert.deepEqual(save.load(), lit(16), bad);
   }
 });
 
 test('a damaged save is left as it is until there is something to save', () => {
-  const shelf = new FakeShelf('{"best":{"ashf');
+  const shelf = shelfWith('{"best":{"ashf');
   new CampaignSave(() => shelf).load();
-  assert.equal(shelf.text, '{"best":{"ashf');
+  assert.equal(shelf.texts.get(KEY), '{"best":{"ashf');
 });
 
 test('a browser that refuses to save is noticed at once, and what was saved can still be read', () => {
-  const shelf = new FakeShelf('{"best":{"ashford":16}}');
+  const shelf = shelfWith('{"best":{"ashford":16}}');
   shelf.full = true;
   const save = new CampaignSave(() => shelf);
   assert.deepEqual(save.load(), lit(16));
@@ -116,7 +114,7 @@ test('what another tab has saved in the meantime is not forgotten', () => {
 });
 
 test('while the browser refuses to save, what this tab remembers is what counts', () => {
-  const shelf = new FakeShelf('{"best":{"ashford":3}}'), save = new CampaignSave(() => shelf);
+  const shelf = shelfWith('{"best":{"ashford":3}}'), save = new CampaignSave(() => shelf);
   save.load();
   shelf.full = true;
   save.store(lit(16));

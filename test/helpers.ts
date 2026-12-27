@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import type { Shelf } from '../src/save.ts';
 import { createJourney, step } from '../src/sim/journey.ts';
 import { DT } from '../src/sim/config.ts';
 import type { ImprovementId } from '../src/sim/improvements.ts';
@@ -28,3 +29,15 @@ export function hold(j: Journey, seconds: number, input: Partial<Input> = {}): G
 }
 
 export const has = (events: GameEvent[], type: GameEvent['type']): boolean => events.some((e) => e.type === type);
+
+/** A browser's storage. */
+export class FakeShelf implements Shelf {
+  readonly texts = new Map<string, string>();
+  full = false;
+  getItem(key: string): string | null { return this.texts.get(key) ?? null; }
+  setItem(key: string, text: string): void {
+    if (this.full) throw new DOMException('full', 'QuotaExceededError');
+    this.texts.set(key, text);
+  }
+  removeItem(key: string): void { this.texts.delete(key); }
+}
