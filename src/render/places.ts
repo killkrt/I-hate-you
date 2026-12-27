@@ -15,7 +15,7 @@ export interface HillPlan {
 export interface LandmarkPlan { picture: string; x: number; parallax: number; sink: number; scale: number; haze: number; mist: number }
 
 export interface Place {
-  days: Look[]; // they follow each other in this order; where a Journey starts in it depends on its seed
+  days: Look[]; // they follow each other in this order; where a Journey starts in it depends on the seed it started from
   dusk: Look;
   night: Look;
   fog: number; // how thick the fog on the Road is

@@ -14,7 +14,8 @@ export interface Look {
   moon: number[]; stars: number[];
 }
 
-const dayLook = (j: Journey, days: Look[]): Look => days[(Math.floor(nextRandom(j.seed)[1] * days.length) + j.day - 1) % days.length];
+/** The sky of this Day. It depends on the seed the Journey started from, not on `j.seed`, which moves on during a Day. */
+const dayLook = (j: Journey, days: Look[]): Look => days[(Math.floor(nextRandom(j.startSeed)[1] * days.length) + j.day - 1) % days.length];
 
 const mix = (a: Look, b: Look, t: number): Look =>
   Object.fromEntries((Object.keys(a) as (keyof Look)[]).map((k) => [k, a[k].map((v, i) => lerp(v, b[k][i], t))])) as unknown as Look;

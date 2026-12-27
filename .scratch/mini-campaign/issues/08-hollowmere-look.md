@@ -23,4 +23,4 @@ Hollowmere gets its own atmosphere from the existing pieces: other hills, skies 
 - Ashford: the background is drawn exactly as before at six places of its Road, and its light is the same at every moment compared. Its pictures were not rendered again, only packed again into the same file.
 - Frame time on this computer (Apple M4, 2560 x 1440, median of 14 rounds): 3.1 ms against 3.0 ms on Ashford's Road, by Day and at Night. Hollowmere is about 2% heavier, far below the 16.7 ms of a 60 fps frame, so the frame rate is the same.
 - Extra download: about 118 kB (atlas +51 kB, relief +66 kB). The atlas is 3180 pixels tall instead of 2952.
-- ⚠️ Found on the way, not changed: the sky of a Day is chosen from `j.seed`, which moves on whenever the rules use chance. A Lurker that dies by Day can therefore change the sky at once, in both Villages.
+- ⚠️ Found on the way, fixed on 2026-12-27: the sky of a Day was chosen from `j.seed`, which moves on whenever the rules use chance, so a Lurker that died by Day could change the sky at once, in both Villages. It is now chosen from `j.startSeed`, which is set when the Journey starts and never changes.
