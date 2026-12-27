@@ -1,6 +1,6 @@
 # 01 — Music in a Journey
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: the sound milestone being closed
 Spec: `.scratch/music/spec.md`
 
@@ -16,7 +16,7 @@ D1 plays during a Journey and follows the time of day, the Shades, the Torch and
 - [x] The chords follow the Load
 - [x] It stops on pause, on hiding the page and with the Music off
 - [x] Preparing it does not freeze the title screen or the first press
-- [ ] On a real phone the frame rate is the same with and without it
+- [x] On a real phone the frame rate is the same with and without it
 - [x] The tests of the Score in the spec pass, except those of the Defence and of the Music's own switch
 
 ## Comments
@@ -32,3 +32,7 @@ D1 plays during a Journey and follows the time of day, the Shades, the Torch and
 - 🔀 The Music is about 1 dB quieter than on the page of the prototype.
 - When a Journey ends the Music only fades, until ticket 04.
 - For ticket 02: the blows that sound broken, come late or go missing were left in the prototype: `ruin` in `kit.ts`, and `crumble` in `blow` in `pulse.ts`.
+
+### 2026-12-27 — accepted
+
+The author tried it on a real phone: all fine.
