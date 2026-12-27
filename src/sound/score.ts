@@ -13,7 +13,7 @@ import { soundOf, type Wind } from './places.ts';
 /** Every sound that starts, plays once and ends. */
 export const SHORT_SOUNDS = [
   'strike', 'burst', 'throw', 'throwLands', 'steal', 'gather', 'stoke', 'fall', 'rise',
-  'torchLow', 'torchFull', 'torchDown', 'step', 'struck', 'refused', 'hire', 'build', 'makeCamp', 'breakCamp',
+  'torchLow', 'torchFull', 'step', 'struck', 'refused', 'hire', 'build', 'makeCamp', 'breakCamp',
   'guardBlow', 'slingerShot', 'followerHit', 'followerDies', 'barricadeHit', 'barricadeBreaks',
   'shadeHit', 'shadeDies', 'shadeBurns', 'ambush',
   'creak', 'crow',
@@ -33,7 +33,7 @@ export const SCREEN_SOUNDS = ['menuMove', 'menuPress', 'menuBack', 'menuBuy', 'm
 export type ScreenSound = (typeof SCREEN_SOUNDS)[number];
 
 /** The short sounds no event starts: those that come by chance, the steps of the Bearer, what the Torch says of itself and the answers of the screens. */
-export const WITHOUT_EVENT = [...BY_CHANCE, 'step', 'torchLow', 'torchFull', 'torchDown', ...SCREEN_SOUNDS] as const satisfies readonly ShortSound[];
+export const WITHOUT_EVENT = [...BY_CHANCE, 'step', 'torchLow', 'torchFull', ...SCREEN_SOUNDS] as const satisfies readonly ShortSound[];
 export type EventlessSound = (typeof WITHOUT_EVENT)[number];
 
 /** Every sound that goes on for as long as its level is above zero. */
@@ -53,7 +53,7 @@ const SHORT: Record<ShortSound, { rank: Rank; lasts: number }> = {
   steal: { rank: 1, lasts: 0.8 }, fall: { rank: 1, lasts: 1.45 }, torchLow: { rank: 1, lasts: 0.55 },
   // the Bearer's Moves, and what the Bearer has to know at once
   strike: { rank: 2, lasts: 0.5 }, burst: { rank: 2, lasts: 1.7 }, throw: { rank: 2, lasts: 0.55 }, throwLands: { rank: 2, lasts: 0.95 },
-  rise: { rank: 2, lasts: 0.95 }, struck: { rank: 2, lasts: 0.4 }, refused: { rank: 2, lasts: 0.15 }, torchDown: { rank: 2, lasts: 0.5 },
+  rise: { rank: 2, lasts: 0.95 }, struck: { rank: 2, lasts: 0.4 }, refused: { rank: 2, lasts: 0.15 },
   // the Shades
   shadeHit: { rank: 3, lasts: 0.6 }, shadeDies: { rank: 3, lasts: 1.55 }, shadeBurns: { rank: 3, lasts: 0.5 }, ambush: { rank: 3, lasts: 1.2 },
   // the Caravan: Followers, barricades, and what the Bearer does for it
@@ -120,8 +120,6 @@ const PITCH_SPREAD = 0.07; // how far above or below its usual pitch a short sou
 const CART_FIRE = { least: 0.24, most: 0.48 }; // how loud the Cart's fire is with next to no Load and with a full one; only the flare of an arrival is at 1
 const TORCH = { usual: 0.75, last: 1 }; // how loud the Torch is above its warning, and when it is about to go out: louder, not fainter, or nobody would notice
 const HEARTH = { gone: 0.9, fallOff: 1.5 }; // screens beyond the edge of its light at which the Cart's fire is not heard any more, and how fast it fades on the way there
-const EMBERS = 0.35; // how slowly the Torch burns when next to nothing is left, against a full one
-const LAST_PUFF = 0.6; // the pitch of the puff for the last Fire of the Torch, against that for the first
 const GASPS = { first: 2.6, last: 0.7 }; // seconds from one gasp of the Torch to the next, as soon as it is below its warning and when it is about to go out
 const THIRST = 0.8; // Fire that has to be missing from the Torch for the end of a refill to be heard: not after every Strike beside the Cart
 const DUSK = 26, DAWN = 9; // seconds before nightfall in which the wind begins to darken, and seconds before and after dawn in which it opens up: as long as the sky takes
@@ -187,13 +185,11 @@ interface Playing { cue: Cue; left: number }
 
 export class Score {
   on = true; // whether the player wants sound
-  counts = false; // whether every whole Fire gone from the Torch is heard. On trial: see tools/sound/candidates.ts
   private readonly chance: () => number;
   private readonly waits: Partial<Record<ChanceSound, number>> = {}; // seconds of the Journey until each is heard again
   private time = 0; // of the Journey, when it was last read
   private bearerX = 0; // where the Bearer was then
   private walked = 0; // how far since the last step that was heard
-  private whole = 0; // how many Fires the Torch had, the one begun included
   private gasp = 0; // seconds until the Torch gasps again, once it is low
   private journey: Journey | null = null; // the one last read
   private playing: Playing[] = []; // the short sounds started and not ended yet, from the oldest
@@ -258,7 +254,6 @@ export class Score {
   private forget(): void {
     this.playing = [];
     this.shares = ALL;
-    this.whole = 0;
   }
 
 
@@ -280,7 +275,6 @@ export class Score {
   /** One of the sounds no event starts, heard now from this place, as it is in this Village: nothing at Night, if it is only heard by Day. */
   withoutEvent(sound: EventlessSound, j: Journey, x: number, listener: Listener): Cue[] {
     if (isOfScreens(sound)) return this.answer(sound);
-    if (sound === 'torchDown') return this.cue(sound, x, listener, 1, lerp(LAST_PUFF, 1, clamp(j.bearer.torch / torchSize(j), 0, 1))); // the less is left, the lower
     if (!isByChance(sound)) return this.cue(sound, x, listener);
     if (j.phase === 'night' && ONLY_BY_DAY.includes(sound)) return [];
     const { loudness, pitch } = soundOf(j.village).byChance[sound];
@@ -302,12 +296,9 @@ export class Score {
     if (b.fallen > 0 || j.outcome !== 'travelling') { this.gasp = 0; this.thirsty = false; return []; }
     if (missing > THIRST) this.thirsty = true;
     if (this.thirsty && missing < 0.01) { this.thirsty = false; return this.withoutEvent('torchFull', j, b.x, listener); }
-    const whole = Math.ceil(b.torch), gone = whole < this.whole;
-    this.whole = whole;
-    const puff = this.counts && gone ? this.withoutEvent('torchDown', j, b.x, listener) : [];
     this.gasp -= passed;
-    if (b.torch >= LOW_TORCH) { this.gasp = 0; return puff; } // the first one comes as soon as it is low
-    if (this.gasp > 0 || isRefilling(j)) return puff;
+    if (b.torch >= LOW_TORCH) { this.gasp = 0; return []; } // the first one comes as soon as it is low
+    if (this.gasp > 0 || isRefilling(j)) return [];
     this.gasp = lerp(GASPS.last, GASPS.first, b.torch / LOW_TORCH);
     return this.withoutEvent('torchLow', j, b.x, listener);
   }
@@ -398,14 +389,14 @@ function shades(j: Journey, kind: ShadeKind, side: Side, listener: Listener): To
   return crowd > 0 ? { level: 1 - (1 - ONE_SHADE) ** crowd, side: sides / crowd, body: 1 - nearest / crowd, broken: 0, pace: 1, near } : SILENT;
 }
 
-/** Follows the Fire in the Torch. It burns slower and duller as it goes down, and is loudest when it is about to go out. Silent while the Bearer is fallen, and when everything is lost. */
+/** Follows the Fire in the Torch. It is duller as it burns down, and is loudest when it is about to go out. Silent while the Bearer is fallen, and when everything is lost. */
 function torch(j: Journey, listener: Listener): Tone {
   const b = j.bearer;
   if (b.fallen > 0 || b.torch <= 0 || j.outcome === 'lost') return SILENT;
   const loudness = lerp(TORCH.last, TORCH.usual, Math.min(1, b.torch / LOW_TORCH)), full = clamp(b.torch / torchSize(j), 0, 1);
   return {
     level: loudness * loudnessAt(b.x, listener), side: sideAt(b.x, listener), body: full,
-    broken: brokenBelow(LOW_TORCH, b.torch), pace: lerp(EMBERS, 1, full), near: 1,
+    broken: brokenBelow(LOW_TORCH, b.torch), pace: 1, near: 1,
   };
 }
 

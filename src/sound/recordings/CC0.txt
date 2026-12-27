@@ -93,12 +93,7 @@ Each file is a stretch of a longer tape. The time is where the stretch starts.
   ambush-1.wav            BURST/AIRBrst_Carbon dioxide fire extinguisher; long blast_CS_USC.wav, 0.7 times as fast   1.08 s
   wheels-loop.wav         R04-55-Creaky Wagon.wav                                                      4.60 s
   cart-fire-loop.wav      R09-66-Close Up Burning Fire.wav                                             0.50 s
-  torch-loop.wav          R27-32-Heavy Cloth Fluttering or Torch.wav, twelve single flaps      3.25 to 28.04 s
-                          and, over them, single crackles from R09-54-Clear Crackling Flames.wav,
-                          R09-59-Clicking Fire.wav and R09-66-Close Up Burning Fire.wav
-  torch-down-1.wav        R27-33-Torch Pulled Back and Forth.wav                                       9.57 s
-  torch-down-2.wav        the same                                                                    14.01 s
-  torch-down-3.wav        the same                                                                     8.19 s
+  torch-loop.wav          R28-08-Torch or Molotov Cocktail.wav                                         6.20 s
   prowler-loop.wav        R17-25-Dragging and Sliding.wav, 0.75 times as fast                         25.00 s
   thief-loop.wav          R10-44-Footsteps in Leaves.wav, 1.35 times faster                           25.70 s
   brute-loop.wav          R10-52-Large Object Dragged on Ground.wav, 0.45 times as fast                5.80 s
@@ -122,14 +117,13 @@ Each file is a stretch of a longer tape. The time is where the stretch starts.
 
 Changes: nothing below 40 Hz (below 60 for steal and rise, 120 for fall, 300 for
 gather, 90 for creak, 60 for every file after creak, 50 for wheels-loop, 500 for crow,
-45 for cart-fire-loop, 90 for torch-loop and torch-down, 700 for the crackles in torch-loop,
+45 for cart-fire-loop, 60 for torch-loop,
 200 for menu-move, 150 for menu-refused, 90 for the other menu files), nothing above
 4500 Hz for creak, 5000 for crow, 1400 for refused and menu-refused, 3500 for menu-move and
-menu-press, 2800 for menu-back, 6000 for menu-buy, 7000 for wheels-loop, 9000 for the
-fires, 2600 for the cloth in torch-loop, 4000 for torch-down and 5000 for the other loops, a
+menu-press, 2800 for menu-back, 6000 for menu-buy, 7000 for wheels-loop, 9000 for
+cart-fire-loop, 10000 for torch-loop, whose high part is also raised, and 5000 for the other loops, a
 fade at both ends, the same loudness for the takes of one sound, one channel, 24000 samples
 per second, 16 bits. The end of every loop is blended into its start instead, so that it can
-be played over and over. The flaps and the crackles in torch-loop are
-cut one by one and laid out about three a second, with silence between them. The loud and quiet
-stretches of prowler-loop and of cart-fire-loop are
+be played over and over. The loud and quiet
+stretches of prowler-loop and of the fires are
 brought closer together, or they would seem to come and go, and the tallest crackles are lowered.

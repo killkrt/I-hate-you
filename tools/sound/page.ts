@@ -130,8 +130,7 @@ export function openSoundTest(): void {
   );
 
   /** Has a sound played from these recordings from now on, and plays it: once, or until it is switched off. */
-  async function tryOut(sound: ShortSound | ContinuousSound, { takes, counts }: Candidate): Promise<void> {
-    if (sound === 'torch') score.counts = !!counts;
+  async function tryOut(sound: ShortSound | ContinuousSound, { takes }: Candidate): Promise<void> {
     if (isContinuous(sound)) { on.add(sound); show(); }
     await speakers.tryOut(sound, takes);
     if (isContinuous(sound)) return;
@@ -168,10 +167,9 @@ export function openSoundTest(): void {
   /** Lets the Torch burn from full to nothing, much faster than in a Journey. */
   function burnDown(): void {
     if (burning === null) return;
-    const now = performance.now(), before = Math.ceil(setting.torch);
+    const now = performance.now();
     setting.torch = Math.max(0, setting.torch - LARGEST.torch * (now - burning) / 1000 / BURNS_FOR);
     burning = setting.torch > 0 ? now : null;
-    if (score.counts && Math.ceil(setting.torch) < before) waiting = { sound: 'torchDown', until: now + 1000 };
     show();
   }
 

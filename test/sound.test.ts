@@ -334,26 +334,14 @@ testEachVillage('the Torch stands out over the fire of the Cart, and is louder s
   assert.ok(beside(0.1).torch.level > beside(CFG.TORCH_MAX).torch.level);
 });
 
-testEachVillage('the Torch gets slower and duller all the way as it burns down, and never fainter', (village) => {
+testEachVillage('the Torch gets duller all the way as it burns down, and never slower nor fainter', (village) => {
   for (const improvements of [[], ['torch']] as const) {
     const j = emptyJourney(village, 1, [...improvements]), size = j.bearer.torch;
     const tones = Array.from({ length: 20 }, (_, i) => { j.bearer.torch = size * (1 - i / 20); return fires(j).torch; });
     assert.deepEqual([tones[0].pace, tones[0].body], [1, 1], 'full, it burns as it was recorded');
-    tones.slice(1).forEach((tone, i) => assert.ok(tone.pace < tones[i].pace && tone.body < tones[i].body && tone.level >= tones[i].level));
-    assert.ok(tones.at(-1)!.pace < 0.5);
+    tones.slice(1).forEach((tone, i) => assert.ok(tone.body < tones[i].body && tone.pace === 1 && tone.level >= tones[i].level));
+    assert.ok(tones.at(-1)!.body < 0.1);
   }
-});
-
-testEachVillage('when the Torch counts, a puff is heard for every whole Fire gone, each lower than the last, and none while it fills', (village) => {
-  const j = emptyJourney(village), score = new Score(() => 0.5), cues: Cue[] = [];
-  score.counts = true;
-  j.bearer.x = j.cart.x + 1500;
-  const to = (torch: number): void => { for (let i = 0; i < 100; i++) { j.time += DT; j.bearer.torch += (torch - j.bearer.torch) / (100 - i); cues.push(...score.read(j, [], listenerAt(j.bearer.x)).cues.filter((cue) => cue.sound === 'torchDown')); } };
-  to(3.5);
-  assert.equal(cues.length, 4, 'from 8 to 3.5');
-  cues.slice(1).forEach((cue, i) => assert.ok(cue.pitch < cues[i].pitch));
-  to(7.5);
-  assert.equal(cues.length, 4);
 });
 
 /** When the Torch says something of itself while it goes from one amount of Fire to another, by itself and evenly. */
@@ -367,7 +355,6 @@ function torchSays(village: Village, from: number, to: number, seconds: number, 
   }
   return said;
 }
-
 testEachVillage('a low Torch gasps, faster and faster as it burns down, and never above its warning', (village) => {
   assert.deepEqual(torchSays(village, CFG.TORCH_MAX, LOW_TORCH + 0.01, 20), []);
   const gasps = torchSays(village, LOW_TORCH - 0.01, 0.05, 20).map(({ at }) => at), waits = gasps.slice(1).map((at, i) => at - gasps[i]);

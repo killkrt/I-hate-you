@@ -15,7 +15,7 @@ The author heard both fires on the sound test page and rejected them:
 
 - [x] Both fires crackle: they are CC0 recordings now (ADR 0003)
 - [x] Test: the Cart's fire is heard in full wherever its light spares the Torch, and beyond it fades and dulls down to nothing
-- [x] Test: the Torch gets slower and duller all the way as it burns down
+- [x] Test: the Torch gets duller all the way as it burns down
 - [x] The measuring command passes, the crowded Nights included
 - [ ] The author chooses among three versions of each on the sound test page
 
@@ -37,3 +37,10 @@ The author heard both fires on the sound test page and rejected them:
 - Three versions on the test page: A flaps (in the game now), B only crackles, dense when full and rare when nearly out, C as A with a puff for every whole Fire gone, each lower than the last, in step with the flames on the screen.
 - Once the author has chosen: remove the other versions, and `counts` and `torchDown` if it is not C.
 - The gasps of a low Torch are 1 dB louder, to stay above the rest in a crowded Night.
+
+### 2026-12-27 — after a third listen
+
+- The Cart's fire is 16 dB quieter than it was at first, 5 more than after the second listen.
+- The author did not like the flaps, and asked for a real torch played over and over, with a filter that takes away more of its high part the less Fire is left. Done so: the filter closes from 10 kHz to 400 Hz, evenly to the ear. It is not played slower any more.
+- The flaps, the crackles alone and the puffs are gone. Versions on the test page: A a real torch (in the game now), B a torch swung about, C as A with crackles over it.
+- The tapes start with a technician speaking: the stretches used come after.
