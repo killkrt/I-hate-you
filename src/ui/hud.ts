@@ -1,7 +1,7 @@
 import { isTravelling, type Forecast } from '../sim/cart.ts';
 import { companionsOf, fireToSpend, improvementsOf, villagesOf, type Campaign, type Destination, type Offer, type VillageId } from '../sim/campaign.ts';
 import { CFG } from '../sim/config.ts';
-import { canSpend } from '../sim/fire.ts';
+import { canSpend, LOW_LOAD } from '../sim/fire.ts';
 import { torchSize, type ImprovementId } from '../sim/improvements.ts';
 import { deliveredFire } from '../sim/journey.ts';
 import { inLight } from '../sim/light.ts';
@@ -52,7 +52,7 @@ export class Hud {
   update(j: Journey, forecast: Forecast, dt: number): void {
     const load = Math.max(1, deliveredFire(j));
     setText(this.loadValue, String(j.load > 0 ? load : 0));
-    this.load.classList.toggle('low', j.load < 8);
+    this.load.classList.toggle('low', j.load < LOW_LOAD);
     while (this.torch.childElementCount < torchSize(j)) this.torch.append(document.createElement('i'));
     while (this.torch.childElementCount > torchSize(j)) this.torch.lastElementChild!.remove();
     [...this.torch.children].forEach((flame, i) => {

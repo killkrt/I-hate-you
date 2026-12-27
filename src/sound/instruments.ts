@@ -1,20 +1,23 @@
-import { randomFrom } from '../sim/math.ts';
-import { CONTINUOUS_SOUNDS, SHORT_SOUNDS, type ContinuousSound, type Cue, type Heard, type ShortSound } from './score.ts';
+import { clamp, randomFrom } from '../sim/math.ts';
+import { CONTINUOUS_SOUNDS, SHORT_SOUNDS, type ContinuousSound, type Cue, type Heard, type ShortSound, type Tone } from './score.ts';
 
 // The Instruments make what the Score describes, with the browser's Web Audio and
-// no library. Continuous sounds are made by code; the Bearer's Moves are recordings,
-// because made by code they did not convince the ear (docs/adr/0003). No rule of the
-// game lives here, only how each sound is made. Every number below is tuning, to be
-// judged by ear.
+// no library. Continuous sounds are made by code, short ones are recordings
+// (docs/adr/0003). No rule of the game lives here, only how each sound is made.
+// Every number below is tuning, to be judged by ear.
 
 const VOLUME = 0.8; // of everything together
-const FADE = 0.4; // seconds a continuous sound takes to follow its level
+const FADE = 0.4; // seconds a continuous sound takes to follow what the Score says of it
 
 /** What a continuous sound is built from. */
 interface Kit {
   ctx: BaseAudioContext;
   air: AudioBuffer; // noise in two channels that differ, for sounds that are all around
+  hiss: AudioBuffer; // noise in one channel, for sounds that come from one place
 }
+
+/** A continuous sound once built: where it comes out, and, when it can change, what makes it fuller, thinner or broken. */
+interface Voice { out: AudioNode; shape?: (tone: Tone, set: (setting: AudioParam, value: number) => void) => void }
 
 /** A short sound: the takes it is played from, one after the other, how loud they are played, and the seconds within which it ends. */
 interface ShortRecipe { takes: readonly string[]; loudness: number; lasts: number }
@@ -57,10 +60,48 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
     loudness: 1.55,
     lasts: 0.95,
   },
+  // a torch catching fire: flames torn away
+  steal: {
+    takes: [
+      new URL('./recordings/steal-1.wav', import.meta.url).href,
+      new URL('./recordings/steal-2.wav', import.meta.url).href,
+      new URL('./recordings/steal-3.wav', import.meta.url).href,
+    ],
+    loudness: 1.6,
+    lasts: 0.8,
+  },
+  // a few twigs crackling
+  gather: {
+    takes: [
+      new URL('./recordings/gather-1.wav', import.meta.url).href,
+      new URL('./recordings/gather-2.wav', import.meta.url).href,
+      new URL('./recordings/gather-3.wav', import.meta.url).href,
+    ],
+    loudness: 0.6,
+    lasts: 0.35,
+  },
+  // jets of gas lit all at once
+  stoke: {
+    takes: [new URL('./recordings/stoke-1.wav', import.meta.url).href],
+    loudness: 1.2,
+    lasts: 2.1,
+  },
+  // a burst of steam that dies away: the Torch put out
+  fall: {
+    takes: [new URL('./recordings/fall-1.wav', import.meta.url).href],
+    loudness: 1.3,
+    lasts: 1.45,
+  },
+  // a torch being lit
+  rise: {
+    takes: [new URL('./recordings/rise-1.wav', import.meta.url).href],
+    loudness: 1.1,
+    lasts: 0.95,
+  },
 };
 
-/** Each continuous sound, built once and left running; what it returns is turned up and down by its level. */
-const CONTINUOUS: Record<ContinuousSound, (kit: Kit) => AudioNode> = {
+/** Each continuous sound, built once and left running; what comes out of it is turned up and down, and placed, by what the Score says. */
+const CONTINUOUS: Record<ContinuousSound, (kit: Kit) => Voice> = {
   // air through a narrow gap that opens and closes slowly, in gusts
   wind: ({ ctx, air }) => {
     const source = ctx.createBufferSource(), dull = ctx.createBiquadFilter(), gap = ctx.createBiquadFilter(), gust = ctx.createGain();
@@ -77,9 +118,60 @@ const CONTINUOUS: Record<ContinuousSound, (kit: Kit) => AudioNode> = {
     sway(ctx, gust.gain, 0.09, 0.11);
     source.connect(dull).connect(gap).connect(gust);
     source.start();
-    return gust;
+    return { out: gust };
   },
+  // a large fire: a deep roar under slow, heavy crackles
+  cartFire: (kit) => fire(kit, { roarBelow: [420, 150], roar: [0.35, 4.2], hissAround: 1300, hiss: [0.1, 0.16], crackles: [0.5, 0.75], popsPerSecond: 9, popsAround: 1100, flicker: [1, 5], depth: 0.3 }),
+  // a rag burning in the wind: quick flaps and a little hiss, nothing deep
+  torch: (kit) => fire(kit, { roarBelow: [700, 520], roar: [0.26, 0.55], hissAround: 2600, hiss: [0.065, 0.09], crackles: [0.2, 0.16], popsPerSecond: 5, popsAround: 3200, flicker: [5, 13], depth: 0.45 }),
 };
+
+/** What makes one fire unlike another. Pairs go from the thinnest body to the fullest. */
+interface FireRecipe {
+  roarBelow: [thin: number, full: number]; // Hz: the lower, the deeper
+  roar: [thin: number, full: number]; // loudness
+  hissAround: number; // Hz
+  hiss: [thin: number, full: number];
+  crackles: [thin: number, full: number];
+  popsPerSecond: number;
+  popsAround: number; // Hz
+  flicker: [slowest: number, fastest: number]; // times per second the flames swell
+  depth: number; // how much they do, below 1
+}
+
+/** A fire: flames that roar and hiss, swelling unevenly, and crackles on top. A broken one goes out for a moment and catches again. */
+function fire({ ctx, hiss: noise }: Kit, recipe: FireRecipe): Voice {
+  const roar = ctx.createBiquadFilter(), deep = ctx.createBiquadFilter(), roarLoud = ctx.createGain();
+  const hiss = ctx.createBiquadFilter(), hissLoud = ctx.createGain(), crackleLoud = ctx.createGain();
+  const flames = ctx.createGain(), gasps = ctx.createGain(), gaspDepth = ctx.createGain();
+  const source = loop(ctx, noise);
+  roar.type = deep.type = 'lowpass';
+  hiss.type = 'bandpass';
+  hiss.frequency.value = recipe.hissAround;
+  hiss.Q.value = 0.5;
+  source.connect(roar).connect(deep).connect(roarLoud).connect(flames);
+  source.connect(hiss).connect(hissLoud).connect(flames);
+  flames.gain.value = 1 - recipe.depth;
+  const [slowest, fastest] = recipe.flicker, swell = ctx.createGain();
+  swell.gain.value = recipe.depth;
+  loop(ctx, wander(ctx, 13, slowest, fastest)).connect(swell).connect(flames.gain);
+  flames.connect(gasps);
+  loop(ctx, crackles(ctx, 11, recipe.popsPerSecond, recipe.popsAround)).connect(crackleLoud).connect(gasps);
+  // what is broken away from a steady fire is given back only in gasps
+  loop(ctx, wander(ctx, 9, 0.8, 4, (height) => clamp((height + 0.1) * 5, 0, 1))).connect(gaspDepth).connect(gasps.gain);
+  const shape = ({ body, broken }: { body: number; broken: number }, set: (setting: AudioParam, value: number) => void): void => {
+    const between = ([thin, full]: [number, number]): number => thin + (full - thin) * body;
+    set(roar.frequency, between(recipe.roarBelow));
+    set(deep.frequency, between(recipe.roarBelow));
+    set(roarLoud.gain, between(recipe.roar));
+    set(hissLoud.gain, between(recipe.hiss));
+    set(crackleLoud.gain, between(recipe.crackles));
+    set(gasps.gain, 1 - broken);
+    set(gaspDepth.gain, broken);
+  };
+  shape({ body: 0, broken: 0 }, (setting, value) => { setting.value = value; });
+  return { out: gasps, shape };
+}
 
 /** How long a short sound lasts, in seconds. */
 export const lastsFor = (sound: ShortSound): number => SHORT[sound].lasts;
@@ -106,8 +198,7 @@ export class Instruments {
   readonly ready: Promise<void>;
   private readonly ctx: BaseAudioContext;
   private readonly out: GainNode;
-  private readonly faders = {} as Record<ContinuousSound, GainNode>; // what turns each continuous sound up and down
-  private readonly lastLevel = {} as Record<ContinuousSound, number>; // the level each one was last told
+  private readonly going = {} as Record<ContinuousSound, { fader: GainNode; place?: StereoPannerNode; shape: Voice['shape']; told: Tone }>; // the continuous sounds, and what each was last told
   private readonly takes = {} as Record<ShortSound, AudioBuffer[]>; // the recordings that are ready
   private readonly played = {} as Record<ShortSound, number>; // how many times each short sound was played
 
@@ -116,11 +207,13 @@ export class Instruments {
     this.out = ctx.createGain();
     this.out.gain.value = VOLUME;
     this.out.connect(ceiling(ctx, ctx.destination)); // many Moves at once are held back, not cut off
-    const kit: Kit = { ctx, air: noiseOf(ctx, 2, 5) };
+    const kit: Kit = { ctx, air: noiseOf(ctx, 2, 5), hiss: noiseOf(ctx, 1, 7) };
     for (const name of CONTINUOUS_SOUNDS) {
-      const fader = this.faders[name] = ctx.createGain();
-      fader.gain.value = this.lastLevel[name] = 0;
-      CONTINUOUS[name](kit).connect(fader).connect(this.out);
+      const fader = ctx.createGain(), place = ctx.createStereoPanner?.(), { out, shape } = CONTINUOUS[name](kit); // where it cannot be placed, everything comes from the middle
+      fader.gain.value = 0;
+      out.connect(fader);
+      (place ? fader.connect(place) : fader).connect(this.out);
+      this.going[name] = { fader, place, shape, told: { level: 0, side: 0, body: 0, broken: 0 } };
     }
     this.ready = Promise.all(SHORT_SOUNDS.map(async (name) => {
       this.takes[name] = [];
@@ -133,10 +226,15 @@ export class Instruments {
   play(heard: Heard): void {
     const now = this.ctx.currentTime;
     for (const name of CONTINUOUS_SOUNDS) {
-      const level = heard.levels[name];
-      if (Math.abs(level - this.lastLevel[name]) < 0.001) continue;
-      this.lastLevel[name] = level;
-      this.faders[name].gain.setTargetAtTime(level, now, FADE);
+      const going = this.going[name], tone = heard.tones[name];
+      if (!differ(going.told, tone)) continue;
+      const wasSilent = going.told.level === 0;
+      going.told = tone;
+      going.fader.gain.setTargetAtTime(tone.level, now, FADE);
+      if (tone.level === 0) continue; // it fades as it is
+      const fade = wasSilent ? FADE / 20 : FADE; // what starts, starts from its own place and shape, not from where it was last heard
+      if (going.place) going.place.pan.setTargetAtTime(tone.side, now, fade);
+      going.shape?.(tone, (setting, value) => setting.setTargetAtTime(value, now, fade));
     }
     for (const cue of heard.cues) this.start(cue, now);
   }
@@ -199,7 +297,46 @@ export class Speakers {
   }
 }
 
+/** Whether what is asked of a continuous sound has changed enough to be heard. Silence is always told exactly. */
+const differ = (a: Tone, b: Tone): boolean => (a.level === 0) !== (b.level === 0) || (['level', 'side', 'body', 'broken'] as const).some((part) => Math.abs(a[part] - b[part]) > 0.004);
+
 // ---------------------------------------------------------------- what sounds are built from
+
+/** Plays a stretch of samples over and over, from now on. */
+function loop(ctx: BaseAudioContext, buffer: AudioBuffer): AudioBufferSourceNode {
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.loop = true;
+  source.start();
+  return source;
+}
+
+const SLOW_RATE = 8000; // samples per second, for what is too slow to be heard by itself
+
+/** An uneven swell between -1 and 1, for moving a setting. It joins up with its own start, so that it can be looped without a click. */
+function wander(ctx: BaseAudioContext, seconds: number, slowest: number, fastest: number, bend = (height: number): number => height): AudioBuffer {
+  const buffer = ctx.createBuffer(1, seconds * SLOW_RATE, SLOW_RATE), samples = buffer.getChannelData(0), chance = randomFrom(seconds * 1000 + fastest);
+  const waves = Array.from({ length: 10 }, () => ({ turns: Math.round((slowest + (fastest - slowest) * chance()) * seconds), from: chance() }));
+  for (let i = 0; i < samples.length; i++) {
+    let height = 0;
+    for (const { turns, from } of waves) height += Math.sin(2 * Math.PI * (turns * i / samples.length + from));
+    samples[i] = bend(clamp(height / 5, -1, 1));
+  }
+  return buffer;
+}
+
+/** Wood cracking at random moments: most pops faint, a few sharp. It can be looped too. */
+function crackles(ctx: BaseAudioContext, seconds: number, perSecond: number, around: number): AudioBuffer {
+  const rate = ctx.sampleRate, buffer = ctx.createBuffer(1, Math.round(seconds * rate), rate), samples = buffer.getChannelData(0), chance = randomFrom(perSecond * 1000 + around);
+  for (let pop = 0; pop < seconds * perSecond; pop++) {
+    const from = Math.floor(chance() * samples.length), loud = 0.08 + 0.92 * chance() ** 4, fades = (0.0015 + 0.007 * chance() ** 2) * rate, pitch = around * 2 ** (chance() * 2 - 1);
+    for (let i = 0; i < fades * 6; i++) {
+      const ring = Math.sin(2 * Math.PI * pitch * i / rate) * 0.6 + (chance() * 2 - 1) * 0.4;
+      samples[(from + i) % samples.length] += loud * ring * Math.exp(-i / fades) * Math.min(1, i / 8);
+    }
+  }
+  return buffer;
+}
 
 /** Moves a setting slowly up and down around its value, for ever. */
 function sway(ctx: BaseAudioContext, setting: AudioParam, timesPerSecond: number, by: number): void {

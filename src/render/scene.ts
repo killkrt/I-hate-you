@@ -2,7 +2,7 @@ import { throwTarget } from '../sim/bearer.ts';
 import { cartSpeed, isTravelling, lightRadius, type Forecast } from '../sim/cart.ts';
 import { CFG } from '../sim/config.ts';
 import { clamp } from '../sim/math.ts';
-import { canSpend } from '../sim/fire.ts';
+import { canSpend, LOW_TORCH } from '../sim/fire.ts';
 import { barricadeHp, torchSize } from '../sim/improvements.ts';
 import { inLamplight } from '../sim/light.ts';
 import { heightAt, slopeAt } from '../sim/road.ts';
@@ -504,7 +504,7 @@ export class Scene {
     // The Torch is the Bearer's life: its flame and its light are the only gauge in the world.
     // The flame is as long as the life that is left; near the end it also sputters and smokes.
     // Measured against the ordinary Torch: a larger one goes past 1, and is seen to burn higher.
-    const full = b.torch / CFG.TORCH_MAX, dying = clamp(1 - full / 0.3, 0, 1), burst = this.burstTime / 0.45;
+    const full = b.torch / CFG.TORCH_MAX, dying = clamp(1 - b.torch / LOW_TORCH, 0, 1), burst = this.burstTime / 0.45;
     const f = 1 + (0.1 + 0.3 * dying) * wave(this.time, 3.7), swing = striking ? Math.sin(Math.PI * (this.strikeTime / STRIKE_TIME)) : 0;
     this.fires.flame(torch.x, torch.y + 1.2, (2 + 18 * full) * (1 + 0.25 * dying * wave(this.time, 1.3)) + 5 * swing * full, 0.8 + 1.5 * full + 1.5 * swing * full);
     drawGlyph(this.overlay, 'dot', torch.x, torch.y, 7, 7, 1, 0.42, 0.1, 0.5 * f, 0); // embers: still alive, however short the flame

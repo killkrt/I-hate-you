@@ -8,6 +8,7 @@ the Internet Archive:
   Red Library: Fire          https://archive.org/details/Red_Library_Fire
   SSE Library: FIRE          https://archive.org/details/SSE_Library_FIRE
   SSE Library: EXPLOSIONS    https://archive.org/details/SSE_Library_EXPLOSIONS
+  SSE Library: WATER         https://archive.org/details/SSE_Library_WATER
 
 Each file is a stretch of a longer tape. The time is where the stretch starts.
 
@@ -21,6 +22,15 @@ Each file is a stretch of a longer tape. The time is where the stretch starts.
   throw-2.wav         the same, 1.35 times faster                            28.68 s
   throw-3.wav         the same, 1.35 times faster                            15.62 s
   throw-lands-1.wav   REAL/EXPLReal_2 small muffled explosions_CS_USC.wav     3.73 s
+  steal-1.wav         R09-72-Lighting of Torch.wav, 1.1 times faster        20.90 s
+  steal-2.wav         the same, 1.1 times faster                            17.02 s
+  steal-3.wav         the same, 1.1 times faster                            49.62 s
+  gather-1.wav        R09-59-Clicking Fire.wav, 1.2 times faster             7.32 s
+  gather-2.wav        the same, 1.2 times faster                             1.12 s
+  gather-3.wav        the same, 1.2 times faster                             3.52 s
+  stoke-1.wav         GAS/FIREGas_Igniting gas jets; trike and gas flame_CS_USC.wav  2.25 s
+  fall-1.wav          STEAM/WATRStm_Large burst of steam_CS_USC.wav          0.40 s
+  rise-1.wav          R09-72-Lighting of Torch.wav, 0.9 times as fast        8.80 s
 
-Changes: nothing below 40 Hz, a short fade at both ends, the same loudness for the
-takes of one Move, one channel, 24000 samples per second, 16 bits.
+Changes: nothing below 40 Hz (below 60 for steal and rise, 120 for fall, 300 for
+gather), a fade at both ends, the same loudness for the takes of one sound, one channel, 24000 samples per second, 16 bits.

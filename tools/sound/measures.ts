@@ -4,8 +4,8 @@
 /** One sound as it was computed: samples for the left and for the right, from -1 to 1 when nothing distorts. */
 export interface Recording { rate: number; left: Float32Array; right: Float32Array }
 
-/** The same sound made at the centre of the screen and, when it has a place, at the left edge and at the right edge. */
-export interface Takes { centre: Recording; left?: Recording; right?: Recording }
+/** The same sound made at the centre of the screen; at the left edge and at the right edge, when it has a place; with a small Load and with a large one, when it follows the Load. */
+export interface Takes { centre: Recording; left?: Recording; right?: Recording; small?: Recording; large?: Recording }
 
 /** A sound to judge. `lasts` is the time a short one is expected to end within, in seconds; a continuous one has none. */
 export interface Judged { name: string; lasts?: number }
@@ -20,7 +20,7 @@ const COMES_UP = 2; // seconds a continuous sound is given to come up, before it
 const HELD = 12; // seconds a continuous sound is then measured for: longer than its slowest sway
 const STEADY = 0.25; // the quietest second of a continuous sound is at least this much of its loudest one
 const NAME = 12; // letters kept for a sound's name, so that the lines stay in columns
-const CLEARLY = 1.25; // a sound is on one side when it is this many times louder there than on the other
+const CLEARLY = 1.25; // a sound is on one side when it is this many times louder there than on the other, and louder or deeper than another when it is so by this much
 
 /** How many seconds of a sound have to be computed to judge it. */
 export const secondsToMake = (sound: Judged): number => (sound.lasts === undefined ? COMES_UP + HELD : sound.lasts + AFTER);
@@ -28,7 +28,7 @@ export const secondsToMake = (sound: Judged): number => (sound.lasts === undefin
 /** Not silent, not distorted, on its side when it has one; a short sound ends in time, a continuous one holds its level. */
 export function judge(sound: Judged, takes: Takes): Verdict {
   const found: string[] = [], wrong: string[] = [];
-  const all = [takes.centre, takes.left, takes.right].filter((take) => take !== undefined), peak = Math.max(...all.map(loudest));
+  const all = [takes.centre, takes.left, takes.right, takes.small, takes.large].filter((take) => take !== undefined), peak = Math.max(...all.map(loudest));
   if (Number.isNaN(peak)) wrong.push('broken: not a number at some moment');
   else if (peak > 1) wrong.push(`distorted: peak ${peak.toFixed(2)}`);
   else found.push(`peak ${peak.toFixed(2)}`);
@@ -47,7 +47,27 @@ export function judge(sound: Judged, takes: Takes): Verdict {
     if (misplaced.length) wrong.push(...misplaced);
     else found.push('left on the left, right on the right');
   }
+  if (takes.small && takes.large) {
+    const [quiet, loud] = [takes.small, takes.large].map((take) => Math.hypot(level(take.left), level(take.right))), [high, low] = [takes.small, takes.large].map(pitchOf);
+    const loads = `with a small Load and a large one: level ${quiet.toFixed(3)} and ${loud.toFixed(3)}, around ${high.toFixed(0)} and ${low.toFixed(0)} Hz`;
+    if (!(loud > quiet * CLEARLY)) wrong.push(`not louder with a large Load (${loads})`);
+    if (!(high > low * CLEARLY)) wrong.push(`not deeper with a large Load (${loads})`);
+    if (loudest(takes.small) < HEARD) wrong.push('silent with a small Load');
+    if (loud > quiet * CLEARLY && high > low * CLEARLY) found.push(`louder and deeper with a large Load: ${quiet.toFixed(3)} to ${loud.toFixed(3)}, ${high.toFixed(0)} to ${low.toFixed(0)} Hz`);
+  }
   return verdict(sound, wrong, found);
+}
+
+/** Around which pitch a sound is, in Hz: the faster its samples change for how loud it is, the higher. */
+function pitchOf(r: Recording): number {
+  let change = 0, sum = 0;
+  for (const samples of [r.left, r.right]) {
+    for (let i = 1; i < samples.length; i++) {
+      change += (samples[i] - samples[i - 1]) ** 2;
+      sum += samples[i] ** 2;
+    }
+  }
+  return sum === 0 ? 0 : Math.sqrt(change / sum) * r.rate / (2 * Math.PI);
 }
 
 /** The verdict on a sound that could not even be made. */
