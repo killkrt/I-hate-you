@@ -19,7 +19,7 @@ Every **Journey** asks one question: *how much of the Fire will you give up so t
 | Campaign | A linear chain of 6 Villages plus a longer final Journey |
 | Tone | Dark, epic fantasy. The dark is never explained |
 | Look | Realistic and painterly: a dark, misty land in muted greys, lit by the Fire |
-| Sound | Ambience and fire sounds, with dark ambient music that follows the scene |
+| Sound | Ambience and fire sounds, with dark electronic music that follows the scene |
 | Technology | Web: TypeScript + WebGL |
 | Ambition | Personal project, not for sale |
 
@@ -136,7 +136,7 @@ At the Cart, a press let go halfway between tap and hold does nothing, and walki
   - **Hollowmere** has the same land in another air: pale green mist that never quite clears, mostly dead trees, a larger moon, and a broken viaduct across a valley instead of the castle. Everything above about light and dark holds there too, but none of its Days is fully clear and its Night is slightly green instead of blue.
   - **Scale:** the screen is 200 units tall; a person is about 24.
   - **Lettering:** Cinzel, capitals as if cut in stone, for titles and buttons; EB Garamond for texts and numbers (2026-12-26: they replaced a terminal font).
-- Sound is ambience first: wind, steps, and a fire whose crackle tells how much Load is left. Dark ambient music follows what is happening rather than playing as a fixed soundtrack. Decided on 2026-12-27:
+- Sound is ambience first: wind, steps, and a fire whose crackle tells how much Load is left. Dark, modern electronic music follows what is happening rather than playing as a fixed soundtrack. Decided on 2026-12-27:
   - **Never the only way to know something.** The game is fully playable with the sound off; what matters (Load, Torch) is always on the screen.
   - **The wind made by code, nearly everything else from free recordings** (see [ADR 0003](adr/0003-sound-is-generated-by-code.md)).
   - **The two fires speak.** The Cart's fire is full and deep with a large Load, thin and broken with a small one; its crackles are heard in full inside its light, and fade to nothing beyond it. The Torch is the one the player must always hear: it stands out over the Cart's, gets duller as it burns down, gasps faster and faster when it is low, and is heard drinking from the Cart until it is full.
@@ -144,9 +144,10 @@ At the Cart, a press let go halfway between tap and hold does nothing, and walki
   - **People have no voice:** Bearer, Followers and Wanderers are heard only through bodies and tools.
   - **The land** is wind, creaking trees, the Cart's wheels, and a few distant crows by Day that fall silent at nightfall. Every Village uses the same sounds with its own settings; Day and Night sound different.
   - **Left and right.** A sound comes from the side where it happens, as seen from the centre of the screen, and fades with distance, down to silence about one screen beyond the edge.
-  - **Nightfall, dawn, arrival and the loss of the Fire** are marked by the sounds of the world changing, not by notes.
+  - **Nightfall, dawn, arrival and the loss of the Fire** are marked by the sounds of the world changing, and by the Music: a sparse beat comes in at dusk and is gone at dawn. No single note or chord announces them (changed on 2026-12-27: they used to be marked by the world only).
+  - **The Music** is made by code (see [ADR 0004](adr/0004-music-is-generated-by-code.md)) and has no melody in front. By Day it is only atmosphere. Shades nearby fill the drums and the bass; a Torch that is going out muffles everything; the Load warms the chords; a **Defence** that gives way makes the drums fall apart. On the screens it is a distant atmosphere, without drums.
   - **When sounds pile up**, this order stays audible: the Torch going out and Fire being stolen, the Bearer's Moves, Shades, Followers, ambience.
-  - **Screens** have a few quiet sounds, with the wind going on underneath. The player has one control: sound on or off, on the title and pause screens.
+  - **Screens** have a few quiet sounds, with the wind going on underneath. The player turns sounds and Music on or off, each on its own, with two buttons beside the one for pause, and sets how loud they are on a screen reached from the title and from pause.
 - The first Village teaches by playing, without tutorial text.
 
 ## What the prototype showed
@@ -239,7 +240,6 @@ The average player in Hollowmere, 400 Journeys each. Where there is a Companion,
 - The names of the Villages after Cairnwick.
 - The exact Sites and Weather effects.
 - What makes the final Journey different, beyond being longer and harder.
-- Where the music comes from and how it follows the scene.
 
 ## Build order
 
@@ -248,4 +248,5 @@ The average player in Hollowmere, 400 Journeys each. Where there is a Companion,
 3. **Realistic art** — built: the whole core Journey in the look of the reference, described under *Look and sound*. Seen on a real phone as part of step 4.
 4. **Mini-campaign** — built: Ashford, Hollowmere and the first four Improvements. Cairnwick is shown but closed. No Sites, Weather or sound. Played by a person on a PC and on a real phone on 2026-12-27.
 5. **Sound** — built: ambience and effects as described under *Look and sound*, with a sound test page to judge them by ear. No music. Every sound that was in doubt was chosen by the author, by ear, on 2026-12-27. Branch `milestone-sound`.
-6. Everything after that is to be planned.
+6. **Music** — specified in `.scratch/music/spec.md`, chosen by ear on a prototype. Branch `milestone-music`, after step 5.
+7. Everything after that is to be planned.

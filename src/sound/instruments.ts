@@ -1,15 +1,19 @@
 import { clamp, randomFrom } from '../sim/math.ts';
 import type { ShadeKind } from '../sim/types.ts';
+import type { Matter } from './matter.ts';
+import { Music } from './music.ts';
+import { CHANNELS, type Channel } from './settings.ts';
 import { CONTINUOUS_SOUNDS, rankOf, RANKS, SHORT_SOUNDS, SILENT, type ContinuousSound, type Cue, type Heard, type Rank, type ShortSound, type Tone } from './score.ts';
 
 // The Instruments make what the Score describes, with the browser's Web Audio and
 // no library. The wind and the refill are made by code; the fires, the wheels, the Shades and
-// every short sound are recordings (docs/adr/0003). No rule of the game lives here, only how each sound is made.
+// every short sound are recordings (docs/adr/0003); the Music is in music.ts. No rule of the game lives here, only how each sound is made.
 // Every number below is tuning, to be judged by ear.
 
 const VOLUME = 0.76; // of everything together
 const FADE = 0.4; // seconds a continuous sound takes to follow what the Score says of it
 const CUT = 0.05; // the same, for a short sound that is cut: fast, but without a click
+const TURN = 0.05; // the same, for a volume the player changes: it has to answer the hand
 const DUCK = { down: 0.04, up: 0.25 }; // the same, for a rank that is turned down, at once, and for one that comes back
 
 /** What a continuous sound is built from. */
@@ -450,27 +454,48 @@ function download(address: string): Promise<ArrayBuffer> {
   return file;
 }
 
+const matters = new Map<number, Promise<Matter>>(); // what the Music is made of, by samples per second: computed once
+
+/** Computed away from the game, which goes on meanwhile. */
+function matterAt(rate: number): Promise<Matter> {
+  let matter = matters.get(rate);
+  if (!matter) {
+    matter = new Promise((resolve, reject) => {
+      const worker = new Worker(new URL('./matter-worker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }: MessageEvent<Matter>) => { worker.terminate(); resolve(data); };
+      worker.onerror = (error) => { worker.terminate(); reject(new Error(`No Music: ${error.message}`)); };
+      worker.postMessage(rate);
+    });
+    matters.set(rate, matter);
+  }
+  return matter;
+}
+
 /** Makes what the Score describes on a Web Audio context: the speakers, or one that only computes, for measuring. */
 export class Instruments {
-  /** When every recording that can be had is ready to be played. Until then, a short sound that is not ready is not heard. */
+  /** When every recording that can be had, and the Music, are ready to be played. Until then, what is not ready is not heard. */
   readonly ready: Promise<void>;
   private readonly ctx: BaseAudioContext;
-  private readonly out: GainNode;
+  private readonly channels: Record<Channel, GainNode>; // the sounds and the Music, each at the volume the player gave it
   private readonly going = {} as Record<ContinuousSound, { fader: GainNode; place?: StereoPannerNode; shape: Voice['shape']; told: Tone }>; // the continuous sounds, and what each was last told
   private readonly takes = {} as Record<ShortSound, AudioBuffer[]>; // the recordings that are ready
   private readonly played = {} as Record<ShortSound, number>; // how many times each short sound was played
   private readonly sounding = new Map<Cue, { source: AudioBufferSourceNode; loud: GainNode }>(); // the short sounds still being heard
+  private music: Music | null = null; // until it is ready, or for ever if it cannot be made
   private readonly ranks = {} as Record<Rank, { all: GainNode; told: number }>; // everything of one rank passes through here, to be turned down together
 
-  constructor(ctx: BaseAudioContext) {
+  /** `chance` gives the Music its variations. */
+  constructor(ctx: BaseAudioContext, chance?: () => number) {
     this.ctx = ctx;
-    this.out = ctx.createGain();
-    this.out.gain.value = VOLUME;
-    this.out.connect(ceiling(ctx, ctx.destination)); // many Moves at once are held back, not cut off
+    const out = ctx.createGain();
+    out.gain.value = VOLUME;
+    out.connect(ceiling(ctx, ctx.destination)); // many Moves at once are held back, not cut off
+    this.channels = { sounds: ctx.createGain(), music: ctx.createGain() };
+    for (const channel of CHANNELS) this.channels[channel].connect(out);
     for (const rank of RANKS) {
       const all = ctx.createGain();
       all.gain.value = 1;
-      all.connect(this.out);
+      all.connect(this.channels.sounds);
       this.ranks[rank] = { all, told: 1 };
     }
     const loops: Promise<void>[] = [];
@@ -489,7 +514,8 @@ export class Instruments {
       (place ? fader.connect(place) : fader).connect(this.ranks[rankOf(name)].all);
       this.going[name] = { fader, place, shape, told: SILENT };
     }
-    this.ready = Promise.all([...loops, ...SHORT_SOUNDS.map(async (name) => {
+    const music = typeof Worker === 'undefined' ? undefined : matterAt(ctx.sampleRate).then((matter) => { this.music = new Music(ctx, matter, this.channels.music, chance); }).catch((error: unknown) => console.warn(error)); // the other sounds go on without it
+    this.ready = Promise.all([music, ...loops, ...SHORT_SOUNDS.map(async (name) => {
       this.takes[name] = [];
       this.played[name] = 0;
       const found = await Promise.allSettled(SHORT[name].takes.map((address) => this.read(address)));
@@ -518,6 +544,12 @@ export class Instruments {
     }
     for (const cue of heard.dropped) this.stop(cue, now);
     for (const cue of heard.cues) this.start(cue, now);
+    this.music?.play(heard.music);
+  }
+
+  /** Sets how loud each channel is, from 0 to 1. */
+  mix(volumes: Record<Channel, number>): void {
+    for (const channel of CHANNELS) this.channels[channel].gain.setTargetAtTime(volumes[channel] ** 2, this.ctx.currentTime, TURN); // squared: as the ear hears it
   }
 
   /** Ends the short sounds still being heard. */
@@ -562,6 +594,7 @@ export class Speakers {
   private ctx: AudioContext | null = null;
   private instruments: Instruments | null = null;
   private broken = false;
+  private volumes: Record<Channel, number> = { sounds: 1, music: 1 };
 
   /** The recordings are downloaded at once, to be ready by the first press. */
   constructor() {
@@ -577,12 +610,20 @@ export class Speakers {
         if (!Context) { this.broken = true; return; }
         this.ctx = new Context();
         this.instruments = new Instruments(this.ctx);
+        this.instruments.mix(this.volumes);
       }
       if (this.ctx.state !== 'running') void this.ctx.resume()?.catch(() => { /* the next press tries again */ });
     } catch (error) { this.giveUp(error); }
   }
 
   get running(): boolean { return !this.broken && this.ctx?.state === 'running'; }
+
+  /** Sets how loud the sounds and the Music are, from 0 to 1. It holds for when sound starts, too. */
+  mix(volumes: Record<Channel, number>): void {
+    this.volumes = volumes;
+    if (this.broken) return;
+    try { this.instruments?.mix(volumes); } catch (error) { this.giveUp(error); }
+  }
 
   /** Nothing is kept for later: what cannot be heard now is never heard. */
   play(heard: Heard): void {

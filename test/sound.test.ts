@@ -47,11 +47,11 @@ test('silence has nothing in it', () => {
   for (const sound of CONTINUOUS_SOUNDS) assert.equal(nothing.tones[sound].level, 0, sound);
 });
 
-testEachVillage('with sound off nothing at all is heard of a Journey, and turning it on brings everything back', (village) => {
+testEachVillage('with sounds and Music off nothing at all is heard of a Journey, and turning sounds on brings everything back', (village) => {
   const j = emptyJourney(village), again = emptyJourney(village), score = new Score();
-  score.on = false;
+  Object.assign(score.on, { sounds: false, music: false });
   hold(j, 120, { strike: true }, () => assert.deepEqual(score.read(j, j.events, listenerAt(j.bearer.x)), silence()));
-  score.on = true;
+  score.on.sounds = true;
   assert.ok(score.read(again, [], listenerAt(again.bearer.x)).tones.wind.level > 0);
   assert.deepEqual(names(listen(again, DT, { strike: true }, score)), ['strike']);
 });
@@ -80,7 +80,7 @@ test('what the player does on a screen is answered from the centre, each thing w
 
 test('with sound off, screens are silent', () => {
   const score = new Score();
-  score.on = false;
+  score.on.sounds = false;
   assert.deepEqual(score.onScreen(emptyJourney(VILLAGES.ashford)), silence());
   for (const sound of SCREEN_SOUNDS) assert.deepEqual(score.answer(sound), []);
 });
@@ -724,6 +724,21 @@ test('sound starts with the first press, not before, and each Move is placed on 
     assert.ok(left < 0 && right > 0, 'one on the left, one on the right');
     speakers.start(); // a second press changes nothing
     assert.equal(log.contexts, 1);
+  });
+});
+
+test('the sounds and the Music are each as loud as the player wants, even if that was decided before sound started', async () => {
+  const { Context } = fakeAudio(), asked: number[] = [];
+  await withAudio(class extends Context {
+    createGain = () => ({ connect: (to: unknown) => to, gain: { value: 0, setTargetAtTime: (value: number) => { asked.push(value); } } }) as never;
+  }, async () => {
+    const speakers = new Speakers();
+    speakers.mix({ sounds: 0.5, music: 1 });
+    assert.equal(asked.length, 0);
+    speakers.start();
+    assert.deepEqual(asked.splice(0).slice(-2), [0.25, 1], 'squared, as the ear hears it');
+    speakers.mix({ sounds: 1, music: 0.1 });
+    assert.deepEqual(asked.map((value) => value.toFixed(2)), ['1.00', '0.01']);
   });
 });
 

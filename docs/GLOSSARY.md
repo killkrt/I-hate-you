@@ -101,6 +101,10 @@ _Avoid_: Archer, ranger
 The kind of Follower that does not fight: it carries a light that slows the Shades on its side of the Cart.
 _Avoid_: Lantern-bearer, torchbearer, beacon
 
+**Defence**:
+What Followers and barricades together can still take before they give way.
+_Avoid_: Defenders' energy, defenders' health
+
 **Companion**:
 The one Follower who sets out with the Bearer at the start of a Journey instead of being hired along the Road.
 _Avoid_: Partner, sidekick, starter
@@ -160,3 +164,7 @@ _Avoid_: Mixer, soundtrack, audio engine
 **Instruments**:
 The part of the game that makes the sounds the Score asks for. It knows how each sound is made and nothing of the rules.
 _Avoid_: Synth, player, audio engine
+
+**Music**:
+What plays under the sounds of a Journey and changes with it: with the time of day, the Shades, the Torch, the Load and the Defence.
+_Avoid_: Soundtrack, score, theme
