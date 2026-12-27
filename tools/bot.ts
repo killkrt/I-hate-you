@@ -31,11 +31,14 @@ export function createBot(style: Style): (j: Journey) => Input {
     const input: Input = { move: 0, strike: false, burst: false, throw: false, action: false };
     if (!j || j.bearer.fallen > 0) return input;
     const b = j.bearer, cart = j.cart.x;
-    const goTo = (x: number, near = 3): boolean => {
-      if (Math.abs(x - b.x) <= near) return true;
+    const halfStep = (CFG.BEARER_SPEED * style.reaction) / 2; // aiming closer than this, it would walk back and forth forever
+    const goTo = (x: number, near: number): boolean => {
+      if (Math.abs(x - b.x) <= Math.max(near, halfStep)) return true;
       input.move = x > b.x ? 1 : -1;
       return false;
     };
+    const spare = j.load + Math.max(0, b.torch - CFG.TORCH_MAX); // a larger Torch takes more from the Cart, but that Fire is not lost
+    const lamplighters = j.followers.filter((f) => f.kind === 'lamplighter').length;
     const live = j.shades.filter((s) => s.hp > 0);
     const near = (s: Shade, d: number): boolean => Math.abs(s.x - b.x) < d;
 
@@ -79,7 +82,7 @@ export function createBot(style: Style): (j: Journey) => Input {
     if (!isTravelling(j) && style.builds) {
       for (const x of barricade) {
         const built = j.barricades.find((q) => q.x === x);
-        if ((!built && j.load > 14) || (built && built.hp < 30 && j.load > 8)) {
+        if ((!built && spare > 14) || (built && built.hp < 30 && spare > 8)) {
           if (goTo(x, 6)) input.action = pressed < CFG.BUILD_TIME + 0.2;
           return input;
         }
@@ -89,7 +92,8 @@ export function createBot(style: Style): (j: Journey) => Input {
       const range = lightRadius(j) + (b.torch > 5 ? 60 : 0);
       const wanted = j.things
         .filter((t) => Math.abs(t.x - cart) < range && t.kind !== 'lurker')
-        .filter((t) => t.kind !== 'wanderer' || (style.hires && j.load > CFG.FOLLOWERS[t.follower].cost + 9 && j.followers.length < 8))
+        .filter((t) => t.kind !== 'wanderer' || (style.hires && spare > CFG.FOLLOWERS[t.follower].cost + 9 && j.followers.length < 8))
+        .filter((t) => t.kind !== 'wanderer' || t.follower !== 'lamplighter' || lamplighters < 2) // one light on each side is all that helps
         .sort((p, q) => Math.abs(p.x - b.x) - Math.abs(q.x - b.x))[0];
       if (wanted) {
         if (goTo(wanted.x, wanted.kind === 'ember' ? 2 : 6) && wanted.kind !== 'ember') input.action = pressed < CFG.CHOP_TIME + 0.2;

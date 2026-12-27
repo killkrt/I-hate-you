@@ -114,8 +114,8 @@ testEachVillage('waves come from both sides', (village) => {
   assert.ok(j.shades.some((s) => s.x < j.cart.x) && j.shades.some((s) => s.x > j.cart.x));
 });
 
-test('Ashford sets out with 20 Fire', () => {
-  assert.equal(createJourney(1, ASHFORD).load, 20);
+test('Ashford sets out with 19 Fire', () => {
+  assert.equal(createJourney(1, ASHFORD).load, 19);
 });
 
 test('in Ashford one Brute comes on the third Night, and none on the others', () => {

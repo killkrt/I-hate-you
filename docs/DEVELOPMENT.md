@@ -85,6 +85,8 @@ npm run balance -- hollowmere 100 STRIKE.cost=0.3 hollowmere.emberDrop=0.2 hollo
 - A Village's own numbers start with its name; lists count from 0, so `nights.2` is the third Night.
 - With Lamplighters, each player that has any gets a line more: how many of those with the Caravan at nightfall are alive at dawn. Those of a Night in which the Fire goes out are counted apart.
 - Minutes, nights and delivered describe the Journeys that arrive; the other columns are averages over all of them.
+- 100 Journeys can be 5 to 10 points off in the arrivals; use 400 to compare two settings.
+- The scripted players are in `tools/bot.ts`. They decide only a few times per second, so they cannot aim closer than half a step: `goTo` allows for that, otherwise they walk back and forth for ever. After changing them, measure everything again.
 - The report ends with what the Camp site is worth: every Night of the average player is played again, with the same Caravan, on the highest ground of the Road and in its deepest Hollow.
 
 During development the page accepts options after `#`, for example `#village=hollowmere&seed=1&bot=skilled&skip=120&speed=4&improvements=torch,companion&companion=slinger`. `village` starts a Journey there at once, even if the Campaign has not opened it yet; `bot` lets a scripted player play, `skip` jumps ahead by that many seconds; `improvements` replaces the ones owned, without buying them, and `companion` the one chosen; a kind whose Improvement is not in the list becomes a Guard. Journeys that arrive this way are saved like any other.

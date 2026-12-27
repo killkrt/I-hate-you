@@ -175,23 +175,48 @@ Taking the regular Brutes out of Ashford made spending pointless, so Ashford als
 | One Brute on the third Night, nothing else changed | 97% | 97% | 36 Fire |
 | One Brute, start with 20 Fire instead of 30, Shades leave half as many Embers | 95% | 52% | 16 Fire |
 
-The trial sent that Brute on every Night from the third on. With the real rule, the third Night only, 400 Journeys per player gave: average arrives 94% and delivers 15 Fire, never spends arrives 55%.
+Hollowmere's three deep Hollows lie where Night finds a player who does not plan, and the little High ground is on the rim just before each of them.
 
-Hollowmere was first measured on 2026-12-26, without Improvements and with 400 Journeys per scripted player. Its three deep Hollows lie where Night finds a player who does not plan, and the little High ground is on the rim just before each of them.
+**These numbers turned out to be too kind.** On 2026-12-27 the average scripted player was found to walk back and forth in front of a barricade or a Wanderer without acting. Once that was corrected, it arrived 99% of the time in Ashford (81% without spending) and 82% in Hollowmere. Both Villages were made harder to get back to the targets: Ashford starts with 19 Fire instead of 20 and has larger waves on the second and third Night; Hollowmere has larger waves with a few more Brutes on the third.
 
-| Hollowmere | Arrives | Delivers |
-|---|---|---|
-| Skilled: picks the Camp site | 99% | 18 Fire |
-| Average: camps wherever night falls | 55% | 9 Fire |
-| Fights well but never spends | 9% | 8 Fire |
+Measured on 2026-12-27 with 400 Journeys per scripted player, without Improvements:
 
-A Journey that arrives lasts 10 minutes and three Nights. The same third Night, with the same Caravan, puts the Fire out 21 times in 100 on High ground and 56 in a Hollow, where it also costs two Followers instead of none.
+| Player | Ashford: arrives | delivers | Hollowmere: arrives | delivers |
+|---|---|---|---|---|
+| Skilled: picks the Camp site | 99% | 17 Fire | 97% | 15 Fire |
+| Average: camps wherever night falls | 96% | 15 Fire | 56% | 8 Fire |
+| Fights well but never spends | 53% | 15 Fire | 9% | 8 Fire |
+
+A Journey that arrives lasts about 10 minutes and three Nights. In Hollowmere the same third Night, with the same Caravan, puts the Fire out 15 times in 100 on High ground and 55 in a Hollow, where it also costs three Followers instead of less than one.
+
+### Improvements and prices
+
+The average player in Hollowmere, 400 Journeys each. Where there is a Companion, the first number is with a Slinger and the second with a Guard.
+
+| Improvements | Price | Arrives | Delivers |
+|---|---|---|---|
+| None | | 56% | 8 |
+| Larger Torch | 4 | 63% | 7 |
+| Sturdier barricades | 6 | 74% | 11 |
+| Lamplighters | 6 | 75% | 2 |
+| Companion | 10 | 92% / 65% | 17 / 11 |
+| Barricades + Torch | 10 | 77% | 10 |
+| Torch + Lamplighters | 10 | 82% | 2 |
+| Barricades + Lamplighters | 12 | 83% | 3 |
+| Torch + Companion | 14 | 90% / 67% | 16 / 9 |
+| Barricades + Companion | 16 | 95% / 81% | 21 / 14 |
+| Lamplighters + Companion | 16 | 93% / 82% | 8 / 3 |
+
+- **Prices.** The average player delivers 15 Fire from Ashford, half of the times 15 or more: enough for two Improvements, but not for the two strongest pairs, which cost 16.
+- **The Companion is the strongest Improvement** when it is a Slinger: alone it does as much as any pair without it. No price changes that, so it costs more than the others. Making it weaker was considered and refused (2026-12-27), because the Companion is a Follower like any other.
+- **Lamplighters save Journeys, not Fire.** They take the place of a third of the fighters, so the Bearer fights more. A Lamplighter as the Companion arrives 85% of the time and delivers 4 Fire.
+- **A Lamplighter survives.** Of those with the Caravan at nightfall, 99% are alive at dawn on the first Night, 98% on the second and 89% on the third; in Ashford almost all of them. Nights in which the Fire goes out are left out of this count.
 
 ## Open risks
 
 - **Core rule judged by one person only.** The author played the first Journey and finds that "every Move costs Fire" together with "the Torch is the Bearer's life" works (2026-12-26). Nobody else has tried it yet.
 - **One action button.** It may pick the wrong thing when several are close; tap versus hold at the Cart may be confused on a phone.
-- **The Lamplighter may die too often.** It stands where the Shades arrive and the player cannot give it orders. Measure it before settling its price.
+- **The balance rests on scripted players.** They never miss and never panic, and a mistake in one of them had made both Villages too easy. Only people playing can say whether the new numbers are fair.
 - **Size.** Seven hand-shaped Roads, about eight kinds of Followers, eight to ten kinds of Shades, Weather, Sites, modelled art and shaders on two platforms is a lot for a personal project. Build in layers and expect to cut.
 - **Random Weather on a learnable Road.** Weather that changes without the player's doing can undo a plan; the warning must be early and readable.
 - **Shaders on phones.** Full-resolution lighting must stay cheap enough for mobile browsers.
@@ -199,7 +224,7 @@ A Journey that arrives lasts 10 minutes and three Nights. The same third Night, 
 ## Not decided yet
 
 - The kinds of Followers and Shades beyond those listed, and which Village introduces which.
-- The Improvements beyond the first four, and all prices.
+- The Improvements beyond the first four, and their prices.
 - The names of the Villages after Cairnwick.
 - The exact Sites and Weather effects.
 - What makes the final Journey different, beyond being longer and harder.

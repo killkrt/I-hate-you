@@ -1,6 +1,6 @@
 # 09 — Settle the balance and the prices
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 05, 07
 Spec: `.scratch/mini-campaign/spec.md`
 
@@ -12,9 +12,23 @@ The user chose the Lamplighter's place at the barricade. If it dies too often to
 
 ## Done when
 
-- [ ] Ashford without Improvements: average about 95%, never spends about 50%
-- [ ] Hollowmere: average about 55% without Improvements, about 80% with two
-- [ ] All six pairs of Improvements are measured, and none is clearly the best
-- [ ] What the average player delivers from Ashford pays for about two of the four
-- [ ] The Lamplighter's survival per Night is reported to the user
-- [ ] The results are in `docs/CONCEPT.md`
+- [x] Ashford without Improvements: average about 95%, never spends about 50%
+- [x] Hollowmere: average about 55% without Improvements, about 80% with two
+- [x] All six pairs of Improvements are measured, and none is clearly the best (met by price only, as the user chose: see the comments)
+- [x] What the average player delivers from Ashford pays for about two of the four
+- [x] The Lamplighter's survival per Night is reported to the user
+- [x] The results are in `docs/CONCEPT.md`
+
+## Comments
+
+**2026-12-27** — Done, with 400 Journeys per player. Results are in `docs/CONCEPT.md`, under *Improvements and prices*.
+
+- The average scripted player had a fault: reacting every 0.3 seconds, it walked back and forth in front of barricades and Wanderers and often never acted. Without the fault, Ashford went from 93% to 99% (never spends from 55% to 81%) and Hollowmere from 55% to 82%. The user chose to correct it and tune both Villages again.
+- Ashford: 19 starting Fire (was 20), waves up to 6 on the second Night (was 5) and 11 on the third (was 8). Average arrives 96% and delivers 15, never spends 53%.
+- Hollowmere: waves up to 8 on the third Night (was 6), Brutes 0.08 of them (was 0.07). Average arrives 56%.
+- Lamplighter: Shades in its light move at 0.4 of their speed (was 0.35). Reach, hit points and the cost of hiring are unchanged. The scripted players now hire two at most, one for each side.
+- Prices: barricades 6, Torch 4, Lamplighters 6, Companion 10.
+- The six pairs arrive between 77% and 95% with the best Companion, 82% on average over every kind of Companion.
+- "None is clearly the best" is met by price, not by strength: every pair with a Slinger as Companion arrives at least 90% of the time. The user chose the higher price over a weaker Companion.
+- The Lamplighter survives the Night 99% / 98% / 89% of the time in Hollowmere, so its place at the barricade stays. Its weak point is another: little Fire is delivered with it (2 on average with Lamplighters alone).
+- To check by hand in ticket 11: both Villages are harder than before for a person too.

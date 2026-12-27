@@ -31,12 +31,12 @@ export interface Village {
 
 const ashford: Village = {
   name: 'Ashford',
-  startLoad: 20,
+  startLoad: 19,
   emberDrop: 0.1,
   nights: [
     { gap: 13, from: 1, to: 3, thief: 0, brute: 0 },
-    { gap: 12, from: 2, to: 5, thief: 0.2, brute: 0 },
-    { gap: 11, from: 3, to: 8, thief: 0.22, brute: 0 },
+    { gap: 12, from: 2, to: 6, thief: 0.2, brute: 0 },
+    { gap: 11, from: 3, to: 11, thief: 0.22, brute: 0 },
   ],
   loneShades: [{ kind: 'brute', night: 3, at: 40 }],
   road: {
@@ -57,7 +57,7 @@ const hollowmere: Village = {
   nights: [
     { gap: 13, from: 1, to: 3, thief: 0.1, brute: 0.04 },
     { gap: 12, from: 2, to: 5, thief: 0.2, brute: 0.04 },
-    { gap: 11, from: 3, to: 6, thief: 0.22, brute: 0.07 },
+    { gap: 11, from: 3, to: 8, thief: 0.22, brute: 0.08 },
   ],
   loneShades: [
     { kind: 'brute', night: 1, at: 50 },

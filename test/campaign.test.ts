@@ -83,20 +83,20 @@ const offers = (c: Campaign) => improvementsOf(c).map((i) => [i.name, i.price, i
 test('buying an Improvement lowers the Fire to spend by its price', () => {
   const c = createCampaign();
   end(c, 'ashford', 'arrived', 20);
-  assert.deepEqual(offers(c), [['Sturdier barricades', 8, false, true], ['Larger Torch', 8, false, true], ['Lamplighters', 8, false, true], ['Companion', 8, false, true]]);
+  assert.deepEqual(offers(c), [['Sturdier barricades', 6, false, true], ['Larger Torch', 4, false, true], ['Lamplighters', 6, false, true], ['Companion', 10, false, true]]);
   assert.equal(buy(c, 'torch'), true);
-  assert.equal(fireToSpend(c), 12);
-  assert.deepEqual(offers(c), [['Sturdier barricades', 8, false, true], ['Larger Torch', 8, true, false], ['Lamplighters', 8, false, true], ['Companion', 8, false, true]]);
+  assert.equal(fireToSpend(c), 16);
+  assert.deepEqual(offers(c), [['Sturdier barricades', 6, false, true], ['Larger Torch', 4, true, false], ['Lamplighters', 6, false, true], ['Companion', 10, false, true]]);
 });
 
 test('a purchase that costs too much is refused, one that takes the last Fire is not', () => {
   const c = createCampaign();
-  end(c, 'ashford', 'arrived', 7);
+  end(c, 'ashford', 'arrived', 5);
   assert.equal(improvementsOf(c)[0].buyable, false);
   assert.equal(buy(c, 'barricades'), false);
   assert.deepEqual(c.improvements, []);
-  assert.equal(fireToSpend(c), 7);
-  end(c, 'ashford', 'arrived', 8);
+  assert.equal(fireToSpend(c), 5);
+  end(c, 'ashford', 'arrived', 6);
   assert.equal(buy(c, 'barricades'), true);
   assert.equal(fireToSpend(c), 0);
 });
@@ -107,7 +107,7 @@ test('an Improvement already owned cannot be bought again', () => {
   buy(c, 'torch');
   assert.equal(buy(c, 'torch'), false);
   assert.deepEqual(c.improvements, ['torch']);
-  assert.equal(fireToSpend(c), 32);
+  assert.equal(fireToSpend(c), 36);
 });
 
 test('after a purchase a better result still adds just the difference', () => {
@@ -115,7 +115,7 @@ test('after a purchase a better result still adds just the difference', () => {
   end(c, 'ashford', 'arrived', 16);
   buy(c, 'torch');
   end(c, 'ashford', 'arrived', 19);
-  assert.equal(fireToSpend(c), 11);
+  assert.equal(fireToSpend(c), 15);
 });
 
 test('the Fire to spend is never below zero, even if the prices have gone up since', () => {
@@ -143,7 +143,7 @@ test('the Companion can be changed before every Journey, at no cost', () => {
   assert.deepEqual(companions(c), [['guard', false], ['slinger', true]]);
   assert.equal(chooseCompanion(c, 'guard'), true);
   assert.deepEqual(companions(c), [['guard', true], ['slinger', false]]);
-  assert.equal(fireToSpend(c), 8);
+  assert.equal(fireToSpend(c), 6);
 });
 
 test('a Lamplighter can be chosen as the Companion once its Improvement is bought', () => {

@@ -35,7 +35,7 @@ The first two Villages of the Campaign, joined by a screen where Delivered Fire 
 | Shades | Prowler, Thief, Lurker; one Brute on the third Night only | All four; Brutes come regularly | None |
 | Backdrop | Unchanged, with the castle | Same pieces with other hills, skies and mist; a broken viaduct replaces the castle | None |
 
-- Ashford starts with 20 Fire (was 30), and a dying Shade leaves an Ember with probability 0.1 (was 0.2).
+- Ashford starts with 19 Fire (was 30; 20 until ticket 09), and a dying Shade leaves an Ember with probability 0.1 (was 0.2).
 - Starting Load, Ember drops, Nights and Shades therefore belong to the Village and are no longer global numbers. Hollowmere's values come from tuning.
 - Ashford's Brute comes from a random side, about 40 seconds into the Night.
 
