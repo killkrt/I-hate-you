@@ -1,6 +1,6 @@
 # 02 — Sound test page and measured sounds
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 Spec: `.scratch/sound/spec.md`
 
