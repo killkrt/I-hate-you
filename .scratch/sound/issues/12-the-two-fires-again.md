@@ -17,7 +17,8 @@ The author heard both fires on the sound test page and rejected them:
 - [x] Test: the Cart's fire is heard in full wherever its light spares the Torch, and beyond it fades and dulls down to nothing
 - [x] Test: the Torch gets duller all the way as it burns down
 - [x] The measuring command passes, the crowded Nights included
-- [ ] The author chooses among three versions of each on the sound test page
+- [x] The author chooses the Torch on the sound test page: E, a steady flame that crackles, 5 dB quieter
+- [ ] The author chooses the Cart's fire among three versions there
 
 ## Comments
 
@@ -50,3 +51,7 @@ The author heard both fires on the sound test page and rejected them:
 - Of the three torches the author likes A best, but still finds it bad. Why: the tape is a flame swung through the air, a gust about every 3 seconds, with little in its high part. Only 9 seconds of it were used, and raising its high part also raised the hiss of the tape.
 - Three more versions on the test page, 16 seconds each: D as A, longer and untouched, E a steady flame that crackles (another tape, of a fire and not of a torch), F as E with the gusts of A under it. The game still plays A.
 - No CC0 recording of a torch that is held still was found on sites that can be searched by a program.
+
+### 2026-12-27 — the Torch is chosen
+
+- The author chose E, 5 dB quieter. It is in the game, and the other versions are gone, with `#torch=` that played them in a Journey.

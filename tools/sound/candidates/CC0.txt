@@ -9,16 +9,7 @@ below. Found and cut on 2026-12-27.
                      https://archive.org/details/SSE_Library_BIRDS
   cart-fire-small.wav  R09-67-Small Crackling Fire.wav           8.00 s
   cart-fire-camp.wav   R09-73-Campfire Crackle.wav               0.30 s
-  torch-swung.wav      R09-74-Fire Torch.wav                    14.70 s
-  torch-crackling.wav  R28-08-Torch or Molotov Cocktail.wav      6.20 s
-                       and, over it, R09-59-Clicking Fire.wav    0.20 s
-  torch-untouched.wav  R28-08-Torch or Molotov Cocktail.wav      4.90 s
-  torch-steady.wav     R24-12-Fire Burning.wav                   6.20 s
-  torch-steady-moved.wav  the same                               6.20 s
-                       and, under it, R28-08 as above            4.90 s
                      https://archive.org/details/Red_Library_Fire
 
 The time is where the stretch starts. Changed as the sounds of the game they could replace were: see
 src/sound/recordings/CC0.txt.
-torch-untouched only has its rumble below 40 Hz removed and its tallest peaks bent. The two
-steady ones have less hiss of the tape and more of their low part.

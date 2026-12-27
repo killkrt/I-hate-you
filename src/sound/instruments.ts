@@ -295,7 +295,7 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
 /** The recordings played over and over: their end is blended into their start. */
 const LOOPS: Record<'cartFire' | 'torch' | 'wheels' | ShadeKind, string> = {
   cartFire: new URL('./recordings/cart-fire-loop.wav', import.meta.url).href, // a fire burning, close up
-  torch: new URL('./recordings/torch-loop.wav', import.meta.url).href, // a real torch burning as it is moved about
+  torch: new URL('./recordings/torch-loop.wav', import.meta.url).href, // a steady flame that crackles
   wheels: new URL('./recordings/wheels-loop.wav', import.meta.url).href, // a creaking wooden wagon
   prowler: new URL('./recordings/prowler-loop.wav', import.meta.url).href, // something dragged and sliding
   thief: new URL('./recordings/thief-loop.wav', import.meta.url).href, // quick movement in dry leaves
@@ -335,14 +335,14 @@ const CONTINUOUS: Record<ContinuousSound, (kit: Kit) => Voice> = {
   },
   // a hearth close by, crackling: deeper with more Load, and duller the farther it is
   cartFire: (kit) => fire(kit, LOOPS.cartFire, ({ body, near }) => ({ loud: 0.23, deep: 0.9 * body, dullAbove: 500 * 16 ** near })),
-  // a real torch, always the same but for its high part: the less Fire is left, the more of it is taken away. What it is like below its warning is told by torchLow
+  // a steady flame, always the same but for its high part: the less Fire is left, the more of it is taken away. What it is like below its warning is told by torchLow
   torch: (kit) => {
     const { ctx } = kit, into = ctx.createGain(), dull = [ctx.createBiquadFilter(), ctx.createBiquadFilter()]; // two, one after the other, to be clearly heard
     for (const filter of dull) { filter.type = 'lowpass'; filter.Q.value = 0; }
     into.connect(dull[0]).connect(dull[1]);
     const shape: Voice['shape'] = ({ body }, set) => {
       for (const filter of dull) set(filter.frequency, 400 * 25 ** body); // as the ear hears pitch: from 400 Hz to all there is
-      set(into.gain, 1.3 + 0.8 * (1 - body)); // what is left has to be heard
+      set(into.gain, 0.73 + 0.45 * (1 - body)); // what is left has to be heard
     };
     shape(SILENT, (setting, value) => { setting.value = value; });
     return { out: dull[1], shape, tryOut: recorded(kit, LOOPS.torch, into) };

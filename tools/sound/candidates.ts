@@ -27,18 +27,8 @@ const HEARTHS: readonly Candidate[] = [
   { name: 'C: a campfire', source: 'Red Library: Fire, archive.org/details/Red_Library_Fire, CC0', takes: [new URL('./candidates/cart-fire-camp.wav', import.meta.url).href] },
 ];
 
-const TORCHES: readonly Candidate[] = [
-  { name: 'A: a real torch', source: 'Red Library: Fire, archive.org/details/Red_Library_Fire, CC0', takes: [new URL('../../src/sound/recordings/torch-loop.wav', import.meta.url).href] },
-  { name: 'B: a torch swung about', source: 'Red Library: Fire, archive.org/details/Red_Library_Fire, CC0', takes: [new URL('./candidates/torch-swung.wav', import.meta.url).href] },
-  { name: 'C: as A, with crackles', source: 'Red Library: Fire, archive.org/details/Red_Library_Fire, CC0', takes: [new URL('./candidates/torch-crackling.wav', import.meta.url).href] },
-  { name: 'D: as A, longer and untouched', source: 'Red Library: Fire, archive.org/details/Red_Library_Fire, CC0', takes: [new URL('./candidates/torch-untouched.wav', import.meta.url).href] },
-  { name: 'E: a steady flame that crackles', source: 'Red Library: Fire, archive.org/details/Red_Library_Fire, CC0', takes: [new URL('./candidates/torch-steady.wav', import.meta.url).href] },
-  { name: 'F: as E, with the gusts of A', source: 'Red Library: Fire, archive.org/details/Red_Library_Fire, CC0', takes: [new URL('./candidates/torch-steady-moved.wav', import.meta.url).href] },
-];
-
 /** The sounds with more than one recording to choose from. */
 export const CANDIDATES: ReadonlyArray<{ sound: ShortSound | ContinuousSound; among: readonly Candidate[] }> = [
   { sound: 'cartFire', among: HEARTHS },
-  { sound: 'torch', among: TORCHES },
   { sound: 'crow', among: CROWS },
 ];
