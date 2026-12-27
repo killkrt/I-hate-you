@@ -1,6 +1,6 @@
 # 05 — The two fires
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 04
 Spec: `.scratch/sound/spec.md`
 
@@ -19,12 +19,23 @@ Read the Comments of ticket 04 first.
 
 ## Done when
 
-- [ ] Tests on the Score: the Cart's fire is fuller with more Load and never the reverse; broken below the warning Load; silent at zero
-- [ ] Tests: the Torch sputters when nearly out, is silent while the Bearer is fallen and back after rising
-- [ ] Tests: the Cart's fire is fainter far from the Cart and comes from its side
-- [ ] Tests: Fire spent together with a Stoke or a rise starts one sound, not two
-- [ ] A theft off the screen, within about one screen of the edge, is heard from its side
-- [ ] Arrival and the loss of the Fire are heard as described, in both Villages
-- [ ] A Journey resumed from a saved dawn gives the same fire sounds as one never interrupted (test)
-- [ ] The measuring command checks that the Cart's fire is louder and deeper at a large Load than at a small one, and passes
-- [ ] All the new sounds are on the sound test page, with Load and Torch controls acting on them
+- [x] Tests on the Score: the Cart's fire is fuller with more Load and never the reverse; broken below the warning Load; silent at zero
+- [x] Tests: the Torch sputters when nearly out, is silent while the Bearer is fallen and back after rising
+- [x] Tests: the Cart's fire is fainter far from the Cart and comes from its side
+- [x] Tests: Fire spent together with a Stoke or a rise starts one sound, not two
+- [x] A theft off the screen, within about one screen of the edge, is heard from its side
+- [x] Arrival and the loss of the Fire are heard as described, in both Villages
+- [x] A Journey resumed from a saved dawn gives the same fire sounds as one never interrupted (test)
+- [x] The measuring command checks that the Cart's fire is louder and deeper at a large Load than at a small one, and passes
+- [x] All the new sounds are on the sound test page, with Load and Torch controls acting on them
+
+## Comments
+
+### 2026-12-27 — done
+
+- The author chose by ear among three or four alternatives each: a theft, a torch catching fire; an Ember, twigs crackling; a Stoke, jets of gas; a Fall, steam dying away with no body falling; a rise, a torch being lit. Sources are in `src/sound/recordings/CC0.txt`.
+- The Cart's fire and the Torch, made by code, were heard by the author with their Load and Torch controls: they work.
+- Chopped wood sounds like an Ember gathered, because the rules report both as Fire gained. For ticket 07, if the axe should be heard.
+- For ticket 07: the Fall has no weight of a body, on purpose. The Bearer being struck should not add one to it.
+- For ticket 10: a theft already fades less with distance than other sounds (`FALL_OFF_OF`, in the Score).
+- ⚠️ Not heard by the author yet: the flare of an arrival, the fire dying when it is lost, and all of this on a real phone. The first two are on the sound test page, under *The Journey*.

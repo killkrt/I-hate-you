@@ -102,6 +102,7 @@ export function openSoundTest(): void {
     make('section', { className: 'setting' },
       ...choice('Village', VILLAGE_IDS, (id) => VILLAGES[id].name, () => setting.village, (id) => { setting.village = id; }),
       ...choice('Day or Night', [false, true], (night) => (night ? 'Night' : 'Day'), () => setting.night, (night) => { setting.night = night; }),
+      ...choice('The Journey', ['travelling', 'arrived', 'lost'] as const, (outcome) => words(outcome), () => setting.outcome, (outcome) => { setting.outcome = outcome; }),
       make('h2', {}, 'The Score says'), told,
     ),
   );
@@ -121,7 +122,10 @@ export function openSoundTest(): void {
   /** The setting as it is now, and what the Score says is heard with it. */
   function show(): void {
     for (const again of refresh) again();
-    const lines = [...on].map((sound) => `${words(sound)}: level ${hear(score, setting, { on: [sound] }).levels[sound].toFixed(2)}`);
+    const lines = [...on].map((sound) => {
+      const { level, side, body, broken } = hear(score, setting, { on: [sound] }).tones[sound];
+      return `${words(sound)}: level ${level.toFixed(2)}, side ${side.toFixed(2)}, body ${body.toFixed(2)}, broken ${broken.toFixed(2)}`;
+    });
     if (last) {
       const cue = last.heard.cues[0];
       lines.unshift(`${words(last.sound)}: ${cue ? `side ${cue.side.toFixed(2)}, loudness ${cue.loudness.toFixed(2)}, pitch ${cue.pitch.toFixed(2)}` : 'not heard from there'}`);

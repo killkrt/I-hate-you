@@ -5,7 +5,7 @@ import { createJourney } from '../../src/sim/journey.ts';
 import type { GameEvent, Journey, ShadeKind, Side } from '../../src/sim/types.ts';
 import { VILLAGES } from '../../src/sim/villages.ts';
 import { lastsFor } from '../../src/sound/instruments.ts';
-import { CONTINUOUS_SOUNDS, Score, SHORT_SOUNDS, type ContinuousSound, type Heard, type Listener, type ShortSound } from '../../src/sound/score.ts';
+import { CONTINUOUS_SOUNDS, Score, SHORT_SOUNDS, silence, type ContinuousSound, type Heard, type Listener, type ShortSound } from '../../src/sound/score.ts';
 
 // The stage of the sound test: a Journey set as the author asks, and read by the
 // Score like any other. Nothing here decides what is heard: the sound test page and
@@ -27,6 +27,7 @@ export interface Setting {
   load: number;
   torch: number; // Fire in the Torch
   side: Side; // of the screen, where what is heard happens
+  outcome: Journey['outcome'];
   distance: number; // how far from the centre of the screen that is, in screens: 0.5 is the edge
 }
 
@@ -36,14 +37,15 @@ export const LARGEST = { load: CFG.HEAVY_AT, torch: CFG.TORCH_MAX, distance: 2 }
 /** The start of a Journey, heard from where it happens. */
 export function usualSetting(village: VillageId = 'ashford'): Setting {
   const { load, bearer } = createJourney(1, VILLAGES[village]);
-  return { village, night: false, load, torch: bearer.torch, side: 1, distance: 0 };
+  return { village, night: false, load, torch: bearer.torch, outcome: 'travelling', side: 1, distance: 0 };
 }
 
 /** The Journey the Score is shown, where it is heard from and where what is heard happens: the Bearer at the centre of the screen, the Cart at that place. */
 function stage(setting: Setting): { journey: Journey; listener: Listener; there: number } {
   const journey = createJourney(1, VILLAGES[setting.village]), there = journey.bearer.x + setting.side * setting.distance * SCREEN;
   journey.cart.x = there;
-  journey.load = setting.load;
+  journey.outcome = setting.outcome;
+  journey.load = setting.outcome === 'lost' ? 0 : setting.load; // that is what losing means
   journey.bearer.torch = setting.torch;
   journey.phase = setting.night ? 'night' : 'day';
   journey.clock = (setting.night ? CFG.NIGHT : CFG.DAY) / 2; // far from dusk and dawn
@@ -95,26 +97,31 @@ const EVENTS: readonly GameEvent[] = [
 export function hear(score: Score, setting: Setting, play: { start?: ShortSound; on?: readonly ContinuousSound[] }): Heard {
   const { journey, listener, there } = stage(setting);
   const heard = score.read(journey, play.start ? eventsThatStart(play.start, score, journey).map((event) => ('x' in event ? { ...event, x: there } : event)) : [], listener);
-  const levels = { ...heard.levels };
-  for (const sound of Object.keys(levels) as ContinuousSound[]) if (!play.on?.includes(sound)) levels[sound] = 0;
-  return { ...heard, cues: heard.cues.filter((cue) => cue.sound === play.start), levels };
+  const tones = { ...heard.tones };
+  for (const sound of CONTINUOUS_SOUNDS) if (!play.on?.includes(sound)) tones[sound] = silence().tones[sound];
+  return { cues: heard.cues.filter((cue) => cue.sound === play.start), tones };
 }
 
 /** The Score is asked which event starts a sound: one event at a time, heard from where it happens. */
 function eventsThatStart(sound: ShortSound, score: Score, journey: Journey): GameEvent[] {
-  const event = EVENTS.find((event) => score.read(journey, [event], { x: 0, width: SCREEN }).cues.some((cue) => cue.sound === sound));
+  const here = { ...journey, cart: { ...journey.cart, x: 0 } }; // some events happen at the Cart, and do not say so
+  const event = EVENTS.find((event) => score.read(here, [event], { x: 0, width: SCREEN }).cues.some((cue) => cue.sound === sound));
   return event ? [event] : [];
 }
 
-/** A sound alone, as the Score describes it at the centre of the screen and, when the Score gives it a side, at the left edge and at the right edge. */
-export type Measured = Sound & { centre: Heard; left?: Heard; right?: Heard };
+const SMALL_LOAD = 4; // the end is close
+
+/** A sound alone, as the Score describes it at the centre of the screen and, when the Score gives it a side, at the left edge and at the right edge.
+ * One that follows the Load comes with a small one and with a large one too. */
+export type Measured = Sound & { centre: Heard; left?: Heard; right?: Heard; small?: Heard; large?: Heard };
 
 /** What the measuring command makes: every sound alone, at the start of a Journey to Ashford. */
 export function toMeasure(): Measured[] {
   const score = new Score(() => 0.5); // the usual pitch, and the same at every run
   return SOUNDS.map((sound) => {
-    const at = (side: Side, distance: number): Heard => hear(score, { ...usualSetting(), side, distance }, sound.lasts === undefined ? { on: [sound.name] } : { start: sound.name });
-    const centre = at(1, 0), left = at(-1, EDGE), right = at(1, EDGE);
-    return JSON.stringify(left) === JSON.stringify(right) ? { ...sound, centre } : { ...sound, centre, left, right };
+    const as = (setting: Partial<Setting>): Heard => hear(score, { ...usualSetting(), ...setting }, sound.lasts === undefined ? { on: [sound.name] } : { start: sound.name });
+    const left = as({ side: -1, distance: EDGE }), right = as({ side: 1, distance: EDGE }), small = as({ load: SMALL_LOAD }), large = as({ load: LARGEST.load });
+    const same = (a: Heard, b: Heard): boolean => JSON.stringify(a) === JSON.stringify(b);
+    return { ...sound, centre: as({}), ...(same(left, right) ? {} : { left, right }), ...(same(small, large) ? {} : { small, large }) };
   });
 }

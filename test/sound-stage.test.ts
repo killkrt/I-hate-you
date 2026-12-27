@@ -9,25 +9,25 @@ test('every short sound of the Score can be started on its own', () => {
   for (const sound of SHORT_SOUNDS) {
     const heard = hear(new Score(), usualSetting(), { start: sound });
     assert.deepEqual(heard.cues.map((cue) => cue.sound), [sound]);
-    for (const other of CONTINUOUS_SOUNDS) assert.equal(heard.levels[other], 0, `${other} is not switched on`);
+    for (const other of CONTINUOUS_SOUNDS) assert.equal(heard.tones[other].level, 0, `${other} is not switched on`);
   }
 });
 
 test('every continuous sound of the Score can be switched on alone, and off', () => {
   for (const sound of CONTINUOUS_SOUNDS) {
     const heard = hear(new Score(), usualSetting(), { on: [sound] });
-    assert.ok(heard.levels[sound] > 0, `${sound} is heard`);
-    for (const other of CONTINUOUS_SOUNDS) if (other !== sound) assert.equal(heard.levels[other], 0, `${other} is not`);
+    assert.ok(heard.tones[sound].level > 0, `${sound} is heard`);
+    for (const other of CONTINUOUS_SOUNDS) if (other !== sound) assert.equal(heard.tones[other].level, 0, `${other} is not`);
     assert.deepEqual(heard.cues, []);
   }
   const nothing = hear(new Score(), usualSetting(), {});
-  for (const sound of CONTINUOUS_SOUNDS) assert.equal(nothing.levels[sound], 0);
+  for (const sound of CONTINUOUS_SOUNDS) assert.equal(nothing.tones[sound].level, 0);
 });
 
 test('a short sound starts over the continuous ones that are on', () => {
   const heard = hear(new Score(), usualSetting(), { start: 'burst', on: ['wind'] });
   assert.equal(heard.cues.length, 1);
-  assert.ok(heard.levels.wind > 0);
+  assert.ok(heard.tones.wind.level > 0);
 });
 
 /** The one short sound started with this setting, if it is heard at all. */
@@ -86,11 +86,11 @@ test('what is measured is every sound of the Score, alone: short ones with the t
   const measured = toMeasure();
   assert.deepEqual(measured.map((sound) => sound.name), [...SHORT_SOUNDS, ...CONTINUOUS_SOUNDS]);
   for (const sound of measured) {
-    const short = (SHORT_SOUNDS as readonly string[]).includes(sound.name), { cues, levels } = sound.centre;
+    const short = (SHORT_SOUNDS as readonly string[]).includes(sound.name), { cues, tones } = sound.centre;
     assert.equal(sound.lasts !== undefined, short, sound.name);
     if (short) assert.ok(sound.lasts! > 0.05 && sound.lasts! < 5);
     assert.deepEqual(cues.map((cue) => cue.sound), short ? [sound.name] : []);
-    for (const other of CONTINUOUS_SOUNDS) assert.equal(levels[other] > 0, other === sound.name, `${other} while measuring ${sound.name}`);
+    for (const other of CONTINUOUS_SOUNDS) assert.equal(tones[other].level > 0, other === sound.name, `${other} while measuring ${sound.name}`);
   }
 });
 

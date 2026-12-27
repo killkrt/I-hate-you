@@ -115,3 +115,16 @@ test('a sound that could not be made at all fails, and its line says why', () =>
   assert.match(verdict.line, /^FAIL +burst .*could not be made: no such filter/);
   assert.match(notMade({ name: 'burst' }, 'who knows').line, /could not be made: who knows/);
 });
+
+test('a sound that follows the Load must be louder and deeper with a large one than with a small one', () => {
+  /** A steady hum this loud and this high. */
+  const hum = (level: number, pitch: number): Recording => {
+    const samples = Float32Array.from({ length: 14 * RATE }, (_, i) => level * Math.sin(2 * Math.PI * pitch * i / RATE));
+    return { rate: RATE, left: samples, right: samples };
+  };
+  const verdict = (small: Recording, large: Recording) => judge({ name: 'cartFire' }, { centre: hum(0.2, 300), small, large });
+  assert.equal(verdict(hum(0.1, 600), hum(0.4, 200)).ok, true);
+  assert.match(verdict(hum(0.4, 600), hum(0.1, 200)).line, /^FAIL .*not louder/);
+  assert.match(verdict(hum(0.1, 200), hum(0.4, 600)).line, /^FAIL .*not deeper/);
+  assert.match(verdict(hum(0, 600), hum(0.4, 200)).line, /^FAIL .*silent with a small Load/);
+});

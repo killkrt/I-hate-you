@@ -10,6 +10,11 @@ export function gain(j: Journey, fire: number, x: number): void {
   j.events.push({ type: 'gain', x, fire });
 }
 
+// Below these the player is warned, by the HUD, the pictures and the sound alike. They change
+// nothing in a Journey, so they are not in CFG: a saved one does not depend on them.
+export const LOW_LOAD = 8;
+export const LOW_TORCH = CFG.TORCH_MAX * 0.3;
+
 /** A choice of the player's. Never allowed to put the Fire out. */
 export function spend(j: Journey, fire: number, cause: LossCause, x: number): boolean {
   if (!canSpend(j, fire)) {

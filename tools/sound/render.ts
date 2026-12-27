@@ -15,8 +15,8 @@ export async function measureEverySound(): Promise<Verdict[]> {
   for (const sound of toMeasure()) {
     const seconds = secondsToMake(sound);
     try {
-      const [centre, left, right] = await Promise.all([sound.centre, sound.left, sound.right].map((heard) => heard && make(heard, seconds)));
-      verdicts.push(judge(sound, { centre: centre!, left, right }));
+      const [centre, left, right, small, large] = await Promise.all([sound.centre, sound.left, sound.right, sound.small, sound.large].map((heard) => heard && make(heard, seconds)));
+      verdicts.push(judge(sound, { centre: centre!, left, right, small, large }));
     } catch (error) { verdicts.push(notMade(sound, error)); }
   }
   return verdicts;
