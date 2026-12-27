@@ -76,6 +76,7 @@ function changeSound(channel: Channel, to: Partial<SoundSettings[Channel]>): voi
 function heedSound(): void {
   for (const channel of CHANNELS) score.on[channel] = soundSettings[channel].on;
   if (!score.on.sounds) speakers.cut();
+  speakers.want(score.on.sounds || score.on.music);
   speakers.mix({ sounds: soundSettings.sounds.volume, music: soundSettings.music.volume });
   hud.showSwitches(soundSettings);
 }
@@ -176,7 +177,12 @@ controls.onTouch = () => {
 document.querySelector<HTMLElement>('#pause')!.onclick = pause;
 // Browsers allow sound only after a press: the first one starts it, on the title screen or on the one that offers to resume a Journey.
 for (const type of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click'] as const) addEventListener(type, () => speakers.start(), { capture: true });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); listen(); } }); // no frame is drawn while hidden, so the silence starts here
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) { speakers.wake(); return; }
+  pause();
+  listen(); // no frame is drawn while hidden, so the silence starts here
+  speakers.rest();
+});
 addEventListener('resize', () => scene.resize());
 
 function advance(input: Input): void {

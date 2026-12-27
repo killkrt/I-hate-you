@@ -595,6 +595,7 @@ export class Speakers {
   private instruments: Instruments | null = null;
   private broken = false;
   private volumes: Record<Channel, number> = { sounds: 1, music: 1 };
+  private wanted = true;
 
   /** The recordings are downloaded at once, to be ready by the first press. */
   constructor() {
@@ -612,9 +613,28 @@ export class Speakers {
         this.instruments = new Instruments(this.ctx);
         this.instruments.mix(this.volumes);
       }
+      this.claim();
       if (this.ctx.state !== 'running') void this.ctx.resume()?.catch(() => { /* the next press tries again */ });
     } catch (error) { this.giveUp(error); }
   }
+
+  /** Whether the player wants to hear anything at all. */
+  want(wanted: boolean): void {
+    this.wanted = wanted;
+    if (this.ctx) this.claim();
+  }
+
+  /** An iPhone in silent mode silences a page, unless it says that it is there to be heard. That stops what other apps play, so it is said only while there is something to hear. */
+  private claim(): void {
+    const session = (globalThis.navigator as { audioSession?: { type: string } } | undefined)?.audioSession, type = this.wanted ? 'playback' : 'auto';
+    if (session && session.type !== type) session.type = type;
+  }
+
+  /** For a hidden page: nothing goes on behind the player's back, until `wake`. */
+  rest(): void { void this.ctx?.suspend().catch(() => { /* it is silent anyway */ }); }
+
+  /** Goes on after `rest`, if sound had started at all. */
+  wake(): void { if (this.ctx) this.start(); }
 
   get running(): boolean { return !this.broken && this.ctx?.state === 'running'; }
 
