@@ -234,5 +234,5 @@ The average player in Hollowmere, 400 Journeys each. Where there is a Companion,
 1. **Art style test** — done: one still scene with pixel-art sprites and shader lighting. Its look was later replaced (step 3).
 2. **Core Journey** — built: one complete Journey with the new rules, on the code base the real game will use (see [DEVELOPMENT.md](DEVELOPMENT.md)). To be played by a person, on PC and on a phone, before going on.
 3. **Realistic art** — built: the whole core Journey in the look of the reference, described under *Look and sound*. Not yet tried on a real phone.
-4. **Mini-campaign** — specified, not built: Ashford, Hollowmere and the first four Improvements. Cairnwick is shown but closed. No Sites, Weather or sound.
+4. **Mini-campaign** — built: Ashford, Hollowmere and the first four Improvements. Cairnwick is shown but closed. No Sites, Weather or sound. Played by a person on a PC and on a real phone on 2026-12-27.
 5. Everything after that is to be planned.

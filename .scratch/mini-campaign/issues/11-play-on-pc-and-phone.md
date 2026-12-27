@@ -1,6 +1,6 @@
 # 11 — Play both Villages on a PC and on a real phone
 
-Status: ready-for-human
+Status: resolved
 Blocked by: 05, 07, 08, 09, 10
 Spec: `.scratch/mini-campaign/spec.md`
 
@@ -10,12 +10,12 @@ A person plays the whole mini-campaign on both devices. Scripted players cannot 
 
 ## Done when
 
-- [ ] Ashford and Hollowmere are played on both devices, with at least one purchase in between
-- [ ] The Campaign screen is readable and easy to use on the phone
-- [ ] The game stays smooth on the phone in the most crowded Night
-- [ ] Closing the game during a Journey and coming back works on the phone
-- [ ] Buying an Improvement feels worth it, the Lamplighter included
-- [ ] Problems found are written as new tickets
+- [x] Ashford and Hollowmere are played on both devices, with at least one purchase in between
+- [x] The Campaign screen is readable and easy to use on the phone
+- [x] The game stays smooth on the phone in the most crowded Night
+- [x] Closing the game during a Journey and coming back works on the phone
+- [x] Buying an Improvement feels worth it, the Lamplighter included
+- [x] Problems found are written as new tickets — ticket 12, found by measuring; none found by playing
 
 ## Comments
 
@@ -34,3 +34,5 @@ Shortcuts for the try by hand, after the address that `npm run phone` prints. Ea
 
 - `#village=ashford&seed=15&bot=skilled&skip=530` — a scripted player in the most crowded Night; the 41 Shades come about 20 seconds later. Only to watch whether it stays smooth.
 - `#village=hollowmere&improvements=lamplighters,companion&companion=lamplighter` — Hollowmere with a Lamplighter from the start, without buying anything. The real purchases still have to be tried from the Campaign screen.
+
+**2026-12-27** — Closed by the user: everything above was tried by hand, on a PC and on a real phone, and no problem was found. Ticket 12 was fixed before the try.
