@@ -372,7 +372,7 @@ const CONTINUOUS: Record<ContinuousSound, (kit: Kit) => Voice> = {
   wheels: ({ ctx, replay }) => {
     const wagon = replay(LOOPS.wheels), dull = ctx.createBiquadFilter(), out = ctx.createGain();
     dull.type = 'lowpass';
-    out.gain.value = 1.1;
+    out.gain.value = 0.55;
     wagon.connect(dull).connect(out);
     const shape: Voice['shape'] = ({ body, pace }, set) => {
       set(dull.frequency, 6000 - 4000 * body);

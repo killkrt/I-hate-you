@@ -1,6 +1,6 @@
 # 11 — Listen on a PC and on a real phone
 
-Status: ready-for-human
+Status: resolved
 Blocked by: 02, 03, 05, 06, 07, 08, 09, 10
 Spec: `.scratch/sound/spec.md`
 
@@ -20,3 +20,10 @@ A generated sound that is rejected and cannot be fixed becomes a recording: a ne
 - [ ] On the phone: sound starts at the first touch, the silent switch silences the game, and nothing is missed with sound off
 - [ ] The game stays smooth on the phone in the most crowded Night, with sound on
 - [ ] Problems found are written as new tickets
+
+## Comments
+
+### 2026-12-27
+
+- The author asked for the wheels to be 6 dB quieter: done.
+- Closed by the author. The points still open above were not reported one by one, so they are left unticked: a problem found later becomes a new ticket.
