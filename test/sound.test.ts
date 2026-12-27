@@ -10,7 +10,7 @@ import type { GameEvent, Input, Journey, ShadeKind, Side } from '../src/sim/type
 import { VILLAGES, type Village } from '../src/sim/villages.ts';
 import { Speakers } from '../src/sound/instruments.ts';
 import { soundOf } from '../src/sound/places.ts';
-import { CONTINUOUS_SOUNDS, Score, SHORT_SOUNDS, SILENT_EVENTS, silence, WITHOUT_EVENT, type ChanceSound, type Cue, type Heard, type Listener, type Tone } from '../src/sound/score.ts';
+import { CONTINUOUS_SOUNDS, Score, SCREEN_SOUNDS, SHORT_SOUNDS, SILENT_EVENTS, silence, WITHOUT_EVENT, type ChanceSound, type Cue, type Heard, type Listener, type Tone } from '../src/sound/score.ts';
 import { createBot, STYLES } from '../tools/bot.ts';
 import { EVENTS, EVERY_EVENT } from '../tools/sound/stage.ts';
 import { emptyJourney, FakeShelf, has, hold, testEachVillage } from './helpers.ts';
@@ -39,7 +39,7 @@ testEachVillage('Strike, Burst, Throw and a Throw landing are heard, each with a
   assert.deepEqual(names(listen(j, 2, { throw: true })), ['throw', 'throwLands', 'shadeHit', 'torchFull'], 'and the Torch, refilled beside the Cart');
 });
 
-test('silence, which is all there is on a screen or on pause, has nothing in it', () => {
+test('silence has nothing in it', () => {
   const nothing = silence();
   assert.deepEqual(nothing.cues, []);
   assert.deepEqual(Object.keys(nothing.tones).sort(), [...CONTINUOUS_SOUNDS].sort());
@@ -53,6 +53,35 @@ testEachVillage('with sound off nothing at all is heard of a Journey, and turnin
   score.on = true;
   assert.ok(score.read(again, [], listenerAt(again.bearer.x)).tones.wind.level > 0);
   assert.deepEqual(names(listen(again, DT, { strike: true }, score)), ['strike']);
+});
+
+testEachVillage('on a screen only the wind of the Journey behind it is heard, more quietly than in the Journey, but always heard', (village) => {
+  const j = emptyJourney(village), score = new Score();
+  spawnShade(j, 'prowler', j.bearer.x + 20);
+  hold(j, CFG.DAY + CFG.NIGHT + 20, {}, () => {
+    const { cues, tones } = score.onScreen(j), { wind } = score.read(j, [], listenerAt(j.bearer.x)).tones;
+    assert.deepEqual(cues, []);
+    assert.ok(tones.wind.level >= 0.1 && tones.wind.level < wind.level, `${tones.wind.level} under a screen, ${wind.level} in the Journey`);
+    assert.equal(tones.wind.body, wind.body, 'the same wind');
+    for (const sound of CONTINUOUS_SOUNDS) if (sound !== 'wind') assert.equal(tones[sound].level, 0, sound);
+  });
+});
+
+test('what the player does on a screen is answered from the centre, each thing with a sound of its own', () => {
+  assert.deepEqual([...SCREEN_SOUNDS], ['menuMove', 'menuPress', 'menuBack', 'menuBuy', 'menuRefused']);
+  for (const sound of SCREEN_SOUNDS) {
+    const cues = new Score().answer(sound);
+    assert.deepEqual(names(cues), [sound]);
+    assert.equal(cues[0].side, 0);
+    assert.ok(cues[0].loudness > 0);
+  }
+});
+
+test('with sound off, screens are silent', () => {
+  const score = new Score();
+  score.on = false;
+  assert.deepEqual(score.onScreen(emptyJourney(VILLAGES.ashford)), silence());
+  for (const sound of SCREEN_SOUNDS) assert.deepEqual(score.answer(sound), []);
 });
 
 /** The sound of a Strike that happens this far to the right of the centre of the screen. */

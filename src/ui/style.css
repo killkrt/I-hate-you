@@ -78,7 +78,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: none; }
 #screen .villages span { display: block; margin-top: 6px; font: 400 17px/1.25 var(--text); letter-spacing: 0; }
 #screen .villages .lit { border-color: var(--fire); }
 #screen .villages .lit strong, #screen p b { color: var(--fire); }
-#screen .villages button:disabled, #screen .improvements button:disabled { cursor: default; border-style: dashed; color: var(--dim); }
+#screen .villages button:disabled, #screen .improvements [aria-disabled=true] { cursor: default; border-style: dashed; color: var(--dim); }
 #screen .companions { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: center; margin: 0 0 14px; }
 #screen .companions button { min-width: 120px; margin: 0; padding: 6px 16px; background: rgb(12 10 16 / .6); color: var(--pale); border: 1px solid rgb(255 255 255 / .3); font-size: 18px; }
 #screen .companions [aria-pressed=true] { border-color: var(--fire); color: var(--fire); }
@@ -87,7 +87,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: none; }
 #screen .improvements strong { font-weight: 700; font-size: 18px; }
 #screen .improvements span { grid-row: 2; font: 400 17px/1.25 var(--text); letter-spacing: 0; }
 #screen .improvements em { grid-area: 1 / 2 / span 2; font: 700 19px/1.2 var(--text); letter-spacing: 0; color: var(--fire); }
-#screen .improvements button:disabled em { color: var(--dim); }
+#screen .improvements [aria-disabled=true] em { color: var(--dim); }
 #screen .improvements .owned { cursor: default; border-color: var(--fire); }
 #screen .warning { color: var(--danger); }
 #screen dl { display: grid; grid-template-columns: repeat(2, auto auto); gap: 4px 14px; justify-content: center; margin: 0 0 14px; }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CONTINUOUS_SOUNDS, Score, SHORT_SOUNDS, type Cue, type Heard, type Listener } from '../src/sound/score.ts';
+import { CONTINUOUS_SOUNDS, Score, SCREEN_SOUNDS, SHORT_SOUNDS, type Cue, type Heard, type Listener } from '../src/sound/score.ts';
 import type { GameEvent, Journey } from '../src/sim/types.ts';
 import { VILLAGES } from '../src/sim/villages.ts';
 import { hear, THIRSTY, toMeasure, usualSetting, type Setting } from '../tools/sound/stage.ts';
@@ -95,7 +95,8 @@ test('what is measured is every sound of the Score, alone: short ones with the t
 });
 
 test('a short sound is measured at the centre of the screen at its loudest and usual pitch, and at both edges', () => {
-  for (const sound of toMeasure().filter((sound) => sound.lasts !== undefined && sound.name !== 'refused')) { // a refusal happens nowhere
+  const nowhere: readonly string[] = ['refused', ...SCREEN_SOUNDS]; // always at the centre
+  for (const sound of toMeasure().filter((sound) => sound.lasts !== undefined && !nowhere.includes(sound.name))) {
     const [centre, left, right] = [sound.centre, sound.left!, sound.right!].map((heard) => heard.cues[0]);
     assert.deepEqual([centre.side, centre.loudness, centre.pitch], [0, 1, 1], sound.name);
     assert.ok(left.side < -0.5 && right.side > 0.5, 'well to each side');
@@ -106,7 +107,7 @@ test('a short sound is measured at the centre of the screen at its loudest and u
 test('a sound the Score gives no side to is measured once, with no left or right, and the Shades of one side on that side only', () => {
   const sides = (name: string): boolean[] => { const { left, right } = toMeasure().find((sound) => sound.name === name)!; return [left !== undefined, right !== undefined]; };
   assert.deepEqual(sides('wind'), [false, false]);
-  assert.deepEqual(sides('refused'), [false, false]);
+  for (const sound of ['refused', ...SCREEN_SOUNDS]) assert.deepEqual(sides(sound), [false, false], sound);
   assert.deepEqual(sides('thiefLeft'), [true, false]);
   assert.deepEqual(sides('thiefRight'), [false, true]);
 });

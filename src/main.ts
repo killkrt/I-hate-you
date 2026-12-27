@@ -10,7 +10,7 @@ import { createJourney, step } from './sim/journey.ts';
 import { NO_INPUT, type FollowerKind, type GameEvent, type Input, type Journey } from './sim/types.ts';
 import { VILLAGES } from './sim/villages.ts';
 import { Speakers } from './sound/instruments.ts';
-import { Score, silence } from './sound/score.ts';
+import { Score, silence, type ScreenSound } from './sound/score.ts';
 import { Controls } from './ui/controls.ts';
 import { Hud, Screens } from './ui/hud.ts';
 
@@ -41,10 +41,11 @@ let speed = 1;
 
 const score = new Score(), speakers = new Speakers(), soundSave = new SoundSave(() => localStorage);
 score.on = soundSave.load();
+const answers: ScreenSound[] = []; // what the player just did on a screen, to be heard with the next frame
 const controls = new Controls(touchLayer), hud = new Hud(), screens = new Screens({
   get on() { return score.on; },
   flip() { score.on = !score.on; soundSave.store(score.on); },
-});
+}, (sound) => answers.push(sound));
 const scene = await start();
 
 async function start(): Promise<Scene> {
@@ -104,10 +105,12 @@ function showCampaign(pressed?: ImprovementId | FollowerKind): void {
   screens.campaign(campaign, save.refused, { go: (id) => { village = id; begin(); }, buy: purchase, choose, erase: askToErase }, pressed);
   showControls();
 }
-function purchase(id: ImprovementId): void {
+function purchase(id: ImprovementId): boolean {
   campaign = save.latest(campaign);
-  if (buy(campaign, id)) save.store(campaign);
+  const bought = buy(campaign, id);
+  if (bought) save.store(campaign);
   showCampaign(id);
+  return bought;
 }
 function choose(kind: FollowerKind): void {
   campaign = save.latest(campaign);
@@ -180,11 +183,16 @@ function advance(input: Input): void {
   }
 }
 
-/** Sound reads the Journey as drawing does, and never changes it. Only a Journey being played out is heard: screens, the pause and a hidden page are silent. */
+let journeyHeard = false; // whether the Journey was being heard the last time
+/** Sound reads the Journey as drawing does, and never changes it. Screens, the pause included, have only its wind and what answers the player; a hidden page is silent. */
 function listen(events: readonly GameEvent[] = []): void {
-  const playedOut = (mode === 'playing' || mode === 'ending') && !document.hidden;
-  speakers.play(playedOut ? score.read(journey, events, scene.listener) : silence());
-  if (!playedOut) speakers.cut();
+  const { hidden } = document, playedOut = mode === 'playing' || mode === 'ending';
+  if (hidden || (journeyHeard && !playedOut)) speakers.cut();
+  journeyHeard = playedOut;
+  const heard = hidden ? silence() : playedOut ? score.read(journey, events, scene.listener) : score.onScreen(journey);
+  const answered = answers.splice(0).flatMap((sound) => score.answer(sound)); // in a Journey too: the press that starts it is heard
+  if (!hidden) heard.cues.push(...answered);
+  speakers.play(heard);
 }
 
 let last = 0, owed = 0, forecastIn = 0;
@@ -210,7 +218,7 @@ function frame(now: number): void {
   forecastIn -= elapsed;
   if (forecastIn <= 0) { forecastIn = 0.2; ahead = forecast(journey); }
   scene.draw(journey, ahead, mode === 'paused' ? 0 : elapsed);
-  if (mode !== 'playing') listen(); // no step was made: an ending is still heard, a screen is not
+  if (mode !== 'playing') listen(); // no step was made: an ending is still heard, and so are the screens
   hud.update(journey, ahead, elapsed);
   watchSpeed(elapsed);
 }

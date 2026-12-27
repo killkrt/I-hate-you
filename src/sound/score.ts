@@ -18,6 +18,7 @@ export const SHORT_SOUNDS = [
   'guardBlow', 'slingerShot', 'followerHit', 'followerDies', 'barricadeHit', 'barricadeBreaks',
   'shadeHit', 'shadeDies', 'shadeBurns', 'ambush',
   'creak', 'crow',
+  'menuMove', 'menuPress', 'menuBack', 'menuBuy', 'menuRefused',
 ] as const;
 export type ShortSound = (typeof SHORT_SOUNDS)[number];
 
@@ -28,8 +29,12 @@ export type ChanceSound = (typeof BY_CHANCE)[number];
 /** Those of them never heard at Night: when the crows fall silent, the danger is near. */
 const ONLY_BY_DAY: readonly ChanceSound[] = ['crow'];
 
-/** The short sounds no event starts: those that come by chance, the steps of the Bearer and what the Torch says of itself. */
-export const WITHOUT_EVENT = [...BY_CHANCE, 'step', 'torchLow', 'torchFull'] as const satisfies readonly ShortSound[];
+/** The short sounds that answer the player on a screen: moving to another button, pressing one, going back, buying an Improvement, and not having the Fire for it. */
+export const SCREEN_SOUNDS = ['menuMove', 'menuPress', 'menuBack', 'menuBuy', 'menuRefused'] as const satisfies readonly ShortSound[];
+export type ScreenSound = (typeof SCREEN_SOUNDS)[number];
+
+/** The short sounds no event starts: those that come by chance, the steps of the Bearer, what the Torch says of itself and the answers of the screens. */
+export const WITHOUT_EVENT = [...BY_CHANCE, 'step', 'torchLow', 'torchFull', ...SCREEN_SOUNDS] as const satisfies readonly ShortSound[];
 export type EventlessSound = (typeof WITHOUT_EVENT)[number];
 
 /** Every sound that goes on for as long as its level is above zero. */
@@ -92,6 +97,7 @@ const WHEELS = { least: 0.5, most: 0.8 }; // how loud the wheels are under next 
 const STEP = 11.5; // world units from one step of the Bearer to the next: half of the walk that is drawn
 const SHADE_FALL_OFF = 4; // Shades fade with distance much faster than the rest: many far away must not sound like one that is near
 const ONE_SHADE = 0.35; // how loud a single Shade is at the centre of the screen; each one more adds as large a share of what is left up to 1
+const UNDER_SCREENS = { share: 0.5, least: 0.1 }; // how much of the Journey's wind goes on under a screen, and the least of it: it is heard even if the Journey was paused in the hush of nightfall
 const BREAKS_AT = 0.5; // how broken a fire is as soon as it falls below its warning; it is wholly so when nothing is left
 
 /** One short sound to start. */
@@ -120,7 +126,7 @@ export interface Heard {
 
 export const SILENT: Tone = { level: 0, side: 0, body: 0, broken: 0, pace: 1, near: 1 };
 
-/** Nothing to hear. Only a Journey being played out is heard: this is for the screens, for the pause and for when sound is off. */
+/** Nothing to hear: for a hidden page and for when sound is off. */
 export function silence(): Heard {
   return { cues: [], tones: Object.fromEntries(CONTINUOUS_SOUNDS.map((sound) => [sound, SILENT])) as Heard['tones'] };
 }
@@ -163,8 +169,23 @@ export class Score {
     } };
   }
 
+  /** What is heard on any screen, the pause included: nothing of the Journey behind it but its wind, quietly. */
+  onScreen(j: Journey): Heard {
+    const heard = silence();
+    if (!this.on) return heard;
+    const outside = wind(j);
+    heard.tones.wind = { ...outside, level: Math.max(UNDER_SCREENS.least, UNDER_SCREENS.share * outside.level) };
+    return heard;
+  }
+
+  /** What answers the player on a screen, always from the centre. */
+  answer(sound: ScreenSound): Cue[] {
+    return this.on ? [{ sound, side: 0, loudness: 1, pitch: this.vary(1) }] : [];
+  }
+
   /** One of the sounds no event starts, heard now from this place, as it is in this Village: nothing at Night, if it is only heard by Day. */
   withoutEvent(sound: EventlessSound, j: Journey, x: number, listener: Listener): Cue[] {
+    if (isOfScreens(sound)) return this.answer(sound);
     if (!isByChance(sound)) return this.cue(sound, x, listener);
     if (j.phase === 'night' && ONLY_BY_DAY.includes(sound)) return [];
     const { loudness, pitch } = soundOf(j.village).byChance[sound];
@@ -206,10 +227,13 @@ export class Score {
   /** A short sound to start at this place: none if it is too far to be heard. */
   private cue(sound: ShortSound, x: number, listener: Listener, loud = 1, usualPitch = 1): Cue[] {
     const loudness = loud * loudnessAt(x, listener, FALL_OFF_OF[sound]);
-    return loudness > 0 ? [{ sound, side: sideAt(x, listener), loudness, pitch: usualPitch * (1 + (this.chance() * 2 - 1) * PITCH_SPREAD) }] : [];
+    return loudness > 0 ? [{ sound, side: sideAt(x, listener), loudness, pitch: this.vary(usualPitch) }] : [];
   }
+
+  private vary(usualPitch: number): number { return usualPitch * (1 + (this.chance() * 2 - 1) * PITCH_SPREAD); }
 }
 
+const isOfScreens = (sound: ShortSound): sound is ScreenSound => (SCREEN_SOUNDS as readonly ShortSound[]).includes(sound);
 const isByChance = (sound: ShortSound): sound is ChanceSound => (BY_CHANCE as readonly ShortSound[]).includes(sound);
 
 /** Where an event is heard from. What has no place is heard from the centre. None for a hit that killed a Follower: they are gone, and heard dying. */

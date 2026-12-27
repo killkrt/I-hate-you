@@ -2,7 +2,7 @@ import { VILLAGE_IDS } from '../../src/sim/campaign.ts';
 import { VILLAGES } from '../../src/sim/villages.ts';
 import { Speakers } from '../../src/sound/instruments.ts';
 import { Score, silence, type ContinuousSound, type Heard, type ShortSound } from '../../src/sound/score.ts';
-import { CROWS } from './candidates.ts';
+import { CANDIDATES, type Candidate } from './candidates.ts';
 import { hear, LARGEST, SOUNDS, usualSetting, type Setting } from './stage.ts';
 
 // The sound test page: every sound of the game with a button, and controls for what
@@ -49,11 +49,11 @@ export function openSoundTest(): void {
   const on = new Set<ContinuousSound>(); // the continuous sounds switched on
   let waiting: { sound: ShortSound; until: number } | null = null; // a short sound asked for before the browser let any sound start
   let last: { sound: ShortSound; heard: Heard } | null = null; // the last short sound started, and what the Score said of it
-  let crow = CROWS[0]; // the recordings the crow is played from
+  const chosen = new Map(CANDIDATES.map(({ sound, among }) => [sound, among[0]])); // the recordings each of these sounds is played from
   let pressedAt: number | null = null; // when the page was first pressed
 
-  const state = make('p', { className: 'state', role: 'status' }), told = make('p', { className: 'heard' }), crowSource = make('p', { className: 'source' });
-  const refresh: Array<() => void> = [() => { crowSource.textContent = `From ${crow.source}`; }]; // what shows the setting again after it changed
+  const state = make('p', { className: 'state', role: 'status' }), told = make('p', { className: 'heard' });
+  const refresh: Array<() => void> = []; // what shows the setting again after it changed
 
   /** Buttons of which one is chosen, for a part of the setting. */
   function choice<T>(title: string, options: readonly T[], label: (option: T) => string, chosen: () => T, choose: (option: T) => void): Child[] {
@@ -64,6 +64,13 @@ export function openSoundTest(): void {
       return button;
     });
     return [make('h2', {}, title), make('div', { className: 'row' }, ...buttons)];
+  }
+
+  /** The recordings a sound can be played from: choosing one plays it. */
+  function compare(sound: ShortSound, among: readonly Candidate[]): Child[] {
+    const source = make('p', { className: 'source' }), now = (): Candidate => chosen.get(sound)!;
+    refresh.push(() => { source.textContent = `From ${now().source}`; });
+    return [...choice(`${words(sound)}: choose one and hear it`, among, ({ name }) => name, now, (candidate) => { chosen.set(sound, candidate); void tryOut(sound, candidate); }), source];
   }
 
   /** A slider for a number of the setting, with what it stands for beside it. */
@@ -94,9 +101,9 @@ export function openSoundTest(): void {
     make('header', {}, make('h1', {}, 'Sound test'), state),
     make('section', { className: 'sounds' },
       make('h2', {}, 'Short: play once'), make('div', { className: 'row' }, ...buttonsOf(true)),
-      ...choice('The crow: choose one and hear it', CROWS, ({ name }) => name, () => crow, (candidate) => { crow = candidate; void tryCrow(candidate); }), crowSource,
       make('h2', {}, 'Continuous: on or off'), make('div', { className: 'row' }, ...buttonsOf(false)),
     ),
+    make('section', { className: 'sounds' }, ...CANDIDATES.flatMap(({ sound, among }) => compare(sound, among))),
     make('section', { className: 'setting' },
       ...choice('Side', [-1, 1] as const, (side) => (side < 0 ? 'Left' : 'Right'), () => setting.side, (side) => { setting.side = side; }),
       slider('Distance', 'distance', 0.05, (distance) => `${distance.toFixed(2)} screens`), // from the centre of the screen
@@ -113,10 +120,10 @@ export function openSoundTest(): void {
     ),
   );
 
-  /** Has the crow played from these recordings from now on, once. */
-  async function tryCrow({ takes }: (typeof CROWS)[number]): Promise<void> {
-    await speakers.tryOut('crow', takes);
-    waiting = { sound: 'crow', until: performance.now() + 1000 };
+  /** Has a sound played from these recordings from now on, and plays it once. */
+  async function tryOut(sound: ShortSound, { takes }: Candidate): Promise<void> {
+    await speakers.tryOut(sound, takes);
+    waiting = { sound, until: performance.now() + 1000 };
     play();
   }
 

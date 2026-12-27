@@ -7,6 +7,7 @@ import { deliveredFire } from '../sim/journey.ts';
 import { inLight } from '../sim/light.ts';
 import { groundAt, heightAt } from '../sim/road.ts';
 import type { ActionTarget, FollowerKind, GameEvent, Journey, LossCause } from '../sim/types.ts';
+import type { ScreenSound } from '../sound/score.ts';
 import type { MenuCommand } from './controls.ts';
 
 const $ = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
@@ -146,12 +147,14 @@ function setText(el: HTMLElement, text: string): void { if (el.textContent !== t
 
 // ---------------------------------------------------------------- screens
 
-type Action = [label: string, run: () => void];
+/** What a button does. It is heard as a press, unless it says otherwise. */
+type Run = () => ScreenSound | void;
+type Action = [label: string, run: Run];
 
 /** What the player can do on the Campaign screen. */
 export interface CampaignActions {
   go: (id: VillageId) => void;
-  buy: (id: ImprovementId) => void;
+  buy: (id: ImprovementId) => boolean; // whether it was bought
   choose: (kind: FollowerKind) => void;
   erase: () => void;
 }
@@ -165,9 +168,17 @@ export interface SoundSwitch {
 export class Screens {
   private readonly root = $('#screen');
   private readonly sound: SoundSwitch;
+  private readonly answer: (sound: ScreenSound) => void;
   private onBack: (() => void) | null = null;
 
-  constructor(sound: SoundSwitch) { this.sound = sound; }
+  /** `answer` has what the player does on a screen heard. Keyboard, gamepad and touch all end up in the same few places here, so they sound the same. */
+  constructor(sound: SoundSwitch, answer: (sound: ScreenSound) => void) {
+    this.sound = sound;
+    this.answer = answer;
+    let tabbed = false; // Tab moves between buttons too, but the browser does it
+    addEventListener('keydown', (e) => { tabbed = e.code === 'Tab'; }, { capture: true });
+    this.root.addEventListener('focusin', () => { if (tabbed) this.answer('menuMove'); tabbed = false; });
+  }
 
   get open(): boolean { return this.root.classList.contains('on'); }
   hide(): void { this.root.classList.remove('on'); this.root.replaceChildren(); this.onBack = null; }
@@ -175,28 +186,38 @@ export class Screens {
   /** What keyboard and gamepad do here; a mouse or a finger goes straight to the buttons. */
   steer(command: MenuCommand): void {
     if (!this.open) return;
-    if (command === 'back') { this.onBack?.(); return; }
+    if (command === 'back') { if (this.onBack) { this.onBack(); this.answer('menuBack'); } return; }
     const buttons = [...this.root.querySelectorAll<HTMLButtonElement>('button:enabled')];
     const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
     this.root.classList.add('steered');
-    if (at < 0) buttons[0]?.focus();
-    else if (command === 'press') buttons[at].click();
-    else buttons[Math.min(buttons.length - 1, Math.max(0, at + (command === 'next' ? 1 : -1)))].focus();
+    if (at >= 0 && command === 'press') { buttons[at].click(); return; }
+    const to = at < 0 ? 0 : Math.min(buttons.length - 1, Math.max(0, at + (command === 'next' ? 1 : -1)));
+    if (to === at || !buttons[to]) return; // already at the end
+    buttons[to].focus();
+    this.answer('menuMove');
   }
 
   private show(html: string, actions: Action[], onBack: (() => void) | null = null): void {
     this.root.innerHTML = `<div>${html}<div class="actions"></div></div>`;
     const bar = this.root.querySelector('.actions')!;
-    for (const [label, run] of actions) addButton(bar, label, run);
+    for (const [label, run] of actions) this.addButton(bar, label, run);
     this.onBack = onBack;
     this.root.classList.add('on');
     bar.querySelector('button')?.focus({ preventScroll: true });
   }
 
+  private addButton(to: Element, html: string, run: Run): HTMLButtonElement {
+    const button = document.createElement('button');
+    button.innerHTML = html;
+    button.onclick = () => this.answer(run() ?? 'menuPress');
+    to.append(button);
+    return button;
+  }
+
   /** Last among the buttons of this screen. Pressing it changes only its words, so the player stays on it. */
   private addSoundButton(): void {
     const label = (): string => `Sound: ${this.sound.on ? 'on' : 'off'}`;
-    const button = addButton(this.root.querySelector('.actions')!, label(), () => { this.sound.flip(); button.textContent = label(); });
+    const button = this.addButton(this.root.querySelector('.actions')!, label(), () => { this.sound.flip(); button.textContent = label(); });
     button.classList.add('quiet');
   }
 
@@ -215,7 +236,7 @@ export class Screens {
     this.root.querySelector('.actions')!.classList.add('quiet');
     const row = this.root.querySelector('.villages')!;
     villages.forEach((v, i) => {
-      const button = addButton(row, `<strong>${v.name}</strong><span>${villageLine(v, villages[i - 1])}</span>`, () => { if (v.id) on.go(v.id); });
+      const button = this.addButton(row, `<strong>${v.name}</strong><span>${villageLine(v, villages[i - 1])}</span>`, () => { if (v.id) on.go(v.id); });
       button.classList.toggle('lit', v.lit);
       button.disabled = !v.open;
     });
@@ -223,15 +244,15 @@ export class Screens {
     company.hidden = !choices.length;
     company.innerHTML = '<span>Your Companion:</span>';
     for (const { kind, chosen } of choices) {
-      const button = addButton(company, FOLLOWER[kind], () => on.choose(kind));
+      const button = this.addButton(company, FOLLOWER[kind], () => on.choose(kind));
       button.setAttribute('aria-pressed', String(chosen));
       if (kind === pressed) button.dataset.pressed = '';
     }
     const shop = this.root.querySelector('.improvements')!;
     for (const offer of improvementsOf(c)) {
-      const button = addButton(shop, `<strong>${offer.name}</strong><span>${offer.effect}</span><em>${priceLine(offer)}</em>`, () => { if (offer.buyable) on.buy(offer.id); });
+      const button = this.addButton(shop, `<strong>${offer.name}</strong><span>${offer.effect}</span><em>${priceLine(offer)}</em>`, () => (offer.owned ? 'menuPress' : on.buy(offer.id) ? 'menuBuy' : 'menuRefused'));
       button.classList.toggle('owned', offer.owned);
-      button.disabled = !offer.owned && !offer.buyable;
+      button.ariaDisabled = String(!offer.owned && !offer.buyable); // it can still be pressed, to hear that there is not enough Fire
       if (offer.id === pressed) button.dataset.pressed = '';
     }
     // The furthest Village; after a purchase or a choice it stays there, so that a second press does nothing.
@@ -266,14 +287,6 @@ export class Screens {
     this.show(`<h1>${won ? `${j.village.name} is lit` : 'Darkness'}</h1><p>${line}</p><p class="dim">You gathered ${Math.round(j.gathered)} Fire. This is where the rest went:</p><dl>${rows}</dl>`,
       won ? [['Continue', campaign]] : [['Try again', again], ['The Campaign', campaign]]);
   }
-}
-
-function addButton(to: Element, html: string, run: () => void): HTMLButtonElement {
-  const button = document.createElement('button');
-  button.innerHTML = html;
-  button.onclick = run;
-  to.append(button);
-  return button;
 }
 
 function villageLine(v: Destination, before: Destination | undefined): string {

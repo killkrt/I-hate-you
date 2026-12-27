@@ -281,6 +281,52 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
     loudness: 1.2,
     lasts: 3.9,
   },
+  // on the screens, where everything is kept quiet: a tap of one stick on another
+  menuMove: {
+    takes: [
+      new URL('./recordings/menu-move-1.wav', import.meta.url).href,
+      new URL('./recordings/menu-move-2.wav', import.meta.url).href,
+      new URL('./recordings/menu-move-3.wav', import.meta.url).href,
+    ],
+    loudness: 0.4,
+    lasts: 0.2,
+  },
+  // something small put down on a wooden table
+  menuPress: {
+    takes: [
+      new URL('./recordings/menu-press-1.wav', import.meta.url).href,
+      new URL('./recordings/menu-press-2.wav', import.meta.url).href,
+    ],
+    loudness: 0.45,
+    lasts: 0.3,
+  },
+  // a strap of leather let go
+  menuBack: {
+    takes: [
+      new URL('./recordings/menu-back-1.wav', import.meta.url).href,
+      new URL('./recordings/menu-back-2.wav', import.meta.url).href,
+    ],
+    loudness: 0.45,
+    lasts: 0.25,
+  },
+  // a match struck and lit
+  menuBuy: {
+    takes: [
+      new URL('./recordings/menu-buy-1.wav', import.meta.url).href,
+      new URL('./recordings/menu-buy-2.wav', import.meta.url).href,
+    ],
+    loudness: 0.65,
+    lasts: 0.85,
+  },
+  // a dull knock on hollow wood
+  menuRefused: {
+    takes: [
+      new URL('./recordings/menu-refused-1.wav', import.meta.url).href,
+      new URL('./recordings/menu-refused-2.wav', import.meta.url).href,
+    ],
+    loudness: 0.6,
+    lasts: 0.3,
+  },
 };
 
 /** The recordings played over and over: their end is blended into their start. */
@@ -588,7 +634,7 @@ export class Speakers {
   /** As for the Instruments: once sound has started. */
   async tryOut(sound: ShortSound, addresses: readonly string[]): Promise<void> { await this.instruments?.tryOut(sound, addresses); }
 
-  /** For when the Journey stops being heard: a short sound would otherwise go on to its end. */
+  /** For when the Journey stops being heard: a short sound of its own would otherwise go on to its end. */
   cut(): void {
     if (!this.running) return;
     try { this.instruments!.cut(); } catch (error) { this.giveUp(error); }
