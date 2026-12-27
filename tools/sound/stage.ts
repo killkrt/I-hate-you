@@ -121,6 +121,7 @@ function eventsThatStart(sound: ShortSound, score: Score, journey: Journey): Gam
 }
 
 const SMALL_LOAD = 4; // the end is close
+export const THIRSTY = 4; // Fire in a Torch that has room for more: a refill is heard only then
 
 /** A sound alone, as the Score describes it at the centre of the screen and, when the Score gives it a side, at the left edge and at the right edge.
  * One that follows the Load comes with a small one and with a large one too, and one that changes with the Village, the Night or the number of Shades comes as it is in each of them. */
@@ -131,7 +132,7 @@ export function toMeasure(): Measured[] {
   const score = new Score(() => 0.5); // the usual pitch, and the same at every run
   return SOUNDS.map((sound) => {
     const isHeard = (heard: Heard): boolean => sound.lasts !== undefined || heard.tones[sound.name].level > 0; // some are silent on purpose, as the wheels are at Night
-    const as = (setting: Partial<Setting>): Heard => hear(score, { ...usualSetting(), ...setting }, sound.lasts === undefined ? { on: [sound.name] } : { start: sound.name });
+    const as = (setting: Partial<Setting>): Heard => hear(score, { ...usualSetting(), ...(sound.name === 'refill' ? { torch: THIRSTY } : {}), ...setting }, sound.lasts === undefined ? { on: [sound.name] } : { start: sound.name });
     const left = as({ side: -1, distance: EDGE }), right = as({ side: 1, distance: EDGE }), small = as({ load: SMALL_LOAD }), large = as({ load: LARGEST.load });
     const same = (a: Heard, b: Heard): boolean => JSON.stringify(a) === JSON.stringify(b);
     const centre = as({}), elsewhere = VILLAGE_IDS.flatMap((village) => [false, true].map((night) => as({ village, night }))).filter((heard) => !same(heard, centre) && isHeard(heard));

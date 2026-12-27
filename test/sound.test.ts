@@ -36,7 +36,7 @@ testEachVillage('Strike, Burst, Throw and a Throw landing are heard, each with a
   spawnShade(j, 'brute', j.bearer.x + 120);
   assert.deepEqual(names(listen(j, DT, { strike: true })), ['strike']);
   assert.deepEqual(names(listen(j, DT, { burst: true })), ['burst']);
-  assert.deepEqual(names(listen(j, 2, { throw: true })), ['throw', 'throwLands', 'shadeHit']);
+  assert.deepEqual(names(listen(j, 2, { throw: true })), ['throw', 'throwLands', 'shadeHit', 'torchFull'], 'and the Torch, refilled beside the Cart');
 });
 
 test('silence, which is all there is on a screen or on pause, has nothing in it', () => {
@@ -267,6 +267,52 @@ testEachVillage('the Torch sputters when nearly out, is silent while the Bearer 
   assert.deepEqual(names(cues), ['rise'], 'the Fire it costs has no sound of its own');
 });
 
+testEachVillage('the Torch stands out over the fire of the Cart, and is louder still when it is about to go out', (village) => {
+  const j = emptyJourney(village), beside = (torch: number): { cart: Tone; torch: Tone } => { j.bearer.torch = torch; return fires(j); };
+  j.load = CFG.HEAVY_AT;
+  j.bearer.x = j.cart.x;
+  for (const torch of [CFG.TORCH_MAX, 4, LOW_TORCH, 1, 0.1]) assert.ok(beside(torch).torch.level > 1.5 * beside(torch).cart.level, `with ${torch} Fire`);
+  assert.ok(beside(0.1).torch.level > beside(CFG.TORCH_MAX).torch.level);
+  j.bearer.x = j.cart.x + 1500;
+  assert.ok(fires(j).torch.pace > beside(4).torch.pace || fires(j).torch.pace > 1, 'it flickers faster where nothing spares it');
+});
+
+/** When the Torch says something of itself while it goes from one amount of Fire to another, by itself and evenly. */
+function torchSays(village: Village, from: number, to: number, seconds: number, away = 1500): Array<{ sound: string; at: number }> {
+  const j = emptyJourney(village), score = new Score(), said: Array<{ sound: string; at: number }> = [];
+  j.bearer.x = j.cart.x + away;
+  for (let t = DT; t <= seconds; t += DT) {
+    j.time = t;
+    j.bearer.torch = from + (to - from) * t / seconds;
+    for (const { sound } of score.read(j, [], listenerAt(j.bearer.x)).cues) if (sound === 'torchLow' || sound === 'torchFull') said.push({ sound, at: t });
+  }
+  return said;
+}
+
+testEachVillage('a low Torch gasps, faster and faster as it burns down, and never above its warning', (village) => {
+  assert.deepEqual(torchSays(village, CFG.TORCH_MAX, LOW_TORCH + 0.01, 20), []);
+  const gasps = torchSays(village, LOW_TORCH - 0.01, 0.05, 20).map(({ at }) => at), waits = gasps.slice(1).map((at, i) => at - gasps[i]);
+  assert.ok(gasps[0] < 0.1, 'as soon as it is low');
+  assert.ok(waits[0] > 2 * waits.at(-1)!);
+  waits.slice(1).forEach((wait, i) => assert.ok(wait <= waits[i] + DT));
+});
+
+testEachVillage('a refill is heard while it lasts, rising, and so is its end, but not the end of a tiny one', (village) => {
+  const j = emptyJourney(village), score = new Score(), heard: Heard[] = [];
+  j.load = 30;
+  j.bearer.x = j.cart.x;
+  j.bearer.torch = 2;
+  hold(j, 4, {}, () => heard.push(score.read(j, j.events, listenerAt(j.bearer.x))));
+  const refills = heard.map(({ tones }) => tones.refill), rising = refills.filter((tone) => tone.level > 0);
+  assert.ok(rising.length > 2.5 / DT && rising[0].level > 0.9, 'for as long as it takes');
+  rising.slice(1).forEach((tone, i) => assert.ok(tone.body > rising[i].body));
+  assert.equal(refills.at(-1)!.level, 0);
+  assert.deepEqual(names(heard.flatMap(({ cues }) => cues)).filter((sound) => sound.startsWith('torch')), ['torchFull']);
+  assert.ok(!names(listen(j, 2, {}, score)).includes('torchFull'), 'once');
+  j.bearer.torch -= 0.3;
+  assert.ok(!names(listen(j, 2, {}, score)).includes('torchFull'));
+});
+
 testEachVillage('a Stoke is one sound, from the Cart', (village) => {
   const j = emptyJourney(village);
   j.load = 30;
@@ -399,6 +445,15 @@ testEachVillage('more Shades of a kind on one side, or nearer ones, are louder o
     assert.ok(near[here].level > one[here].level, 'nearer is louder');
     assert.ok(many[here].level <= 1);
     assert.deepEqual([many[there], near[there]], [one[there], one[there]]);
+  }
+});
+
+testEachVillage('many Shades far away are fainter and duller than one that is near', (village) => {
+  for (const kind of KINDS) {
+    const far = shadesHeard(village, kind, Array.from({ length: 6 }, (_, i) => SCREEN * 0.7 + 10 * i)).right, near = shadesHeard(village, kind, [20]).right;
+    assert.ok(far.level > 0 && far.level < 0.6 * near.level, `${far.level} and ${near.level}`);
+    assert.ok(far.near < 0.6 * near.near);
+    assert.ok(far.body > near.body, 'yet they are heard to be many');
   }
 });
 

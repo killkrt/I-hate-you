@@ -138,8 +138,8 @@ At the Cart, a press let go halfway between tap and hold does nothing, and walki
   - **Lettering:** Cinzel, capitals as if cut in stone, for titles and buttons; EB Garamond for texts and numbers (2026-12-26: they replaced a terminal font).
 - Sound is ambience first: wind, steps, and a fire whose crackle tells how much Load is left. Dark ambient music follows what is happening rather than playing as a fixed soundtrack. Decided on 2026-12-27:
   - **Never the only way to know something.** The game is fully playable with the sound off; what matters (Load, Torch) is always on the screen.
-  - **Continuous sounds made by code, short ones from free recordings**, and the Cart's wheels too (see [ADR 0003](adr/0003-sound-is-generated-by-code.md)).
-  - **The two fires speak.** The Cart's fire is full and deep with a large Load, thin and broken with a small one. The Torch has a smaller sound of its own that sputters before it goes out.
+  - **The land and the fires made by code, everything else from free recordings** (see [ADR 0003](adr/0003-sound-is-generated-by-code.md)).
+  - **The two fires speak.** The Cart's fire is full and deep with a large Load, thin and broken with a small one. The Torch is the one the player must always hear: it stands out over the Cart's, gasps faster and faster when it is low, and is heard drinking from the Cart until it is full.
   - **Shades** have sounds that are neither human nor animal, one per kind, so that a kind can be told by ear.
   - **People have no voice:** Bearer, Followers and Wanderers are heard only through bodies and tools.
   - **The land** is wind, creaking trees, the Cart's wheels, and a few distant crows by Day that fall silent at nightfall. Every Village uses the same sounds with its own settings; Day and Night sound different.
