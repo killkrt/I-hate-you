@@ -111,6 +111,12 @@ test('a sound heard in the middle wherever it happens fails', () => {
   assert.match(verdict.line, /left is not louder on the left.*right is not louder on the right/);
 });
 
+test('a sound only ever heard on one side is asked for that side alone', () => {
+  const { centre, left, right } = blows(0.18);
+  assert.match(judge({ name: 'strike', lasts: 0.2 }, { centre, left }).line, /^ok .*left on the left$/);
+  assert.match(judge({ name: 'strike', lasts: 0.2 }, { centre, left: right }).line, /^FAIL .*left is louder on the right/);
+});
+
 test('a sound that has no place is not asked for a side', () => {
   const verdict = judge({ name: 'wind' }, { centre: lasting(() => 0.2) });
   assert.equal(verdict.ok, true);

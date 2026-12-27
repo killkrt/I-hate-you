@@ -4,14 +4,15 @@ import { CFG, DT } from '../src/sim/config.ts';
 import { LOW_LOAD, LOW_TORCH } from '../src/sim/fire.ts';
 import { createJourney, step } from '../src/sim/journey.ts';
 import { JourneySave } from '../src/save.ts';
+import { addFollower } from '../src/sim/followers.ts';
 import { spawnShade } from '../src/sim/shades.ts';
-import type { GameEvent, Input, Journey } from '../src/sim/types.ts';
+import type { GameEvent, Input, Journey, ShadeKind, Side } from '../src/sim/types.ts';
 import { VILLAGES, type Village } from '../src/sim/villages.ts';
 import { Speakers } from '../src/sound/instruments.ts';
 import { soundOf } from '../src/sound/places.ts';
-import { BY_CHANCE, CONTINUOUS_SOUNDS, Score, SHORT_SOUNDS, SILENT_EVENTS, silence, type Cue, type Heard, type Listener, type Tone } from '../src/sound/score.ts';
+import { CONTINUOUS_SOUNDS, Score, SHORT_SOUNDS, SILENT_EVENTS, silence, WITHOUT_EVENT, type Cue, type Heard, type Listener, type Tone } from '../src/sound/score.ts';
 import { createBot, STYLES } from '../tools/bot.ts';
-import { EVERY_EVENT } from '../tools/sound/stage.ts';
+import { EVENTS, EVERY_EVENT } from '../tools/sound/stage.ts';
 import { emptyJourney, FakeShelf, has, hold, testEachVillage } from './helpers.ts';
 
 const SCREEN = 400; // world units from the left edge of the screen to the right one
@@ -35,7 +36,7 @@ testEachVillage('Strike, Burst, Throw and a Throw landing are heard, each with a
   spawnShade(j, 'brute', j.bearer.x + 120);
   assert.deepEqual(names(listen(j, DT, { strike: true })), ['strike']);
   assert.deepEqual(names(listen(j, DT, { burst: true })), ['burst']);
-  assert.deepEqual(names(listen(j, 2, { throw: true })), ['throw', 'throwLands']);
+  assert.deepEqual(names(listen(j, 2, { throw: true })), ['throw', 'throwLands', 'shadeHit']);
 });
 
 test('silence, which is all there is on a screen or on pause, has nothing in it', () => {
@@ -87,20 +88,28 @@ testEachVillage('a Move is fainter the farther it is, and silent about one scree
   assert.ok(at(0) <= 1);
 });
 
+/** An empty Journey in which the events made up for the tests can happen: the Follower they are about is there. */
+function eventfulJourney(village: Village): Journey {
+  const j = emptyJourney(village);
+  addFollower(j, 'guard', 0);
+  j.followers[0].id = EVERY_EVENT.followerHit.id;
+  return j;
+}
+
 testEachVillage('every kind of event either starts a sound or is on the list of silent ones', (village) => {
-  const j = emptyJourney(village), silent: readonly string[] = SILENT_EVENTS;
+  const j = eventfulJourney(village), silent: readonly string[] = SILENT_EVENTS;
   for (const event of Object.values(EVERY_EVENT)) {
     const sounds = new Score().read(j, [event], listenerAt(0)).cues.length > 0;
     assert.notEqual(sounds, silent.includes(event.type), `${event.type} ${sounds ? 'starts a sound and is listed as silent' : 'is neither heard nor listed as silent'}`);
   }
-  assert.equal(new Set(silent).size, silent.length, 'no event is listed twice');
+  assert.deepEqual([...silent].sort(), ['arrived', 'dawn', 'lost', 'nightfall', 'spend'], 'only what is silent on purpose');
 });
 
 testEachVillage('the lists of sounds name exactly what can be heard', (village) => {
-  const heard = new Score().read(emptyJourney(village), Object.values(EVERY_EVENT), listenerAt(0));
-  assert.deepEqual(new Set([...names(heard.cues), ...BY_CHANCE]), new Set(SHORT_SOUNDS));
-  for (const sound of BY_CHANCE) assert.ok(!names(heard.cues).includes(sound), `no event starts ${sound}`);
-  assert.deepEqual(Object.keys(heard.tones).sort(), [...CONTINUOUS_SOUNDS].sort());
+  const j = eventfulJourney(village), started = EVENTS.flatMap((event) => names(new Score().read(j, [event], listenerAt(0)).cues));
+  assert.deepEqual(new Set([...started, ...WITHOUT_EVENT]), new Set(SHORT_SOUNDS));
+  for (const sound of WITHOUT_EVENT) assert.ok(!started.includes(sound), `no event starts ${sound}`);
+  assert.deepEqual(Object.keys(new Score().read(j, [], listenerAt(0)).tones).sort(), [...CONTINUOUS_SOUNDS].sort());
 });
 
 testEachVillage('a Journey ends exactly the same whether or not the Score reads it at every step', (village) => {
@@ -120,11 +129,13 @@ testEachVillage('a Journey ends exactly the same whether or not the Score reads 
 
 testEachVillage('everything that happens in a whole Journey either starts a sound or is on the list of silent ones', (village) => {
   const j = createJourney(7, village), bot = createBot(STYLES.skilled), score = new Score();
-  const silent: readonly string[] = SILENT_EVENTS, byItself: readonly string[] = BY_CHANCE, seen = new Set<string>();
+  const silent: readonly string[] = SILENT_EVENTS, byItself: readonly string[] = WITHOUT_EVENT, seen = new Set<string>();
   while (j.outcome === 'travelling' && j.time < 30 * 60) {
     step(j, bot(j));
     for (const event of j.events) {
-      const sounds = score.read(j, [event], listenerAt('x' in event ? event.x : 0)).cues.some((cue) => !byItself.includes(cue.sound)); // heard from where it happens
+      const hit = event.type === 'followerHit' ? j.followers.find((f) => f.id === event.id) : undefined;
+      if (event.type === 'followerHit' && !hit) { assert.ok(has(j.events, 'followerDies'), 'a Follower that is gone is heard dying instead'); continue; }
+      const sounds = score.read(j, [event], listenerAt('x' in event ? event.x : hit?.x ?? j.cart.x)).cues.some((cue) => !byItself.includes(cue.sound)); // heard from where it happens
       assert.notEqual(sounds, silent.includes(event.type), `${event.type} ${sounds ? 'starts a sound and is listed as silent' : 'is neither heard nor listed as silent'}`);
       seen.add(event.type);
     }
@@ -320,6 +331,111 @@ testEachVillage('a Journey resumed from a saved dawn gives the same continuous s
   assert.deepEqual(new Score().read(resumed, [], listenerAt(0)).tones.wind, windAt(village, 2, 'day', CFG.DAY / 2), 'and by then it is the wind of Day');
 });
 
+// ---------------------------------------------------------------- the Caravan
+
+testEachVillage('the wheels are heard while the Cart travels, faster while Stoked, and are silent at Camp and at Night', (village) => {
+  const j = emptyJourney(village), wheels = (now: Partial<Journey> = {}): Tone => new Score().read({ ...j, ...now }, [], listenerAt(j.cart.x + 100)).tones.wheels;
+  assert.ok(wheels().level > 0 && wheels().side < 0, 'from the side of the Cart');
+  assert.ok(wheels({ cart: { ...j.cart, stoke: 5 } }).pace > 1.2 * wheels().pace);
+  assert.equal(wheels({ cart: { ...j.cart, camped: true } }).level, 0);
+  assert.equal(wheels({ phase: 'night' }).level, 0);
+  assert.equal(wheels({ outcome: 'arrived' }).level, 0);
+});
+
+testEachVillage('steps are heard only while the Bearer walks', (village) => {
+  const j = emptyJourney(village), steps = (input: Partial<Input>): number => names(listen(j, 2, input, score)).filter((sound) => sound === 'step').length, score = new Score();
+  assert.equal(steps({}), 0);
+  const walking = steps({ move: 1 });
+  assert.ok(walking >= 6 && walking <= 10, `${walking} in two seconds`);
+  assert.equal(steps({}), 0);
+  j.bearer.fallen = 3;
+  assert.equal(steps({ move: 1 }), 0, 'nor while fallen');
+});
+
+testEachVillage('Fire spent on a Wanderer or on a barricade is one sound, that of what it was spent on', (village) => {
+  const j = emptyJourney(village);
+  j.load = 30;
+  j.things = [{ id: 1, kind: 'wanderer', x: j.bearer.x, follower: 'guard' }];
+  const seen: GameEvent[] = [], heard = (seconds: number): string[] => { const cues: Cue[] = []; hold(j, seconds, { action: true }, () => { seen.push(...j.events); cues.push(...new Score().read(j, j.events, listenerAt(j.bearer.x)).cues); }); return names(cues); };
+  assert.deepEqual(heard(0.5), ['hire']);
+  j.cart.camped = true;
+  j.bearer.x = j.cart.x + CFG.BARRICADE.distance;
+  hold(j, DT);
+  assert.deepEqual(heard(1), ['build']);
+  assert.equal(seen.filter((event) => event.type === 'spend').length, 2, 'Fire was spent both times');
+});
+
+testEachVillage('a refusal is heard from the centre, wherever the Bearer is', (village) => {
+  const j = emptyJourney(village), [cue] = new Score().read(j, [EVERY_EVENT.refused], listenerAt(j.bearer.x + 150)).cues;
+  assert.deepEqual([cue.sound, cue.side, cue.loudness], ['refused', 0, 1]);
+});
+
+testEachVillage('a Follower that is hit is heard from where it stands, and one that is killed is only heard dying', (village) => {
+  const j = eventfulJourney(village), score = new Score();
+  assert.ok(score.read(j, [EVERY_EVENT.followerHit], listenerAt(100)).cues[0].side < 0);
+  j.followers = [];
+  assert.deepEqual(names(score.read(j, [EVERY_EVENT.followerHit, EVERY_EVENT.followerDies], listenerAt(0)).cues), ['followerDies']);
+});
+
+// ---------------------------------------------------------------- the Shades
+
+const KINDS = Object.keys(CFG.SHADES) as ShadeKind[];
+
+/** How the Shades of a kind are heard on each side of the screen, whose centre is at 0. */
+function shadesHeard(village: Village, kind: ShadeKind, at: number[]): Record<'left' | 'right', Tone> {
+  const j = emptyJourney(village);
+  for (const x of at) spawnShade(j, kind, x);
+  const { tones } = new Score().read(j, [], listenerAt(0));
+  for (const other of KINDS) if (other !== kind) assert.equal(tones[`${other}Left`].level + tones[`${other}Right`].level, 0, `there is no ${other}`);
+  return { left: tones[`${kind}Left`], right: tones[`${kind}Right`] };
+}
+
+testEachVillage('more Shades of a kind on one side, or nearer ones, are louder on that side, and the other side does not change', (village) => {
+  for (const kind of KINDS) for (const side of [-1, 1] as const satisfies readonly Side[]) {
+    const [here, there] = side < 0 ? ['left', 'right'] as const : ['right', 'left'] as const;
+    const one = shadesHeard(village, kind, [side * 150, -side * 100]), many = shadesHeard(village, kind, [150, 150, 160, 170].map((x) => side * x).concat(-side * 100)), near = shadesHeard(village, kind, [side * 50, -side * 100]);
+    assert.ok(one[here].level > 0 && one[here].side * side > 0, 'heard, and from its side');
+    assert.ok(many[here].level > 1.3 * one[here].level && many[here].body > one[here].body, 'more are louder and fuller');
+    assert.ok(near[here].level > one[here].level, 'nearer is louder');
+    assert.ok(many[here].level <= 1);
+    assert.deepEqual([many[there], near[there]], [one[there], one[there]]);
+  }
+});
+
+testEachVillage('a kind with no Shade is silent, and all of them are once the Journey has ended', (village) => {
+  for (const kind of KINDS) assert.deepEqual(Object.values(shadesHeard(village, kind, [])).map((tone) => tone.level), [0, 0]);
+  const j = emptyJourney(village);
+  spawnShade(j, 'brute', 10);
+  assert.equal(new Score().read({ ...j, outcome: 'lost' }, [], listenerAt(0)).tones.bruteRight.level, 0);
+});
+
+testEachVillage('nothing is heard of a hidden Lurker until it wakes, and then its ambush', (village) => {
+  const j = emptyJourney(village), x = j.bearer.x + CFG.LURKER_WAKE_BEARER + 60, at = listenerAt(j.bearer.x);
+  j.cart.x = -500;
+  const before = new Score(() => 0.5).read(j, [], at);
+  j.things = [{ id: 1, kind: 'lurker', x }];
+  assert.deepEqual(new Score(() => 0.5).read(j, [], at), before);
+  const heard: Heard[] = [], score = new Score();
+  while (j.things.length && heard.length < 600) hold(j, DT, { move: 1 }, () => heard.push(score.read(j, j.events, listenerAt(j.bearer.x))));
+  const last = heard.pop()!;
+  assert.ok(heard.length > 0 && heard.every(({ cues, tones }) => !names(cues).includes('ambush') && tones.lurkerRight.level === 0));
+  assert.ok(names(last.cues).includes('ambush') && last.tones.lurkerRight.level > 0);
+});
+
+testEachVillage('a Shade that is hit, one that dies and one that burns sound different, and the blow that kills is only heard as the death', (village) => {
+  const j = emptyJourney(village), sounds = (...events: GameEvent[]): string[] => names(new Score().read(j, events, listenerAt(0)).cues);
+  const { shadeHit, shadeDies, shadeBurns } = EVERY_EVENT;
+  assert.equal(new Set([shadeHit, shadeDies, shadeBurns].flatMap((event) => sounds(event))).size, 3);
+  assert.deepEqual(sounds(shadeHit, shadeDies), ['shadeDies']);
+  assert.deepEqual(sounds(shadeDies, shadeHit), ['shadeDies', 'shadeHit'], 'another one was hit');
+});
+
+testEachVillage('however many Shades burn at dawn, one is heard on each side: the nearest', (village) => {
+  const j = emptyJourney(village), burns = [-150, -40, -90, 60, 20, 170].map((x): GameEvent => ({ ...EVERY_EVENT.shadeBurns, x }));
+  const all = new Score().read(j, burns, listenerAt(0)).cues, alone = [-40, 20].map((x) => new Score().read(j, [{ ...EVERY_EVENT.shadeBurns, x }], listenerAt(0)).cues[0]);
+  assert.deepEqual(all.map(({ side, loudness }) => [side, loudness]), alone.map(({ side, loudness }) => [side, loudness]));
+});
+
 // ---------------------------------------------------------------- the way to the speakers
 
 type Flaw = 'cannot read a recording' | 'cannot be made' | 'fails while it is set up' | 'fails while it plays' | 'cannot place a sound left or right';
@@ -444,12 +560,12 @@ test('a Move whose recording is not ready yet, or cannot be read, is not heard, 
       const speakers = new Speakers();
       speakers.start();
       if (flaw) await recordingsRead(); // without a flaw, the Strikes come before the recordings
-      const before = log.started;
+      const before = log.sides.length; // a short sound is placed when it is played
       speakers.play(twoStrikes());
-      assert.equal(log.started, before, 'no Strike is played');
+      assert.equal(log.sides.length, before, 'no Strike is played');
       assert.equal(speakers.running, true, 'the wind is still there');
       await recordingsRead();
-      assert.equal(log.started, before, 'nor is it played late');
+      assert.equal(log.sides.length, before, 'nor is it played late');
     });
   }
 });

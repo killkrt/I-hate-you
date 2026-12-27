@@ -1,9 +1,10 @@
 import { clamp, randomFrom } from '../sim/math.ts';
-import { CONTINUOUS_SOUNDS, SHORT_SOUNDS, type ContinuousSound, type Cue, type Heard, type ShortSound, type Tone } from './score.ts';
+import type { ShadeKind } from '../sim/types.ts';
+import { CONTINUOUS_SOUNDS, SHORT_SOUNDS, SILENT, type ContinuousSound, type Cue, type Heard, type ShortSound, type Tone } from './score.ts';
 
 // The Instruments make what the Score describes, with the browser's Web Audio and
-// no library. Continuous sounds are made by code, short ones are recordings
-// (docs/adr/0003). No rule of the game lives here, only how each sound is made.
+// no library. Continuous sounds are made by code, all but the wheels, and short ones
+// are recordings (docs/adr/0003). No rule of the game lives here, only how each sound is made.
 // Every number below is tuning, to be judged by ear.
 
 const VOLUME = 0.8; // of everything together
@@ -15,6 +16,8 @@ interface Kit {
   ctx: BaseAudioContext;
   air: AudioBuffer; // noise in two channels that differ, for sounds that are all around
   hiss: AudioBuffer; // noise in one channel, for sounds that come from one place
+  once: (name: string, make: () => AudioBuffer) => AudioBuffer; // what several sounds are built from is made only once
+  recorded: (address: string, use: (recording: AudioBuffer) => void) => void; // hands over a recording as soon as it is ready, or never
 }
 
 /** A continuous sound once built: where it comes out, and, when it can change, what makes it fuller, thinner or broken. */
@@ -99,6 +102,151 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
     loudness: 1.1,
     lasts: 0.95,
   },
+  // slow steps in loose earth
+  step: {
+    takes: [
+      new URL('./recordings/step-1.wav', import.meta.url).href,
+      new URL('./recordings/step-2.wav', import.meta.url).href,
+      new URL('./recordings/step-3.wav', import.meta.url).href,
+      new URL('./recordings/step-4.wav', import.meta.url).href,
+    ],
+    loudness: 0.25,
+    lasts: 0.5,
+  },
+  // blows on something padded
+  struck: {
+    takes: [
+      new URL('./recordings/struck-1.wav', import.meta.url).href,
+      new URL('./recordings/struck-2.wav', import.meta.url).href,
+      new URL('./recordings/struck-3.wav', import.meta.url).href,
+    ],
+    loudness: 1.4,
+    lasts: 0.4,
+  },
+  // a tap of a knife on a board, dulled
+  refused: {
+    takes: [new URL('./recordings/refused-1.wav', import.meta.url).href],
+    loudness: 0.65,
+    lasts: 0.15,
+  },
+  // gear rattling on someone's back
+  hire: {
+    takes: [
+      new URL('./recordings/hire-1.wav', import.meta.url).href,
+      new URL('./recordings/hire-2.wav', import.meta.url).href,
+    ],
+    loudness: 0.75,
+    lasts: 0.85,
+  },
+  // three blows of a hammer on stakes
+  build: {
+    takes: [new URL('./recordings/build-1.wav', import.meta.url).href],
+    loudness: 1,
+    lasts: 1.4,
+  },
+  // a wooden wagon coming to a stop
+  makeCamp: {
+    takes: [new URL('./recordings/make-camp-1.wav', import.meta.url).href],
+    loudness: 1,
+    lasts: 1.95,
+  },
+  // the rattle of a wagon
+  breakCamp: {
+    takes: [
+      new URL('./recordings/break-camp-1.wav', import.meta.url).href,
+      new URL('./recordings/break-camp-2.wav', import.meta.url).href,
+    ],
+    loudness: 1,
+    lasts: 0.9,
+  },
+  // a sword on something large
+  guardBlow: {
+    takes: [
+      new URL('./recordings/guard-blow-1.wav', import.meta.url).href,
+      new URL('./recordings/guard-blow-2.wav', import.meta.url).href,
+      new URL('./recordings/guard-blow-3.wav', import.meta.url).href,
+    ],
+    loudness: 0.65,
+    lasts: 0.5,
+  },
+  // a thin whip, quicker
+  slingerShot: {
+    takes: [
+      new URL('./recordings/slinger-shot-1.wav', import.meta.url).href,
+      new URL('./recordings/slinger-shot-2.wav', import.meta.url).href,
+      new URL('./recordings/slinger-shot-3.wav', import.meta.url).href,
+    ],
+    loudness: 0.6,
+    lasts: 0.4,
+  },
+  // punches on cloth
+  followerHit: {
+    takes: [
+      new URL('./recordings/follower-hit-1.wav', import.meta.url).href,
+      new URL('./recordings/follower-hit-2.wav', import.meta.url).href,
+      new URL('./recordings/follower-hit-3.wav', import.meta.url).href,
+    ],
+    loudness: 0.7,
+    lasts: 0.4,
+  },
+  // something falling, with a rustle of cloth
+  followerDies: {
+    takes: [
+      new URL('./recordings/follower-dies-1.wav', import.meta.url).href,
+      new URL('./recordings/follower-dies-2.wav', import.meta.url).href,
+      new URL('./recordings/follower-dies-3.wav', import.meta.url).href,
+    ],
+    loudness: 1.1,
+    lasts: 1.65,
+  },
+  // an axe on a door
+  barricadeHit: {
+    takes: [
+      new URL('./recordings/barricade-hit-1.wav', import.meta.url).href,
+      new URL('./recordings/barricade-hit-2.wav', import.meta.url).href,
+      new URL('./recordings/barricade-hit-3.wav', import.meta.url).href,
+    ],
+    loudness: 0.9,
+    lasts: 0.4,
+  },
+  // a wooden building collapsing
+  barricadeBreaks: {
+    takes: [new URL('./recordings/barricade-breaks-1.wav', import.meta.url).href],
+    loudness: 1.5,
+    lasts: 2.3,
+  },
+  // twigs breaking, slowed down
+  shadeHit: {
+    takes: [
+      new URL('./recordings/shade-hit-1.wav', import.meta.url).href,
+      new URL('./recordings/shade-hit-2.wav', import.meta.url).href,
+      new URL('./recordings/shade-hit-3.wav', import.meta.url).href,
+    ],
+    loudness: 0.8,
+    lasts: 0.6,
+  },
+  // an unnatural breath going by
+  shadeDies: {
+    takes: [new URL('./recordings/shade-dies-1.wav', import.meta.url).href],
+    loudness: 1.1,
+    lasts: 1.55,
+  },
+  // pops of a gas flame
+  shadeBurns: {
+    takes: [
+      new URL('./recordings/shade-burns-1.wav', import.meta.url).href,
+      new URL('./recordings/shade-burns-2.wav', import.meta.url).href,
+      new URL('./recordings/shade-burns-3.wav', import.meta.url).href,
+    ],
+    loudness: 1,
+    lasts: 0.5,
+  },
+  // a sudden jet of gas, slowed down
+  ambush: {
+    takes: [new URL('./recordings/ambush-1.wav', import.meta.url).href],
+    loudness: 1.9,
+    lasts: 1.2,
+  },
   // the wood of a large tree straining
   creak: {
     takes: [
@@ -110,6 +258,8 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
     lasts: 3.2,
   },
 };
+
+const WAGON = new URL('./recordings/wheels-loop.wav', import.meta.url).href;
 
 /** Each continuous sound, built once and left running; what comes out of it is turned up and down, and placed, by what the Score says. */
 const CONTINUOUS: Record<ContinuousSound, (kit: Kit) => Voice> = {
@@ -136,14 +286,109 @@ const CONTINUOUS: Record<ContinuousSound, (kit: Kit) => Voice> = {
       set(hum.gain, 0.9 * body ** 2);
       set(gustDepth.gain, 0.8 * broken);
     };
-    shape({ level: 0, side: 0, body: 0, broken: 0 }, (setting, value) => { setting.value = value; });
+    shape(SILENT, (setting, value) => { setting.value = value; });
     return { out: gusts, shape };
   },
   // a large fire: a deep roar under slow, heavy crackles
   cartFire: (kit) => fire(kit, { roarBelow: [420, 150], roar: [0.35, 4.2], hissAround: 1300, hiss: [0.1, 0.16], crackles: [0.5, 0.75], popsPerSecond: 9, popsAround: 1100, flicker: [1, 5], depth: 0.3 }),
   // a rag burning in the wind: quick flaps and a little hiss, nothing deep
   torch: (kit) => fire(kit, { roarBelow: [700, 520], roar: [0.26, 0.55], hissAround: 2600, hiss: [0.065, 0.09], crackles: [0.2, 0.16], popsPerSecond: 5, popsAround: 3200, flicker: [5, 13], depth: 0.45 }),
+  // a creaking wooden wagon, played over and over: as fast as the Cart goes, and duller under a full Load. The one continuous sound that is a recording
+  wheels: ({ ctx, recorded }) => {
+    const wagon = ctx.createBufferSource(), dull = ctx.createBiquadFilter(), out = ctx.createGain();
+    wagon.loop = true;
+    dull.type = 'lowpass';
+    out.gain.value = 1.1;
+    wagon.connect(dull).connect(out);
+    recorded(WAGON, (buffer) => { wagon.buffer = buffer; wagon.start(); });
+    const shape: Voice['shape'] = ({ body, pace }, set) => {
+      set(dull.frequency, 6000 - 4000 * body);
+      set(wagon.playbackRate, pace);
+    };
+    shape(SILENT, (setting, value) => { setting.value = value; });
+    return { out, shape };
+  },
+  prowlerLeft: (kit) => shades(kit, 'prowler', 0),
+  prowlerRight: (kit) => shades(kit, 'prowler', 0.5),
+  thiefLeft: (kit) => shades(kit, 'thief', 0),
+  thiefRight: (kit) => shades(kit, 'thief', 0.5),
+  bruteLeft: (kit) => shades(kit, 'brute', 0),
+  bruteRight: (kit) => shades(kit, 'brute', 0.5),
+  lurkerLeft: (kit) => shades(kit, 'lurker', 0),
+  lurkerRight: (kit) => shades(kit, 'lurker', 0.5),
 };
+
+/** How a kind of Shade moves, written as knocks one after the other, and the air that moves with it. Neither human nor animal: no breath, no voice, no step that could be a person's. */
+interface ShadeRecipe { seconds: number; moves: (chance: () => number, seconds: number) => Knock[]; loudness: number; air: { around: number; narrow: number; loudness: number } }
+
+const SHADES: Record<ShadeKind, ShadeRecipe> = {
+  // something dry dragged along the ground, again and again
+  prowler: {
+    seconds: 9.7,
+    moves: (chance, seconds) => every(seconds, 0.72, 0.16, chance).flatMap((at, i) => [
+      { at, loud: 0.8 + 0.3 * chance(), pitch: i % 2 ? 470 : 380, rough: 1, comes: 0.13, fades: 0.14 },
+      { at: at + 0.2 + 0.1 * chance(), loud: 0.16 * chance(), pitch: 1500 + 700 * chance(), rough: 0.5, comes: 0.001, fades: 0.012 },
+    ]),
+    loudness: 1.5,
+    air: { around: 620, narrow: 1.2, loudness: 0.16 },
+  },
+  // quick dry ticks, running and stopping
+  thief: {
+    seconds: 7.3,
+    moves: (chance, seconds) => every(seconds, 0.083, 0.02, chance).filter((at) => Math.sin(2 * Math.PI * 7 * at / seconds) > -0.75).map((at, i) => (
+      { at, loud: 0.45 + 0.5 * chance(), pitch: (i % 2 ? 2300 : 2900) + 500 * chance(), rough: 0.55, comes: 0.0008, fades: 0.007 }
+    )),
+    loudness: 1.5,
+    air: { around: 4200, narrow: 1.5, loudness: 0.07 },
+  },
+  // a great weight set down, then stone ground against stone
+  brute: {
+    seconds: 11.3,
+    moves: (chance, seconds) => every(seconds, 1.4, 0.12, chance).flatMap((at) => [
+      { at, loud: 1.2, pitch: 64, rough: 0.15, comes: 0.006, fades: 0.17 },
+      { at, loud: 0.6, pitch: 230 + 40 * chance(), rough: 0.6, comes: 0.004, fades: 0.07 },
+      { at: at + 0.45 + 0.1 * chance(), loud: 0.75, pitch: 170, rough: 1, comes: 0.28, fades: 0.2 },
+    ]),
+    loudness: 1.2,
+    air: { around: 110, narrow: 1.5, loudness: 0.7 },
+  },
+  // a stiff thing bent until it slips: bursts of clicks, closer and closer together
+  lurker: {
+    seconds: 8.9,
+    moves: (chance, seconds) => every(seconds, 0.78, 0.2, chance).flatMap((from) => {
+      const knocks: Knock[] = [], pitch = 850 + 350 * chance();
+      for (let at = 0, wait = 0.062; at < 0.5; at += wait, wait = Math.max(0.017, wait * 0.9)) knocks.push({ at: from + at, loud: 0.25 + at * 1.1, pitch: pitch * (1 + at * 0.6), rough: 0.2, comes: 0.0005, fades: 0.011 });
+      return knocks;
+    }),
+    loudness: 1.3,
+    air: { around: 1250, narrow: 22, loudness: 0.55 },
+  },
+};
+
+/** The Shades of one kind on one side. The first moves alone; as there are more, a second and a third join in, each at a pace of its own, so that many sound like many.
+ * `from` is where in its moves it starts, as a share of them: the two sides must not move together. */
+function shades(kit: Kit, kind: ShadeKind, from: number): Voice {
+  const { ctx, hiss } = kit, { seconds, moves, loudness, air } = SHADES[kind];
+  const buffer = kit.once(kind, () => knocks(ctx, seconds, moves(randomFrom(seconds * 1000), seconds)));
+  const out = ctx.createGain(), breeze = ctx.createBiquadFilter(), breezeLoud = ctx.createGain();
+  out.gain.value = loudness;
+  const others = [0.87, 1.16].map((pace, i) => {
+    const joins = ctx.createGain();
+    loop(ctx, buffer, pace, seconds * ((from + (i + 1) * 0.29) % 1)).connect(joins).connect(out);
+    return joins;
+  });
+  loop(ctx, buffer, 1, seconds * from).connect(out);
+  breeze.type = 'bandpass';
+  breeze.frequency.value = air.around;
+  breeze.Q.value = air.narrow;
+  loop(ctx, hiss, 1, from).connect(breeze).connect(breezeLoud).connect(out);
+  const shape: Voice['shape'] = ({ body }, set) => {
+    others.forEach((joins, i) => set(joins.gain, 0.6 * clamp(body * 2 - i, 0, 1)));
+    set(breezeLoud.gain, air.loudness * (1 + body));
+  };
+  shape(SILENT, (setting, value) => { setting.value = value; });
+  return { out, shape };
+}
 
 /** What makes one fire unlike another. Pairs go from the thinnest body to the fullest. */
 interface FireRecipe {
@@ -178,7 +423,7 @@ function fire({ ctx, hiss: noise }: Kit, recipe: FireRecipe): Voice {
   loop(ctx, crackles(ctx, 11, recipe.popsPerSecond, recipe.popsAround)).connect(crackleLoud).connect(gasps);
   // what is broken away from a steady fire is given back only in gasps
   loop(ctx, wander(ctx, 9, 0.8, 4, (height) => clamp((height + 0.1) * 5, 0, 1))).connect(gaspDepth).connect(gasps.gain);
-  const shape = ({ body, broken }: { body: number; broken: number }, set: (setting: AudioParam, value: number) => void): void => {
+  const shape: Voice['shape'] = ({ body, broken }, set) => {
     const between = ([thin, full]: [number, number]): number => thin + (full - thin) * body;
     set(roar.frequency, between(recipe.roarBelow));
     set(deep.frequency, between(recipe.roarBelow));
@@ -188,7 +433,7 @@ function fire({ ctx, hiss: noise }: Kit, recipe: FireRecipe): Voice {
     set(gasps.gain, 1 - broken);
     set(gaspDepth.gain, broken);
   };
-  shape({ body: 0, broken: 0 }, (setting, value) => { setting.value = value; });
+  shape(SILENT, (setting, value) => { setting.value = value; });
   return { out: gasps, shape };
 }
 
@@ -227,20 +472,25 @@ export class Instruments {
     this.out = ctx.createGain();
     this.out.gain.value = VOLUME;
     this.out.connect(ceiling(ctx, ctx.destination)); // many Moves at once are held back, not cut off
-    const kit: Kit = { ctx, air: noiseOf(ctx, 2, 5), hiss: noiseOf(ctx, 1, 7) };
+    const made = new Map<string, AudioBuffer>();
+    const once: Kit['once'] = (name, make) => { const buffer = made.get(name) ?? make(); made.set(name, buffer); return buffer; };
+    const read = async (address: string): Promise<AudioBuffer> => ctx.decodeAudioData((await download(address)).slice(0)); // a copy: decoding empties what it is given
+    const loops: Promise<void>[] = [];
+    const recorded: Kit['recorded'] = (address, use) => { loops.push(read(address).then(use, () => { /* done without */ })); };
+    const kit: Kit = { ctx, air: noiseOf(ctx, 2, 5), hiss: noiseOf(ctx, 1, 7), once, recorded };
     for (const name of CONTINUOUS_SOUNDS) {
       const fader = ctx.createGain(), place = ctx.createStereoPanner?.(), { out, shape } = CONTINUOUS[name](kit); // where it cannot be placed, everything comes from the middle
       fader.gain.value = 0;
       out.connect(fader);
       (place ? fader.connect(place) : fader).connect(this.out);
-      this.going[name] = { fader, place, shape, told: { level: 0, side: 0, body: 0, broken: 0 } };
+      this.going[name] = { fader, place, shape, told: SILENT };
     }
-    this.ready = Promise.all(SHORT_SOUNDS.map(async (name) => {
+    this.ready = Promise.all([...loops, ...SHORT_SOUNDS.map(async (name) => {
       this.takes[name] = [];
       this.played[name] = 0;
-      const found = await Promise.allSettled(SHORT[name].takes.map(async (address) => ctx.decodeAudioData((await download(address)).slice(0)))); // a copy: decoding empties what it is given
+      const found = await Promise.allSettled(SHORT[name].takes.map(read));
       this.takes[name] = found.flatMap((take) => (take.status === 'fulfilled' ? [take.value] : [])); // the ones that are missing are done without
-    })).then(() => {});
+    })]).then(() => {});
   }
 
   play(heard: Heard): void {
@@ -296,7 +546,7 @@ export class Speakers {
 
   /** The recordings are downloaded at once, to be ready by the first press. */
   constructor() {
-    for (const { takes } of Object.values(SHORT)) for (const address of takes) download(address).catch(() => { /* asked for again at the first press */ });
+    for (const address of [WAGON, ...Object.values(SHORT).flatMap(({ takes }) => takes)]) download(address).catch(() => { /* asked for again at the first press */ });
   }
 
   /** To be called from a press of the player; every press may call it. */
@@ -336,17 +586,52 @@ export class Speakers {
 }
 
 /** Whether what is asked of a continuous sound has changed enough to be heard. Silence is always told exactly. */
-const differ = (a: Tone, b: Tone): boolean => (a.level === 0) !== (b.level === 0) || (['level', 'side', 'body', 'broken'] as const).some((part) => Math.abs(a[part] - b[part]) > 0.004);
+const differ = (a: Tone, b: Tone): boolean => (a.level === 0) !== (b.level === 0) || (['level', 'side', 'body', 'broken', 'pace'] as const).some((part) => Math.abs(a[part] - b[part]) > 0.004);
 
 // ---------------------------------------------------------------- what sounds are built from
 
-/** Plays a stretch of samples over and over, from now on. */
-function loop(ctx: BaseAudioContext, buffer: AudioBuffer): AudioBufferSourceNode {
+/** Plays a stretch of samples over and over, from now on: at this pace, starting so many seconds into it. */
+function loop(ctx: BaseAudioContext, buffer: AudioBuffer, pace = 1, from = 0): AudioBufferSourceNode {
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   source.loop = true;
-  source.start();
+  source.playbackRate.value = pace;
+  source.start(0, from);
   return source;
+}
+
+/** One thing touching another. */
+interface Knock {
+  at: number; // seconds from the start of the loop
+  loud: number;
+  pitch: number; // Hz: of the ring, or around which the noise is
+  rough: number; // from 0, a clean ring, to 1, only noise
+  comes: number; // seconds it takes to be at its loudest
+  fades: number; // seconds it then takes to be about a third as loud
+}
+
+const KNOCK_RATE = 16000; // samples per second: enough for the highest of them
+
+/** Moments about so many seconds apart, never quite, that fill a loop. */
+function every(seconds: number, apart: number, uneven: number, chance: () => number): number[] {
+  const count = Math.round(seconds / apart);
+  return Array.from({ length: count }, (_, i) => (i + 0.5) * seconds / count + (chance() * 2 - 1) * uneven / 2);
+}
+
+/** Knocks one after the other. What goes past the end goes on from the start, so that they can be looped. */
+function knocks(ctx: BaseAudioContext, seconds: number, list: readonly Knock[]): AudioBuffer {
+  const rate = KNOCK_RATE, buffer = ctx.createBuffer(1, Math.round(seconds * rate), rate), samples = buffer.getChannelData(0), chance = randomFrom(seconds * 1000 + list.length);
+  for (const { at, loud, pitch, rough, comes, fades } of list) {
+    const from = Math.round(at * rate) + samples.length, dull = Math.min(1, 2 * Math.PI * pitch / rate); // noise is made as low as the knock is
+    let low = 0, lower = 0;
+    for (let i = 0; i < (comes + fades * 6) * rate; i++) {
+      const t = i / rate, height = t < comes ? t / comes : Math.exp(-(t - comes) / fades);
+      low += (chance() * 2 - 1 - low) * dull;
+      lower += (low - lower) * dull;
+      samples[(from + i) % samples.length] += loud * height * (Math.sin(2 * Math.PI * pitch * t) * (1 - rough) + (low - lower) * rough / Math.sqrt(dull) * 1.5);
+    }
+  }
+  return buffer;
 }
 
 const SLOW_RATE = 8000; // samples per second, for what is too slow to be heard by itself

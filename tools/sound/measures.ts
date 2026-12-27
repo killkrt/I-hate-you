@@ -4,7 +4,7 @@
 /** One sound as it was computed: samples for the left and for the right, from -1 to 1 when nothing distorts. */
 export interface Recording { rate: number; left: Float32Array; right: Float32Array }
 
-/** The same sound made at the centre of the screen; at the left edge and at the right edge, when it has a place; with a small Load and with a large one, when it follows the Load; in the other Villages and at Night, when it changes there. */
+/** The same sound made at the centre of the screen; at the left edge and at the right edge, when it has a place; with a small Load and with a large one, when it follows the Load; in the other Villages, at Night and among many Shades, when it changes there. */
 export interface Takes { centre: Recording; left?: Recording; right?: Recording; small?: Recording; large?: Recording; elsewhere?: Recording[] }
 
 /** A sound to judge. `lasts` is the time a short one is expected to end within, in seconds; a continuous one has none. */
@@ -19,7 +19,7 @@ const AFTER = 0.5; // seconds computed after a short sound should have ended, to
 const COMES_UP = 2; // seconds a continuous sound is given to come up, before it is measured
 const HELD = 12; // seconds a continuous sound is then measured for: longer than its slowest sway
 const STEADY = 0.25; // the quietest second of a continuous sound is at least this much of its loudest one
-const NAME = 12; // letters kept for a sound's name, so that the lines stay in columns
+const NAME = 15; // letters kept for a sound's name, so that the lines stay in columns
 const CLEARLY = 1.25; // a sound is on one side when it is this many times louder there than on the other, and louder or deeper than another when it is so by this much
 
 /** How many seconds of a sound have to be computed to judge it. */
@@ -33,7 +33,7 @@ export function judge(sound: Judged, takes: Takes): Verdict {
   else if (peak > 1) wrong.push(`distorted: peak ${peak.toFixed(2)}`);
   else found.push(`peak ${peak.toFixed(2)}`);
   if (loudest(takes.centre) < HEARD) wrong.push('silent');
-  else if (everywhere.some((take) => loudest(take) < HEARD)) wrong.push('silent in some Village, by Day or at Night');
+  else if (everywhere.some((take) => loudest(take) < HEARD)) wrong.push('silent in some Village, by Day or at Night, or among many Shades');
   if (sound.lasts !== undefined) {
     const end = Math.max(...all.map(endsAt));
     if (end > sound.lasts) wrong.push(`ends at ${end.toFixed(2)} s, not within ${sound.lasts.toFixed(2)}`);
@@ -43,10 +43,11 @@ export function judge(sound: Judged, takes: Takes): Verdict {
     if (held.some(([quietest, loudest]) => quietest < loudest * STEADY)) wrong.push(`does not hold its level: ${ranges}`);
     else found.push(`holds its level: ${ranges}`);
   }
-  if (takes.left && takes.right) {
-    const misplaced = [misplacedOn('left', takes.left), misplacedOn('right', takes.right)].filter((flaw) => flaw !== undefined);
+  const sides = (['left', 'right'] as const).filter((side) => takes[side]); // what only ever happens on one side is made there alone
+  if (sides.length) {
+    const misplaced = sides.map((side) => misplacedOn(side, takes[side]!)).filter((flaw) => flaw !== undefined);
     if (misplaced.length) wrong.push(...misplaced);
-    else found.push('left on the left, right on the right');
+    else found.push(sides.map((side) => `${side} on the ${side}`).join(', '));
   }
   if (takes.small && takes.large) {
     const [quiet, loud] = [takes.small, takes.large].map((take) => Math.hypot(level(take.left), level(take.right))), [high, low] = [takes.small, takes.large].map(pitchOf);
