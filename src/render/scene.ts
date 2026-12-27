@@ -478,7 +478,7 @@ export class Scene {
       if (s.loot > 0) {
         const hoard = sprite('hoard'), raise = kind.tall - 1, p = this.place(hoard, s.x, { scale: 0.8 }, raise);
         this.shine(hoard, s.x, 1.3, { scale: 0.8 }, raise);
-        this.fires.flame(p.x, p.y + 1, 11, 3, flameSeed(s.id));
+        this.fires.flame(p.x, p.y + 1, 10, 2.7, flameSeed(s.id));
         this.fires.light(p.x, p.y, 54, 1.7, 0.72, 0.2);
       }
       if (chance(5, dt)) this.smoke(s.x + (Math.random() - 0.5) * kind.wide, groundY(this.road, s.x) - Math.random() * kind.tall);
@@ -550,11 +550,11 @@ export class Scene {
     const near = j.things.filter((t) => t.kind === 'ember' && this.inView(t.x, 10)).sort((p, q) => Math.abs(p.x - this.camX) - Math.abs(q.x - this.camX));
     for (const t of near) {
       if (t.kind !== 'ember') continue;
-      const hoard = t.fire > 1, picture = sprite(hoard ? 'hoard' : 'ember'), o = { scale: hoard ? 1.5 : 1.8 }, glow = 0.8 + 0.2 * Math.sin(this.time * 2 + t.x);
+      const hoard = t.fire > 1, picture = sprite(hoard ? 'hoard' : 'ember'), o = { scale: hoard ? 1.35 : 1.62 }, glow = 0.8 + 0.2 * Math.sin(this.time * 2 + t.x);
       const p = this.place(picture, t.x, o, -NEAR);
       this.shine(picture, t.x, 1.5 * glow, o, -NEAR);
-      drawGlyph(this.overlay, 'dot', p.x, p.y - 2, 24, 18, 1, 0.45, 0.12, 0.45 * glow, 0);
-      this.fires.flame(p.x, p.y + 1, hoard ? 15 : 10, hoard ? 4.5 : 2.8, flameSeed(t.id));
+      drawGlyph(this.overlay, 'dot', p.x, p.y - 2, 22, 16, 1, 0.45, 0.12, 0.45 * glow, 0);
+      this.fires.flame(p.x, p.y + 1, hoard ? 13.5 : 9, hoard ? 4 : 2.5, flameSeed(t.id));
       this.fires.light(p.x, p.y - 4, 46 + t.fire * 4, 1.7 * glow, 0.7 * glow, 0.18 * glow);
     }
   }
