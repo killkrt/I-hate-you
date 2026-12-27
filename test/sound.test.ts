@@ -340,8 +340,20 @@ testEachVillage('the Torch gets slower and duller all the way as it burns down, 
     const tones = Array.from({ length: 20 }, (_, i) => { j.bearer.torch = size * (1 - i / 20); return fires(j).torch; });
     assert.deepEqual([tones[0].pace, tones[0].body], [1, 1], 'full, it burns as it was recorded');
     tones.slice(1).forEach((tone, i) => assert.ok(tone.pace < tones[i].pace && tone.body < tones[i].body && tone.level >= tones[i].level));
-    assert.ok(tones.at(-1)!.pace < 0.6);
+    assert.ok(tones.at(-1)!.pace < 0.5);
   }
+});
+
+testEachVillage('when the Torch counts, a puff is heard for every whole Fire gone, each lower than the last, and none while it fills', (village) => {
+  const j = emptyJourney(village), score = new Score(() => 0.5), cues: Cue[] = [];
+  score.counts = true;
+  j.bearer.x = j.cart.x + 1500;
+  const to = (torch: number): void => { for (let i = 0; i < 100; i++) { j.time += DT; j.bearer.torch += (torch - j.bearer.torch) / (100 - i); cues.push(...score.read(j, [], listenerAt(j.bearer.x)).cues.filter((cue) => cue.sound === 'torchDown')); } };
+  to(3.5);
+  assert.equal(cues.length, 4, 'from 8 to 3.5');
+  cues.slice(1).forEach((cue, i) => assert.ok(cue.pitch < cues[i].pitch));
+  to(7.5);
+  assert.equal(cues.length, 4);
 });
 
 /** When the Torch says something of itself while it goes from one amount of Fire to another, by itself and evenly. */

@@ -253,5 +253,11 @@ if (import.meta.env.DEV) {
   else if (chosen) begin();
   for (let t = Number(options.get('skip') ?? 0); t > 0 && isPlaying(); t -= DT) advance(player ? player(journey) : NO_INPUT);
   if (options.has('skip')) scene.reset(journey);
+  const { CANDIDATES } = await import('../tools/sound/candidates.ts');
+  const fire = CANDIDATES.find(({ sound }) => sound === 'torch')?.among.find(({ name }) => name[0] === options.get('torch')); // #torch=B: one of the versions of the Torch on the sound test page
+  if (fire) {
+    score.counts = !!fire.counts;
+    for (const type of ['pointerdown', 'keydown'] as const) addEventListener(type, () => void speakers.tryOut('torch', fire.takes), { once: true }); // sound starts with that press
+  }
   Object.assign(window, { game: { get journey() { return journey; }, get mode() { return mode; }, scene, speakers, begin } });
 }

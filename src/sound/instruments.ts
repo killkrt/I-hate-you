@@ -21,7 +21,7 @@ interface Kit {
 }
 
 /** A continuous sound once built: where it comes out, and, when it can change, what makes it fuller, thinner or broken; `tryOut` plays it from another recording. */
-interface Voice { out: AudioNode; shape?: (tone: Tone, set: (setting: AudioParam, value: number) => void) => void; tryOut?: (other: AudioBuffer) => void }
+interface Voice { out: AudioNode; shape?: (tone: Tone, set: (setting: AudioParam, value: number) => void) => void; tryOut?: (others: readonly AudioBuffer[]) => void }
 
 /** A short sound: the takes it is played from, one after the other, and how loud they are played. */
 interface ShortRecipe { takes: readonly string[]; loudness: number }
@@ -99,12 +99,21 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
       new URL('./recordings/torch-low-1.wav', import.meta.url).href,
       new URL('./recordings/torch-low-2.wav', import.meta.url).href,
     ],
-    loudness: 1.5,
+    loudness: 1.75,
   },
   // a jet of gas catching
   torchFull: {
     takes: [new URL('./recordings/torch-full-1.wav', import.meta.url).href],
     loudness: 1.5,
+  },
+  // a torch swung by, once
+  torchDown: {
+    takes: [
+      new URL('./recordings/torch-down-1.wav', import.meta.url).href,
+      new URL('./recordings/torch-down-2.wav', import.meta.url).href,
+      new URL('./recordings/torch-down-3.wav', import.meta.url).href,
+    ],
+    loudness: 0.8,
   },
   // slow steps in loose earth
   step: {
@@ -293,9 +302,9 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
 };
 
 /** The recordings played over and over: their end is blended into their start. */
-const LOOPS: Record<'cartFire' | 'torch' | 'wheels' | ShadeKind, string> = {
+const LOOPS: Record<'cartFire' | 'wheels' | ShadeKind, string> & { torch: readonly string[] } = {
   cartFire: new URL('./recordings/cart-fire-loop.wav', import.meta.url).href, // a fire burning, close up
-  torch: new URL('./recordings/torch-loop.wav', import.meta.url).href, // heavy cloth flapping as a torch does, with the crackles of a small fire
+  torch: [new URL('./recordings/torch-loop.wav', import.meta.url).href], // single flaps of heavy cloth, as a torch makes, with a few crackles
   wheels: new URL('./recordings/wheels-loop.wav', import.meta.url).href, // a creaking wooden wagon
   prowler: new URL('./recordings/prowler-loop.wav', import.meta.url).href, // something dragged and sliding
   thief: new URL('./recordings/thief-loop.wav', import.meta.url).href, // quick movement in dry leaves
@@ -332,9 +341,35 @@ const CONTINUOUS: Record<ContinuousSound, (kit: Kit) => Voice> = {
     return { out: gusts, shape };
   },
   // a hearth close by, crackling: deeper with more Load, and duller the farther it is
-  cartFire: (kit) => fire(kit, LOOPS.cartFire, ({ body, near }) => ({ loud: 1.45, deep: 0.9 * body, dullAbove: 500 * 16 ** near })),
-  // a burning rag flapping, and its crackles: duller as it burns down, and then louder, or it would be lost
-  torch: (kit) => fire(kit, LOOPS.torch, ({ body }) => ({ loud: 1.2 + 0.8 * (1 - body), deep: 0.2, dullAbove: 700 * 11 ** body })),
+  cartFire: (kit) => fire(kit, LOOPS.cartFire, ({ body, near }) => ({ loud: 0.41, deep: 0.9 * body, dullAbove: 500 * 16 ** near })),
+  // single flaps or crackles with silence between them, so that how fast they come tells how much Fire is left: played slower, they are lower too.
+  // From more than one recording, the first is always heard and the others join in with more Fire. What it is like below its warning is told by torchLow
+  torch: ({ ctx, replay }) => {
+    const dull = ctx.createBiquadFilter();
+    dull.type = 'lowpass';
+    const join = (source: AudioBufferSourceNode): { source: AudioBufferSourceNode; loud: GainNode } => {
+      const loud = ctx.createGain();
+      source.connect(loud).connect(dull);
+      return { source, loud };
+    };
+    let parts = LOOPS.torch.map((address) => join(replay(address))), told: Tone = SILENT;
+    const shape: Voice['shape'] = (tone, set) => {
+      told = tone;
+      set(dull.frequency, 900 * 8 ** tone.body);
+      parts.forEach(({ source, loud }, i) => {
+        set(source.playbackRate, tone.pace);
+        set(loud.gain, 1.5 * (i ? clamp(tone.body * parts.length - i + 0.5, 0, 1) : 1));
+      });
+    };
+    const atOnce = (setting: AudioParam, value: number): void => { setting.value = value; };
+    shape(SILENT, atOnce);
+    const tryOut = (others: readonly AudioBuffer[]): void => {
+      for (const { loud } of parts) loud.disconnect();
+      parts = others.map((other) => join(loop(ctx, other)));
+      shape(told, atOnce);
+    };
+    return { out: dull, shape, tryOut };
+  },
   // a flame drawn up by a draught: it flutters fast, and rises as the Torch fills
   refill: ({ ctx, hiss }) => {
     const draught = ctx.createBiquadFilter(), low = ctx.createBiquadFilter(), lowLoud = ctx.createGain(), flutter = ctx.createGain(), depth = ctx.createGain(), out = ctx.createGain(), source = loop(ctx, hiss, 1, 2);
@@ -422,7 +457,7 @@ function fire({ ctx, replay }: Kit, recording: string, shapeOf: (tone: Tone) => 
     set(gaspDepth.gain, tone.broken);
   };
   shape(SILENT, (setting, value) => { setting.value = value; });
-  const tryOut = (other: AudioBuffer): void => {
+  const tryOut = ([other]: readonly AudioBuffer[]): void => {
     const pace = source.playbackRate.value;
     source.disconnect();
     source = loop(ctx, other, pace);
@@ -521,7 +556,7 @@ export class Instruments {
   async tryOut(sound: ShortSound | ContinuousSound, addresses: readonly string[]): Promise<void> {
     const takes = await Promise.all(addresses.map((address) => this.read(address)));
     await this.ready; // or the usual ones would take their place again
-    if (sound in this.going) this.going[sound as ContinuousSound].tryOut?.(takes[0]);
+    if (sound in this.going) this.going[sound as ContinuousSound].tryOut?.(takes);
     else this.takes[sound as ShortSound] = takes;
   }
 
@@ -570,7 +605,7 @@ export class Speakers {
 
   /** The recordings are downloaded at once, to be ready by the first press. */
   constructor() {
-    for (const address of [...Object.values(LOOPS), ...Object.values(SHORT).flatMap(({ takes }) => takes)]) download(address).catch(() => { /* asked for again at the first press */ });
+    for (const address of [...Object.values(LOOPS).flat(), ...Object.values(SHORT).flatMap(({ takes }) => takes)]) download(address).catch(() => { /* asked for again at the first press */ });
   }
 
   /** To be called from a press of the player; every press may call it. */

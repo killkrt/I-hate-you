@@ -38,6 +38,8 @@ const words = (name: string): string => name.replace(/[A-Z]/g, (letter) => ` ${l
 
 const isContinuous = (sound: ShortSound | ContinuousSound): sound is ContinuousSound => (CONTINUOUS_SOUNDS as readonly string[]).includes(sound);
 
+const BURNS_FOR = 20; // seconds the Torch takes to burn down here
+
 type Child = Node | string;
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, set: Partial<HTMLElementTagNameMap[K]> = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
   const element = Object.assign(document.createElement(tag), set);
@@ -50,6 +52,7 @@ export function openSoundTest(): void {
   const setting: Setting = usualSetting(), score = new Score(), speakers = new Speakers();
   const on = new Set<ContinuousSound>(); // the continuous sounds switched on
   let waiting: { sound: ShortSound; until: number } | null = null; // a short sound asked for before the browser let any sound start
+  let burning: number | null = null; // when the Torch was last seen burning down, since its button was pressed
   let last: { sound: ShortSound; heard: Heard } | null = null; // the last short sound started, and what the Score said of it
   const chosen = new Map(CANDIDATES.map(({ sound, among }) => [sound, among[0]])); // the recordings each of these sounds is played from
   let pressedAt: number | null = null; // when the page was first pressed
@@ -98,6 +101,9 @@ export function openSoundTest(): void {
   });
   const buttonsOf = (short: boolean): HTMLElement[] => soundButtons.filter(({ sound }) => (sound.lasts !== undefined) === short).map(({ button }) => button);
 
+  const burn = make('button', { type: 'button', textContent: 'Burn the Torch down' });
+  burn.onclick = () => { on.add('torch'); setting.torch = LARGEST.torch; burning = performance.now(); show(); };
+
   const page = make('div', { id: 'sound-test' },
     make('style', {}, STYLE),
     make('header', {}, make('h1', {}, 'Sound test'), state),
@@ -111,6 +117,7 @@ export function openSoundTest(): void {
       slider('Distance', 'distance', 0.05, (distance) => `${distance.toFixed(2)} screens`), // from the centre of the screen
       slider('Load', 'load', 1, (load) => String(load)),
       slider('Fire in the Torch', 'torch', 0.1, (torch) => torch.toFixed(1)),
+      burn,
       slider('Shades of each kind, on each side', 'shades', 1, (shades) => String(shades)),
     ),
     make('section', { className: 'setting' },
@@ -123,7 +130,8 @@ export function openSoundTest(): void {
   );
 
   /** Has a sound played from these recordings from now on, and plays it: once, or until it is switched off. */
-  async function tryOut(sound: ShortSound | ContinuousSound, { takes }: Candidate): Promise<void> {
+  async function tryOut(sound: ShortSound | ContinuousSound, { takes, counts }: Candidate): Promise<void> {
+    if (sound === 'torch') score.counts = !!counts;
     if (isContinuous(sound)) { on.add(sound); show(); }
     await speakers.tryOut(sound, takes);
     if (isContinuous(sound)) return;
@@ -157,9 +165,20 @@ export function openSoundTest(): void {
     told.textContent = lines.length ? lines.join('\n') : 'Nothing yet';
   }
 
+  /** Lets the Torch burn from full to nothing, much faster than in a Journey. */
+  function burnDown(): void {
+    if (burning === null) return;
+    const now = performance.now(), before = Math.ceil(setting.torch);
+    setting.torch = Math.max(0, setting.torch - LARGEST.torch * (now - burning) / 1000 / BURNS_FOR);
+    burning = setting.torch > 0 ? now : null;
+    if (score.counts && Math.ceil(setting.torch) < before) waiting = { sound: 'torchDown', until: now + 1000 };
+    show();
+  }
+
   /** The continuous sounds follow the setting at every frame, as they follow the Journey in the game. */
   function frame(): void {
     requestAnimationFrame(frame);
+    burnDown();
     play();
     speakers.play(hear(score, setting, { on: [...on] }));
     const slow = pressedAt !== null && performance.now() > pressedAt + 1000; // a browser takes a moment to start its sound

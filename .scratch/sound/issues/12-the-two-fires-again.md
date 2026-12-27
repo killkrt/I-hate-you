@@ -29,3 +29,11 @@ The author heard both fires on the sound test page and rejected them:
 - 🔀 The Torch still gets a little louder when it is about to go out, as asked in ticket 05, so that it is not lost.
 - The whole game is half a decibel quieter, to leave room for the crackles without distortion.
 - About 800 KB more to download.
+
+### 2026-12-27 — after a second listen
+
+- The author asked for the Cart's fire to be 10 to 12 dB quieter: it is 11 dB quieter.
+- The Torch still did not tell how much of it is left, and sounded like a hiss in the background. It is not a continuous noise any more: single flaps with silence between them, about three a second when full and one a second, much lower, when nearly out.
+- Three versions on the test page: A flaps (in the game now), B only crackles, dense when full and rare when nearly out, C as A with a puff for every whole Fire gone, each lower than the last, in step with the flames on the screen.
+- Once the author has chosen: remove the other versions, and `counts` and `torchDown` if it is not C.
+- The gasps of a low Torch are 1 dB louder, to stay above the rest in a crowded Night.
