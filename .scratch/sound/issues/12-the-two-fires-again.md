@@ -1,6 +1,6 @@
 # 12 — The two fires, again
 
-Status: ready-for-human
+Status: resolved
 Blocked by: 05
 Spec: `.scratch/sound/spec.md`
 
@@ -18,7 +18,7 @@ The author heard both fires on the sound test page and rejected them:
 - [x] Test: the Torch gets duller all the way as it burns down
 - [x] The measuring command passes, the crowded Nights included
 - [x] The author chooses the Torch on the sound test page: E, a steady flame that crackles, 5 dB quieter
-- [ ] The author chooses the Cart's fire among three versions there
+- [x] The author chooses the Cart's fire among three versions there: A, close up
 
 ## Comments
 
@@ -55,3 +55,7 @@ The author heard both fires on the sound test page and rejected them:
 ### 2026-12-27 — the Torch is chosen
 
 - The author chose E, 5 dB quieter. It is in the game, and the other versions are gone, with `#torch=` that played them in a Journey.
+
+### 2026-12-27 — the Cart's fire is chosen
+
+- The author kept A, already in the game. No sound is left to choose, so the page no longer compares versions.

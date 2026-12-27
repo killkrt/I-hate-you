@@ -20,8 +20,8 @@ interface Kit {
   replay: (address: string, pace?: number, from?: number) => AudioBufferSourceNode; // a recording played over and over at this pace, starting at a share of it, as soon as it is ready
 }
 
-/** A continuous sound once built: where it comes out, and, when it can change, what makes it fuller, thinner or broken; `tryOut` plays it from another recording. */
-interface Voice { out: AudioNode; shape?: (tone: Tone, set: (setting: AudioParam, value: number) => void) => void; tryOut?: (other: AudioBuffer) => void }
+/** A continuous sound once built: where it comes out, and, when it can change, what makes it fuller, thinner or broken. */
+interface Voice { out: AudioNode; shape?: (tone: Tone, set: (setting: AudioParam, value: number) => void) => void }
 
 /** A short sound: the takes it is played from, one after the other, and how loud they are played. */
 interface ShortRecipe { takes: readonly string[]; loudness: number }
@@ -339,13 +339,13 @@ const CONTINUOUS: Record<ContinuousSound, (kit: Kit) => Voice> = {
   torch: (kit) => {
     const { ctx } = kit, into = ctx.createGain(), dull = [ctx.createBiquadFilter(), ctx.createBiquadFilter()]; // two, one after the other, to be clearly heard
     for (const filter of dull) { filter.type = 'lowpass'; filter.Q.value = 0; }
-    into.connect(dull[0]).connect(dull[1]);
+    kit.replay(LOOPS.torch).connect(into).connect(dull[0]).connect(dull[1]);
     const shape: Voice['shape'] = ({ body }, set) => {
       for (const filter of dull) set(filter.frequency, 400 * 25 ** body); // as the ear hears pitch: from 400 Hz to all there is
       set(into.gain, 0.73 + 0.45 * (1 - body)); // what is left has to be heard
     };
     shape(SILENT, (setting, value) => { setting.value = value; });
-    return { out: dull[1], shape, tryOut: recorded(kit, LOOPS.torch, into) };
+    return { out: dull[1], shape };
   },
   // a flame drawn up by a draught: it flutters fast, and rises as the Torch fills
   refill: ({ ctx, hiss }) => {
@@ -411,23 +411,12 @@ function shades({ ctx, replay }: Kit, kind: ShadeKind, from: number): Voice {
   return { out: far, shape };
 }
 
-/** Plays a recording over and over into a node, and returns the way to play another in its place. */
-function recorded({ ctx, replay }: Kit, address: string, into: AudioNode): (other: AudioBuffer) => void {
-  let source = replay(address);
-  source.connect(into);
-  return (other) => {
-    source.disconnect();
-    source = loop(ctx, other);
-    source.connect(into);
-  };
-}
-
 /** A fire recorded with its crackles, played over and over. A broken one goes out for a moment and catches again, as slowly as it burns. */
 function fire(kit: Kit, recording: string, shapeOf: (tone: Tone) => { loud: number; deep: number; dullAbove: number }): Voice {
   const { ctx } = kit, flames = ctx.createGain(), dull = ctx.createBiquadFilter(), low = ctx.createBiquadFilter(), roar = ctx.createGain(), gasps = ctx.createGain(), gaspDepth = ctx.createGain();
   dull.type = low.type = 'lowpass';
   low.frequency.value = 260;
-  flames.connect(dull).connect(gasps);
+  kit.replay(recording).connect(flames).connect(dull).connect(gasps);
   flames.connect(low).connect(roar).connect(gasps);
   // what is broken away from a steady fire is given back only in gasps
   const gasping = loop(ctx, wander(ctx, 9, 0.8, 4, (height) => clamp((height + 0.1) * 5, 0, 1)));
@@ -442,7 +431,7 @@ function fire(kit: Kit, recording: string, shapeOf: (tone: Tone) => { loud: numb
     set(gaspDepth.gain, tone.broken);
   };
   shape(SILENT, (setting, value) => { setting.value = value; });
-  return { out: gasps, shape, tryOut: recorded(kit, recording, flames) };
+  return { out: gasps, shape };
 }
 
 const files = new Map<string, Promise<ArrayBuffer>>(); // every recording asked for, by address: downloaded once
@@ -467,7 +456,7 @@ export class Instruments {
   readonly ready: Promise<void>;
   private readonly ctx: BaseAudioContext;
   private readonly out: GainNode;
-  private readonly going = {} as Record<ContinuousSound, { fader: GainNode; place?: StereoPannerNode; shape: Voice['shape']; tryOut: Voice['tryOut']; told: Tone }>; // the continuous sounds, and what each was last told
+  private readonly going = {} as Record<ContinuousSound, { fader: GainNode; place?: StereoPannerNode; shape: Voice['shape']; told: Tone }>; // the continuous sounds, and what each was last told
   private readonly takes = {} as Record<ShortSound, AudioBuffer[]>; // the recordings that are ready
   private readonly played = {} as Record<ShortSound, number>; // how many times each short sound was played
   private readonly sounding = new Map<Cue, { source: AudioBufferSourceNode; loud: GainNode }>(); // the short sounds still being heard
@@ -494,11 +483,11 @@ export class Instruments {
     };
     const kit: Kit = { ctx, air: noiseOf(ctx, 2, 5), hiss: noiseOf(ctx, 1, 7), replay };
     for (const name of CONTINUOUS_SOUNDS) {
-      const fader = ctx.createGain(), place = ctx.createStereoPanner?.(), { out, shape, tryOut } = CONTINUOUS[name](kit); // where it cannot be placed, everything comes from the middle
+      const fader = ctx.createGain(), place = ctx.createStereoPanner?.(), { out, shape } = CONTINUOUS[name](kit); // where it cannot be placed, everything comes from the middle
       fader.gain.value = 0;
       out.connect(fader);
       (place ? fader.connect(place) : fader).connect(this.ranks[rankOf(name)].all);
-      this.going[name] = { fader, place, shape, tryOut, told: SILENT };
+      this.going[name] = { fader, place, shape, told: SILENT };
     }
     this.ready = Promise.all([...loops, ...SHORT_SOUNDS.map(async (name) => {
       this.takes[name] = [];
@@ -529,14 +518,6 @@ export class Instruments {
     }
     for (const cue of heard.dropped) this.stop(cue, now);
     for (const cue of heard.cues) this.start(cue, now);
-  }
-
-  /** Plays a short sound, or a fire, from other recordings from now on: for the sound test page, to compare them. */
-  async tryOut(sound: ShortSound | ContinuousSound, addresses: readonly string[]): Promise<void> {
-    const takes = await Promise.all(addresses.map((address) => this.read(address)));
-    await this.ready; // or the usual ones would take their place again
-    if (sound in this.going) this.going[sound as ContinuousSound].tryOut?.(takes[0]);
-    else this.takes[sound as ShortSound] = takes;
   }
 
   /** Ends the short sounds still being heard. */
@@ -608,9 +589,6 @@ export class Speakers {
     if (!this.running) return;
     try { this.instruments!.play(heard); } catch (error) { this.giveUp(error); }
   }
-
-  /** As for the Instruments: once sound has started. */
-  async tryOut(sound: ShortSound | ContinuousSound, addresses: readonly string[]): Promise<void> { await this.instruments?.tryOut(sound, addresses); }
 
   /** For when the Journey stops being heard: a short sound of its own would otherwise go on to its end. */
   cut(): void {

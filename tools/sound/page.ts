@@ -1,8 +1,7 @@
 import { VILLAGE_IDS } from '../../src/sim/campaign.ts';
 import { VILLAGES } from '../../src/sim/villages.ts';
 import { Speakers } from '../../src/sound/instruments.ts';
-import { CONTINUOUS_SOUNDS, Score, silence, type ContinuousSound, type Heard, type ShortSound } from '../../src/sound/score.ts';
-import { CANDIDATES, type Candidate } from './candidates.ts';
+import { Score, silence, type ContinuousSound, type Heard, type ShortSound } from '../../src/sound/score.ts';
 import { hear, LARGEST, SOUNDS, usualSetting, type Setting } from './stage.ts';
 
 // The sound test page: every sound of the game with a button, and controls for what
@@ -29,14 +28,11 @@ const STYLE = `
 #sound-test label { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; align-items: baseline; }
 #sound-test label input { grid-column: 1 / -1; width: 100%; height: 40px; margin: 0; accent-color: var(--fire); }
 #sound-test output { color: var(--fire); }
-#sound-test .source { margin: 4px 0 0; color: var(--dim); font-size: 15px; overflow-wrap: anywhere; }
 #sound-test .heard { margin: 0; white-space: pre-wrap; }
 `;
 
 /** A name as the Score writes it, in words: throwLands becomes Throw lands. */
 const words = (name: string): string => name.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`).replace(/^./, (letter) => letter.toUpperCase());
-
-const isContinuous = (sound: ShortSound | ContinuousSound): sound is ContinuousSound => (CONTINUOUS_SOUNDS as readonly string[]).includes(sound);
 
 const BURNS_FOR = 20; // seconds the Torch takes to burn down here
 
@@ -54,7 +50,6 @@ export function openSoundTest(): void {
   let waiting: { sound: ShortSound; until: number } | null = null; // a short sound asked for before the browser let any sound start
   let burning: number | null = null; // when the Torch was last seen burning down, since its button was pressed
   let last: { sound: ShortSound; heard: Heard } | null = null; // the last short sound started, and what the Score said of it
-  const chosen = new Map(CANDIDATES.map(({ sound, among }) => [sound, among[0]])); // the recordings each of these sounds is played from
   let pressedAt: number | null = null; // when the page was first pressed
 
   const state = make('p', { className: 'state', role: 'status' }), told = make('p', { className: 'heard' });
@@ -69,13 +64,6 @@ export function openSoundTest(): void {
       return button;
     });
     return [make('h2', {}, title), make('div', { className: 'row' }, ...buttons)];
-  }
-
-  /** The recordings a sound can be played from: choosing one plays it. */
-  function compare(sound: ShortSound | ContinuousSound, among: readonly Candidate[]): Child[] {
-    const source = make('p', { className: 'source' }), now = (): Candidate => chosen.get(sound)!;
-    refresh.push(() => { source.textContent = `From ${now().source}`; });
-    return [...choice(`${words(sound)}: choose one and hear it`, among, ({ name }) => name, now, (candidate) => { chosen.set(sound, candidate); void tryOut(sound, candidate); }), source];
   }
 
   /** A slider for a number of the setting, with what it stands for beside it. */
@@ -111,7 +99,6 @@ export function openSoundTest(): void {
       make('h2', {}, 'Short: play once'), make('div', { className: 'row' }, ...buttonsOf(true)),
       make('h2', {}, 'Continuous: on or off'), make('div', { className: 'row' }, ...buttonsOf(false)),
     ),
-    make('section', { className: 'sounds' }, ...CANDIDATES.flatMap(({ sound, among }) => compare(sound, among))),
     make('section', { className: 'setting' },
       ...choice('Side', [-1, 1] as const, (side) => (side < 0 ? 'Left' : 'Right'), () => setting.side, (side) => { setting.side = side; }),
       slider('Distance', 'distance', 0.05, (distance) => `${distance.toFixed(2)} screens`), // from the centre of the screen
@@ -128,15 +115,6 @@ export function openSoundTest(): void {
       make('h2', {}, 'The Score says'), told,
     ),
   );
-
-  /** Has a sound played from these recordings from now on, and plays it: once, or until it is switched off. */
-  async function tryOut(sound: ShortSound | ContinuousSound, { takes }: Candidate): Promise<void> {
-    if (isContinuous(sound)) { on.add(sound); show(); }
-    await speakers.tryOut(sound, takes);
-    if (isContinuous(sound)) return;
-    waiting = { sound, until: performance.now() + 1000 };
-    play();
-  }
 
   /** Starts the short sound that is waiting, as soon as the browser lets sound start; one asked for too long ago is dropped. */
   function play(): void {

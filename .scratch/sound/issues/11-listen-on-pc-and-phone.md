@@ -16,7 +16,7 @@ A generated sound that is rejected and cannot be fixed becomes a recording: a ne
 - [ ] Ashford and Hollowmere were played with sound, on a PC with headphones and on a real phone
 - [ ] The Load can be guessed from the Cart's fire, and a Torch about to go out is noticed by ear
 - [ ] The kinds of Shades can be told apart by ear, and the side of an attack is heard with headphones
-- [ ] The crow recording is chosen among the candidates
+- [x] The crow recording is chosen among the candidates: A, one crow, already in the game
 - [ ] On the phone: sound starts at the first touch, the silent switch silences the game, and nothing is missed with sound off
 - [ ] The game stays smooth on the phone in the most crowded Night, with sound on
 - [ ] Problems found are written as new tickets
