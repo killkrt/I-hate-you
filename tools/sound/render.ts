@@ -3,9 +3,9 @@ import { DT } from '../../src/sim/config.ts';
 import { randomFrom } from '../../src/sim/math.ts';
 import { Instruments, UNBENT } from '../../src/sound/instruments.ts';
 import { lastsFor, silence, SILENT, type ContinuousSound, type Heard, type ShortSound } from '../../src/sound/score.ts';
-import { judge, judgeCrowd, notMade, secondsToMake, type Recording, type Verdict } from './measures.ts';
+import { judge, judgeCrowd, judgeMusic, notMade, secondsToMake, type Recording, type Verdict } from './measures.ts';
 import { mostCrowded, MUST_BE_HEARD } from './night.ts';
-import { toMeasure } from './stage.ts';
+import { musicMoments, toMeasure } from './stage.ts';
 
 // Runs in the windowless Chrome of the measuring command (tools/sound/measure.ts):
 // every sound is made by the game's own Instruments on a context that only
@@ -26,6 +26,13 @@ export async function measureEverySound(): Promise<Verdict[]> {
   }
   return verdicts;
 }
+
+/** The Music alone, at each of its moments. */
+export async function measureMusic(): Promise<Verdict[]> {
+  const moments = musicMoments(), made = new Map(await Promise.all(moments.map(async ({ name, heard }) => [name, await make(Array<Heard>(Math.round(MUSIC_LASTS / DT)).fill(heard), MUSIC_LASTS)] as const)));
+  return moments.map(({ name, louderThan, muffled }) => judgeMusic(name, made.get(name)!, { calmer: louderThan === undefined ? undefined : made.get(louderThan), muffled }));
+}
+const MUSIC_LASTS = 12; // seconds of it: more than a phrase, so that it is heard changing chord
 
 /** What must be heard in the most crowded Night of each Village: one verdict for each sound there. */
 export async function measureCrowdedNights(): Promise<Verdict[]> {

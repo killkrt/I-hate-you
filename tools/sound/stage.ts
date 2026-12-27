@@ -5,7 +5,7 @@ import { createJourney } from '../../src/sim/journey.ts';
 import { spawnShade } from '../../src/sim/shades.ts';
 import type { GameEvent, Journey, ShadeKind, Side } from '../../src/sim/types.ts';
 import { VILLAGES } from '../../src/sim/villages.ts';
-import { CONTINUOUS_SOUNDS, lastsFor, Score, SHORT_SOUNDS, silence, WITHOUT_EVENT, type ContinuousSound, type Cue, type Heard, type Listener, type ShortSound } from '../../src/sound/score.ts';
+import { CONTINUOUS_SOUNDS, lastsFor, NO_MUSIC, Score, SHORT_SOUNDS, silence, WITHOUT_EVENT, type ContinuousSound, type Cue, type Heard, type Listener, type ShortSound } from '../../src/sound/score.ts';
 
 // The stage of the sound test: a Journey set as the author asks, and read by the
 // Score like any other. Nothing here decides what is heard: the sound test page and
@@ -25,22 +25,24 @@ export const SOUNDS: readonly Sound[] = [...SHORT_SOUNDS.map((name) => ({ name, 
 export interface Setting {
   village: VillageId;
   night: boolean;
+  clock?: number; // seconds into the Day or the Night: half way through, unless it is set
   load: number;
   torch: number; // Fire in the Torch
   side: Side; // of the screen, where what is heard happens
   stoked: boolean;
+  defence: number; // the share of the Defence that is left, from 0 to 1: it counts at Night only
   shades: number; // how many of each kind there are, on each side of the screen
   outcome: Journey['outcome'];
   distance: number; // how far from the centre of the screen that is, in screens: 0.5 is the edge
 }
 
 /** The most each of them can be set to on the sound test page. */
-export const LARGEST = { load: CFG.HEAVY_AT, torch: CFG.TORCH_MAX, shades: 12, distance: 2 };
+export const LARGEST = { load: CFG.HEAVY_AT, torch: CFG.TORCH_MAX, defence: 1, shades: 12, distance: 2 };
 
 /** The start of a Journey, heard from where it happens. */
 export function usualSetting(village: VillageId = 'ashford'): Setting {
   const { load, bearer } = createJourney(1, VILLAGES[village]);
-  return { village, night: false, load, torch: bearer.torch, stoked: false, shades: 1, outcome: 'travelling', side: 1, distance: 0 };
+  return { village, night: false, load, torch: bearer.torch, stoked: false, defence: 1, shades: 1, outcome: 'travelling', side: 1, distance: 0 };
 }
 
 /** The Journey the Score is shown, where it is heard from and where what is heard happens: the Bearer at the centre of the screen, the Cart and a Follower at that place, and Shades as far from the centre, on both sides. */
@@ -55,7 +57,7 @@ function stage(setting: Setting): { journey: Journey; listener: Listener; there:
   journey.load = setting.outcome === 'lost' ? 0 : setting.load; // that is what losing means
   journey.bearer.torch = setting.torch;
   journey.phase = setting.night ? 'night' : 'day';
-  journey.clock = (setting.night ? CFG.NIGHT : CFG.DAY) / 2; // far from dusk and dawn
+  journey.clock = setting.clock ?? (setting.night ? CFG.NIGHT : CFG.DAY) / 2; // far from dusk and dawn
   return { journey, listener: { x: journey.bearer.x, width: SCREEN }, there };
 }
 
@@ -100,16 +102,20 @@ export const EVENTS: readonly GameEvent[] = [
   { type: 'camp', made: false },
 ];
 
-/** What the Score says is heard when one short sound starts, over the continuous sounds that are switched on. */
-export function hear(score: Score, setting: Setting, play: { start?: ShortSound; on?: readonly ContinuousSound[] }): Heard {
+/** What the Score says is heard when one short sound starts, over the continuous sounds and the Music, if they are switched on. */
+export function hear(score: Score, setting: Setting, play: { start?: ShortSound; on?: readonly ContinuousSound[]; music?: boolean }): Heard {
   const { journey, listener, there } = stage(setting);
   const byItself = WITHOUT_EVENT.find((sound) => sound === play.start); // no event starts it: it is asked for
   const events = play.start && !byItself ? eventsThatStart(play.start, score, journey).map((event) => ('x' in event ? { ...event, x: there } : event)) : [];
+  if (setting.defence < 1) { // the Score has to see it whole before it gives way
+    score.read(journey, [], listener);
+    for (const follower of journey.followers) follower.hp *= setting.defence;
+  }
   const heard = score.read(journey, events, listener);
   const cues: Cue[] = byItself ? score.withoutEvent(byItself, journey, there, listener) : heard.cues.filter((cue) => cue.sound === play.start);
   const tones = { ...heard.tones };
   for (const sound of CONTINUOUS_SOUNDS) if (!play.on?.includes(sound)) tones[sound] = silence().tones[sound];
-  return { ...silence(), cues, tones }; // nothing is turned down: each sound is judged at its own level
+  return { ...silence(), cues, tones, music: play.music ? heard.music : NO_MUSIC }; // nothing is turned down: each sound is judged at its own level
 }
 
 /** The Score is asked which event starts a sound: one event at a time, each in a Journey of its own, heard from where it happens. */
@@ -141,4 +147,26 @@ export function toMeasure(): Measured[] {
     if (sound.name.endsWith('Right')) return { ...sound, centre, elsewhere, right };
     return { ...sound, centre, elsewhere, ...(same(left, right) ? {} : { left, right }), ...(same(small, large) ? {} : { small, large }) };
   });
+}
+
+/** A moment of a Journey at which the Music is measured. */
+export interface MusicMoment { name: string; heard: Heard; louderThan?: string; muffled?: boolean }
+
+/** The moments the author chose the Music on, and what must be true of it there. */
+export function musicMoments(): MusicMoment[] {
+  const score = new Score(() => 0.5), quiet = 'Music, quiet Day';
+  const at = (name: string, setting: Partial<Setting>, must: Pick<MusicMoment, 'louderThan' | 'muffled'> = {}): MusicMoment =>
+    ({ name, heard: hear(score, { ...usualSetting(), shades: 0, ...setting }, { music: true }), ...must });
+  const battle = { night: true, shades: 2, distance: 0.45 }; // as strong as 14 Prowlers beside the Bearer
+  return [
+    at(quiet, { load: 19 }),
+    at('Music, rich Day', { load: LARGEST.load }),
+    at('Music, nightfall', { night: true, clock: 6, load: 25 }),
+    at('Music, first Shades', { night: true, clock: 20, shades: 1, distance: 1.05, torch: 7, load: 25 }),
+    at('Music, holding', { ...battle, torch: 6, load: 25, defence: 0.95 }, { louderThan: quiet }),
+    at('Music, breaking', { ...battle, torch: 5, load: 14, defence: 0.15 }, { louderThan: quiet }),
+    at('Music, Torch low', { ...battle, torch: 0.6, load: 14, defence: 0.5 }, { muffled: true }),
+    at('Music, last Fire', { night: true, clock: 75, shades: 1, distance: 0.75, torch: 3, load: 2, defence: 0.2 }),
+    at('Music, dawn', { night: true, clock: 99, torch: 5, load: 12, defence: 0.5 }),
+  ];
 }

@@ -78,9 +78,9 @@ test('what the player does on a screen is answered from the centre, each thing w
   }
 });
 
-test('with sound off, screens are silent', () => {
+test('with sounds and Music off, screens are silent', () => {
   const score = new Score();
-  score.on.sounds = false;
+  Object.assign(score.on, { sounds: false, music: false });
   assert.deepEqual(score.onScreen(emptyJourney(VILLAGES.ashford)), silence());
   for (const sound of SCREEN_SOUNDS) assert.deepEqual(score.answer(sound), []);
 });
@@ -605,8 +605,9 @@ testEachVillage('each rank is turned down by the ranks above it and by none belo
   for (const above of [1, 2, 3, 4] as const) {
     const [{ shares }] = readOn(new Score(), j, DT, [one[above]]);
     for (const rank of RANKS) assert.equal(shares[rank] < 1, rank > above, `rank ${rank} while rank ${above} plays`);
+    assert.equal(shares.music < 1, above <= 2, `the Music while rank ${above} plays`);
   }
-  assert.deepEqual(readOn(new Score(), j, DT)[0].shares, { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 }, 'alone, nothing is turned down');
+  assert.deepEqual(readOn(new Score(), j, DT)[0].shares, { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, music: 1 }, 'alone, nothing is turned down');
   spawnShade(j, 'brute', x + 20);
   const [{ shares }] = readOn(new Score(), j, DT);
   for (const rank of RANKS) assert.equal(shares[rank] < 1, rank > 3, `rank ${rank} while a Shade moves near`);
@@ -640,7 +641,7 @@ testEachVillage('beyond the limit of short sounds at once, the least important a
 });
 
 testEachVillage('nothing is still turned down after a pause, in another Journey, or once the Journey has ended', (village) => {
-  const theft = (j: Journey): GameEvent[] => [{ type: 'steal', x: j.cart.x, fire: 1 }], full = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 };
+  const theft = (j: Journey): GameEvent[] => [{ type: 'steal', x: j.cart.x, fire: 1 }], full = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, music: 1 };
   const j = emptyJourney(village), score = new Score();
   readOn(score, j, DT, theft(j));
   assert.deepEqual(score.onScreen(j).shares, full);

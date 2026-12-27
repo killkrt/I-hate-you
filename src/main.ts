@@ -34,6 +34,7 @@ let village: VillageId = interrupted ? villageIdOf(interrupted.village) : 'ashfo
 let journey: Journey = interrupted ?? createJourney(newSeed(), VILLAGES[village]);
 let ahead: Forecast = forecast(journey);
 let mode: 'title' | 'campaign' | 'playing' | 'paused' | 'ending' | 'over' = 'title';
+const ENDING = { arrived: 4.5, lost: 2 }; // seconds an ending is played out before its screen
 let endingTime = 0;
 let player: ((j: Journey) => Input) | null = null; // a scripted player, during development only
 let trial: ImprovementId[] | null = null; // Improvements to try without buying them, during development only
@@ -198,18 +199,19 @@ function advance(input: Input): void {
       recordJourney(campaign, village, journey);
       save.store(campaign);
     }
-    endingTime = journey.outcome === 'arrived' ? 4.5 : 2;
+    endingTime = ENDING[journey.outcome];
     showControls();
   }
 }
 
 let journeyHeard = false; // whether the Journey was being heard the last time
-/** Sound reads the Journey as drawing does, and never changes it. Screens, the pause included, have only its wind and what answers the player, and its Music where the player chooses how loud it is; a hidden page is silent. */
+/** Sound reads the Journey as drawing does, and never changes it. Screens, the pause included, have only its wind, a distant Music and what answers the player, and its own Music where the player chooses how loud it is; a hidden page is silent. */
 function listen(events: readonly GameEvent[] = []): void {
   const { hidden } = document, playedOut = mode === 'playing' || mode === 'ending';
   if (hidden || (journeyHeard && !playedOut)) speakers.cut();
   journeyHeard = playedOut;
-  const heard = hidden ? silence() : playedOut ? score.read(journey, events, scene.listener) : score.onScreen(journey, screens.tuning ? scene.listener : undefined);
+  const ended = mode === 'ending' && journey.outcome !== 'travelling' ? 1 - Math.max(0, endingTime) / ENDING[journey.outcome] : 0;
+  const heard = hidden ? silence() : playedOut ? score.read(journey, events, scene.listener, ended) : score.onScreen(journey, screens.tuning ? scene.listener : undefined);
   const answered = answers.splice(0).flatMap((sound) => score.answer(sound)); // in a Journey too: the press that starts it is heard
   if (!hidden) heard.cues.push(...answered);
   speakers.play(heard);

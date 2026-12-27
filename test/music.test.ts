@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CFG } from '../src/sim/config.ts';
 import { LOW_TORCH } from '../src/sim/fire.ts';
+import { addFollower } from '../src/sim/followers.ts';
 import { spawnShade } from '../src/sim/shades.ts';
 import type { GameEvent, Journey } from '../src/sim/types.ts';
 import type { Village } from '../src/sim/villages.ts';
@@ -97,13 +98,111 @@ testEachVillage('more Load is never colder', (village) => {
   }
 });
 
-testEachVillage('there is Music only while the Journey goes on, and on no screen but the one where its volume is chosen', (village) => {
+/** How far the drums have fallen apart, as one Score says while it follows a Night. */
+function following(j: Journey): () => number {
+  const score = new Score();
+  return () => score.read(j, [], { x: j.bearer.x, width: SCREEN }).music.crumble;
+}
+const barricade = (j: Journey): number => j.barricades.push({ side: 1, x: j.cart.x + CFG.BARRICADE.distance, hp: CFG.BARRICADE.hp });
+
+testEachVillage('the drums fall apart as Followers and barricades give way, and do not recover when the dead are removed', (village) => {
+  const j = midnight(village), crumble = following(j);
+  j.followers = [];
+  assert.equal(crumble(), 0, 'nobody, and nothing to lose');
+  addFollower(j, 'guard');
+  addFollower(j, 'slinger');
+  barricade(j);
+  assert.equal(crumble(), 0, 'whole');
+  let before = 0;
+  const worse = (what: string): void => { const now = crumble(); assert.ok(now > before && now <= 1, `${what}: ${before} to ${now}`); before = now; };
+  j.followers[0].hp /= 2;
+  worse('a Follower is hurt');
+  j.followers[0].hp = -5;
+  worse('a Follower dies');
+  j.followers.shift();
+  assert.equal(crumble(), before, 'the dead one is removed');
+  j.barricades = [];
+  worse('a barricade breaks');
+  j.followers = [];
+  worse('the last Follower dies');
+  assert.equal(before, 1, 'all lost');
+  assert.equal(crumble(), 1, 'and it stays so');
+});
+
+testEachVillage('hiring, building and repairing make the drums more solid', (village) => {
+  const j = midnight(village), crumble = following(j);
+  j.followers = [];
+  addFollower(j, 'guard');
+  barricade(j);
+  crumble();
+  j.followers = [];
+  j.barricades[0].hp = 10;
+  let before = crumble();
+  for (const [what, act] of [['repairing', () => { j.barricades[0].hp = CFG.BARRICADE.hp; }], ['hiring', () => addFollower(j, 'slinger')], ['building', () => barricade(j)]] as const) {
+    act();
+    const now = crumble();
+    assert.ok(now < before, `${what}: ${before} to ${now}`);
+    before = now;
+  }
+});
+
+testEachVillage('by Day the drums are solid, and every Night and every Journey starts anew', (village) => {
+  const j = midnight(village), score = new Score(), crumble = (of: Journey): number => score.read(of, [], { x: of.bearer.x, width: SCREEN }).music.crumble;
+  j.followers = [];
+  addFollower(j, 'guard');
+  addFollower(j, 'guard');
+  crumble(j);
+  j.followers.pop();
+  assert.ok(crumble(j) > 0);
+  const other = midnight(village);
+  other.followers = [];
+  addFollower(other, 'guard');
+  assert.equal(crumble(other), 0, 'another Journey');
+  j.phase = 'day';
+  assert.equal(crumble(j), 0, 'Day');
+  j.phase = 'night';
+  assert.equal(crumble(j), 0, 'the next Night');
+});
+
+testEachVillage('what is lost with the Music off is heard when it is turned on', (village) => {
+  const j = midnight(village), score = new Score(), crumble = (): number => score.read(j, [], { x: j.bearer.x, width: SCREEN }).music.crumble;
+  j.followers = [];
+  addFollower(j, 'guard');
+  score.on.music = false;
+  crumble();
+  j.followers = [];
+  crumble();
+  score.on.music = true;
+  assert.equal(crumble(), 1);
+});
+
+testEachVillage('every screen has the Music quiet, far and without drums, but the one where its volume is chosen has that of the Journey', (village) => {
   const j = midnight(village), score = new Score(), listener = { x: j.bearer.x, width: SCREEN };
+  spawnShade(j, 'brute', j.bearer.x + 20);
   const { music } = score.read(j, [], listener);
-  assert.ok(music.level > 0);
-  assert.deepEqual(score.onScreen(j).music, NO_MUSIC);
+  for (const behind of [j, midday(village), { ...j, outcome: 'arrived' as const }, { ...j, outcome: 'lost' as const, load: 0 }]) {
+    const { level, beat, threat, muffle, warmth } = score.onScreen(behind).music;
+    assert.ok(level > 0 && level < music.level && muffle > 0 && warmth > 0);
+    assert.deepEqual([beat, threat], [0, 0]);
+  }
   assert.deepEqual(score.onScreen(j, listener).music, music);
-  for (const outcome of ['arrived', 'lost'] as const) assert.deepEqual(score.read({ ...j, outcome }, [], listener).music, NO_MUSIC);
+  score.on.music = false;
+  assert.deepEqual(score.onScreen(j).music, NO_MUSIC);
+});
+
+testEachVillage('an ending has no beat: on arrival the Music opens, then fades; when the Fire is lost it sinks; both are gone in time', (village) => {
+  const j = midnight(village), score = new Score(), moments = Array.from({ length: 21 }, (_, i) => i / 20);
+  const during = (outcome: 'arrived' | 'lost'): Mood[] => moments.map((ended) => score.read({ ...j, outcome }, [], { x: j.bearer.x, width: SCREEN }, ended).music);
+  const arrived = during('arrived'), lost = during('lost');
+  for (const moods of [arrived, lost]) {
+    assert.ok(moods.every(({ beat }) => beat === 0));
+    assert.equal(moods[0].level, 1, 'it does not stop short');
+    moods.slice(1).forEach(({ level }, i) => assert.ok(level <= moods[i].level));
+    assert.equal(moods.at(-1)!.level, 0);
+  }
+  assert.ok(arrived.every(({ warmth, muffle }) => warmth === 1 && muffle === 0));
+  assert.equal(arrived[5].level, 1, 'it opens before it fades');
+  assert.ok(lost[10].muffle === 1 && lost[5].level < 1);
 });
 
 testEachVillage('Music off silences only the Music, sounds off only the sounds', (village) => {
@@ -124,6 +223,7 @@ test('what the Music is made of is made whole: no silence, no gap in the numbers
   const matter = makeMatter(8000); // fewer samples than in the game, to be quick
   const loudest = (samples: Float32Array): number => samples.reduce((most, sample) => Math.max(most, Math.abs(sample)), 0);
   for (const blow of BLOWS) for (const take of matter.blows[blow]) assert.ok(Math.abs(loudest(take) - 0.95) < 0.05, blow);
+  for (const blow of BLOWS) for (const take of matter.broken[blow]) assert.ok(take.every(Number.isFinite) && loudest(take) > 0.1 && loudest(take) <= 1, `${blow}, broken`);
   for (const part of ['cloud', 'dust', 'hall'] as const) {
     assert.equal(matter[part].length, 2, part);
     for (const side of matter[part]) assert.ok(side.every(Number.isFinite) && loudest(side) > 0.01, part);
