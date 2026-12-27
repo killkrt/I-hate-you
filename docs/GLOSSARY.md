@@ -150,3 +150,13 @@ _Avoid_: Upgrade, perk, unlock
 **Campaign**:
 The linear chain of Villages to relight, one Journey each.
 _Avoid_: World map, story mode
+
+### The sound
+
+**Score**:
+The part of the game that decides what should be heard at each moment of a Journey, as a musical score tells players what to play. It is never a count of points: that is Delivered Fire.
+_Avoid_: Mixer, soundtrack, audio engine
+
+**Instruments**:
+The part of the game that makes the sounds the Score asks for. It knows how each sound is made and nothing of the rules.
+_Avoid_: Synth, player, audio engine
