@@ -10,7 +10,7 @@ import type { GameEvent, Input, Journey, ShadeKind, Side } from '../src/sim/type
 import { VILLAGES, type Village } from '../src/sim/villages.ts';
 import { Speakers } from '../src/sound/instruments.ts';
 import { soundOf } from '../src/sound/places.ts';
-import { CONTINUOUS_SOUNDS, Score, SHORT_SOUNDS, SILENT_EVENTS, silence, WITHOUT_EVENT, type Cue, type Heard, type Listener, type Tone } from '../src/sound/score.ts';
+import { CONTINUOUS_SOUNDS, Score, SHORT_SOUNDS, SILENT_EVENTS, silence, WITHOUT_EVENT, type ChanceSound, type Cue, type Heard, type Listener, type Tone } from '../src/sound/score.ts';
 import { createBot, STYLES } from '../tools/bot.ts';
 import { EVENTS, EVERY_EVENT } from '../tools/sound/stage.ts';
 import { emptyJourney, FakeShelf, has, hold, testEachVillage } from './helpers.ts';
@@ -188,16 +188,16 @@ test('every Village has sound settings of its own', () => {
   for (const part of ['day', 'night', 'byChance'] as const) assert.notDeepEqual(a[part], h[part], part);
 });
 
-/** When the trees creak during this many seconds of a Journey in which nothing happens, and how. */
-function creaks(village: Village, seconds: number, score = new Score()): Array<Cue & { at: number }> {
-  const j = emptyJourney(village), found: Array<Cue & { at: number }> = [];
-  for (j.time = DT; j.time < seconds; j.time += DT) for (const cue of score.read(j, [], listenerAt(0)).cues) found.push({ ...cue, at: j.time });
+/** When this sound is heard during this many seconds of a Journey in which nothing happens, and how. */
+function byItself(sound: ChanceSound, village: Village, seconds: number, phase: Journey['phase'] = 'day'): Array<Cue & { at: number }> {
+  const score = new Score(), j = { ...emptyJourney(village), phase }, found: Array<Cue & { at: number }> = [];
+  for (j.time = DT; j.time < seconds; j.time += DT) for (const cue of score.read(j, [], listenerAt(0)).cues) if (cue.sound === sound) found.push({ ...cue, at: j.time });
   return found;
 }
 
-testEachVillage('dead trees creak now and then, from both sides, never at regular intervals', (village) => {
-  const heard = creaks(village, 3600), { every } = soundOf(village).byChance.creak;
-  assert.ok(heard.every((cue) => cue.sound === 'creak' && cue.loudness > 0.3), 'near enough to be noticed');
+for (const [sound, rule] of [['creak', 'dead trees creak'], ['crow', 'crows are heard by Day']] as const) testEachVillage(`${rule} now and then, from both sides, never at regular intervals`, (village) => {
+  const heard = byItself(sound, village, 3600), { every } = soundOf(village).byChance[sound];
+  assert.ok(heard.every((cue) => cue.loudness > 0.2), 'near enough to be noticed');
   assert.ok(heard.every((cue) => Math.abs(cue.side) > 0.5), 'never from the middle, where the Cart usually is');
   assert.ok(heard.length > 0.7 * 3600 / every && heard.length < 1.4 * 3600 / every, `${heard.length} in an hour`);
   const waits = heard.slice(1).map((cue, i) => cue.at - heard[i].at);
@@ -206,10 +206,33 @@ testEachVillage('dead trees creak now and then, from both sides, never at regula
   const close = waits.slice(1).filter((wait, i) => Math.abs(wait - waits[i]) < every / 50).length;
   assert.ok(close < waits.length / 5, 'one wait says nothing of the next');
   assert.ok(heard.some((cue) => cue.side < 0) && heard.some((cue) => cue.side > 0));
-  assert.notDeepEqual(creaks(village, 600).map((cue) => cue.at), creaks(village, 600).map((cue) => cue.at), 'nor are two Journeys alike');
+  assert.ok(new Set(heard.map((cue) => cue.loudness)).size > 5 && new Set(heard.map((cue) => cue.pitch)).size > 5, 'from changing distances, and never quite the same');
+  assert.notDeepEqual(byItself(sound, village, 600).map((cue) => cue.at), byItself(sound, village, 600).map((cue) => cue.at), 'nor are two Journeys alike');
 });
 
-testEachVillage('no tree creaks while the Journey stands still, or because another one is read', (village) => {
+testEachVillage('no crow is heard at Night, while the trees still creak', (village) => {
+  assert.deepEqual(byItself('crow', village, 3600, 'night'), []);
+  assert.ok(byItself('creak', village, 3600, 'night').length > 0);
+});
+
+testEachVillage('crows fall silent at nightfall and come back with the Day, and are rarer than the creaking trees', (village) => {
+  const crows = { day: 0, night: 0 };
+  for (let i = 0; i < 10; i++) { // two Days and the Night between them, ten times: chance alone could keep one Day silent
+    const score = new Score(), j = emptyJourney(village);
+    for (const phase of ['day', 'night', 'day'] as const) {
+      j.phase = phase;
+      for (j.clock = 0; j.clock < CFG[phase === 'day' ? 'DAY' : 'NIGHT']; j.clock += DT) {
+        j.time += DT;
+        crows[phase] += score.read(j, [], listenerAt(0)).cues.filter((cue) => cue.sound === 'crow').length;
+      }
+    }
+  }
+  assert.equal(crows.night, 0);
+  assert.ok(crows.day >= 10 && crows.day <= 100, `${crows.day} in twenty Days: rare, but there`);
+  assert.ok(soundOf(village).byChance.crow.every > soundOf(village).byChance.creak.every);
+});
+
+testEachVillage('nothing comes by itself while the Journey stands still, or because another one is read', (village) => {
   const score = new Score(() => 0), j = emptyJourney(village); // the shortest waits there can be
   for (let i = 0; i < 3600; i++) assert.deepEqual(score.read(j, [], listenerAt(0)).cues, []);
   for (const time of [500, 20, 900]) assert.deepEqual(score.read({ ...j, time }, [], listenerAt(0)).cues, []);

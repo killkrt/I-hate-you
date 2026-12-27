@@ -131,7 +131,7 @@ export type Measured = Sound & { centre: Heard; left?: Heard; right?: Heard; sma
 export function toMeasure(): Measured[] {
   const score = new Score(() => 0.5); // the usual pitch, and the same at every run
   return SOUNDS.map((sound) => {
-    const isHeard = (heard: Heard): boolean => sound.lasts !== undefined || heard.tones[sound.name].level > 0; // some are silent on purpose, as the wheels are at Night
+    const isHeard = (heard: Heard): boolean => (sound.lasts !== undefined ? heard.cues.length : heard.tones[sound.name].level) > 0; // some are silent on purpose, as the wheels and the crows are at Night
     const as = (setting: Partial<Setting>): Heard => hear(score, { ...usualSetting(), ...(sound.name === 'refill' ? { torch: THIRSTY } : {}), ...setting }, sound.lasts === undefined ? { on: [sound.name] } : { start: sound.name });
     const left = as({ side: -1, distance: EDGE }), right = as({ side: 1, distance: EDGE }), small = as({ load: SMALL_LOAD }), large = as({ load: LARGEST.load });
     const same = (a: Heard, b: Heard): boolean => JSON.stringify(a) === JSON.stringify(b);

@@ -2,6 +2,7 @@ import { VILLAGE_IDS } from '../../src/sim/campaign.ts';
 import { VILLAGES } from '../../src/sim/villages.ts';
 import { Speakers } from '../../src/sound/instruments.ts';
 import { Score, silence, type ContinuousSound, type Heard, type ShortSound } from '../../src/sound/score.ts';
+import { CROWS } from './candidates.ts';
 import { hear, LARGEST, SOUNDS, usualSetting, type Setting } from './stage.ts';
 
 // The sound test page: every sound of the game with a button, and controls for what
@@ -28,6 +29,7 @@ const STYLE = `
 #sound-test label { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; align-items: baseline; }
 #sound-test label input { grid-column: 1 / -1; width: 100%; height: 40px; margin: 0; accent-color: var(--fire); }
 #sound-test output { color: var(--fire); }
+#sound-test .source { margin: 4px 0 0; color: var(--dim); font-size: 15px; overflow-wrap: anywhere; }
 #sound-test .heard { margin: 0; white-space: pre-wrap; }
 `;
 
@@ -47,10 +49,11 @@ export function openSoundTest(): void {
   const on = new Set<ContinuousSound>(); // the continuous sounds switched on
   let waiting: { sound: ShortSound; until: number } | null = null; // a short sound asked for before the browser let any sound start
   let last: { sound: ShortSound; heard: Heard } | null = null; // the last short sound started, and what the Score said of it
+  let crow = CROWS[0]; // the recordings the crow is played from
   let pressedAt: number | null = null; // when the page was first pressed
 
-  const state = make('p', { className: 'state', role: 'status' }), told = make('p', { className: 'heard' });
-  const refresh: Array<() => void> = []; // what shows the setting again after it changed
+  const state = make('p', { className: 'state', role: 'status' }), told = make('p', { className: 'heard' }), crowSource = make('p', { className: 'source' });
+  const refresh: Array<() => void> = [() => { crowSource.textContent = `From ${crow.source}`; }]; // what shows the setting again after it changed
 
   /** Buttons of which one is chosen, for a part of the setting. */
   function choice<T>(title: string, options: readonly T[], label: (option: T) => string, chosen: () => T, choose: (option: T) => void): Child[] {
@@ -91,6 +94,7 @@ export function openSoundTest(): void {
     make('header', {}, make('h1', {}, 'Sound test'), state),
     make('section', { className: 'sounds' },
       make('h2', {}, 'Short: play once'), make('div', { className: 'row' }, ...buttonsOf(true)),
+      ...choice('The crow: choose one and hear it', CROWS, ({ name }) => name, () => crow, (candidate) => { crow = candidate; void tryCrow(candidate); }), crowSource,
       make('h2', {}, 'Continuous: on or off'), make('div', { className: 'row' }, ...buttonsOf(false)),
     ),
     make('section', { className: 'setting' },
@@ -108,6 +112,13 @@ export function openSoundTest(): void {
       make('h2', {}, 'The Score says'), told,
     ),
   );
+
+  /** Has the crow played from these recordings from now on, once. */
+  async function tryCrow({ takes }: (typeof CROWS)[number]): Promise<void> {
+    await speakers.tryOut('crow', takes);
+    waiting = { sound: 'crow', until: performance.now() + 1000 };
+    play();
+  }
 
   /** Starts the short sound that is waiting, as soon as the browser lets sound start; one asked for too long ago is dropped. */
   function play(): void {
@@ -130,7 +141,7 @@ export function openSoundTest(): void {
     });
     if (last) {
       const cue = last.heard.cues[0];
-      lines.unshift(`${words(last.sound)}: ${cue ? `side ${cue.side.toFixed(2)}, loudness ${cue.loudness.toFixed(2)}, pitch ${cue.pitch.toFixed(2)}` : 'not heard from there'}`);
+      lines.unshift(`${words(last.sound)}: ${cue ? `side ${cue.side.toFixed(2)}, loudness ${cue.loudness.toFixed(2)}, pitch ${cue.pitch.toFixed(2)}` : 'not heard with this setting'}`);
     }
     told.textContent = lines.length ? lines.join('\n') : 'Nothing yet';
   }
