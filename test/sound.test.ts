@@ -156,6 +156,7 @@ function fakeAudio(flaw?: Flaw) {
     }
     createGain = node;
     createBiquadFilter = flaw === 'fails while it is set up' ? broken : node;
+    createWaveShaper = node;
     createOscillator = source;
     createBufferSource = source;
     createBuffer = (_channels: number, length: number) => ({ duration: length / 8000, getChannelData: () => new Float32Array(length) });
