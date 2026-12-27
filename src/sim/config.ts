@@ -81,6 +81,6 @@ export const CFG = {
   LATE_NIGHT_EXTRA: 2, // Shades added per side for each Night past the last one the Village lists
 
   // ---- Improvements, in Delivered Fire. The average player brings about 15 from Ashford, enough
-  // for about two. The Companion is worth far more than the others, so it costs more
+  // for about two. A Slinger as the Companion is worth far more than the others, so it costs more
   PRICES: { barricades: 6, torch: 4, lamplighters: 6, companion: 10 },
 };

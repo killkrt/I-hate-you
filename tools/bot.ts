@@ -3,7 +3,7 @@ import { CFG } from '../src/sim/config.ts';
 import { throwTarget } from '../src/sim/bearer.ts';
 import { inLamplight } from '../src/sim/light.ts';
 import { groundAt, prominenceAt } from '../src/sim/road.ts';
-import type { Input, Journey, Shade } from '../src/sim/types.ts';
+import type { FollowerKind, Input, Journey, Shade } from '../src/sim/types.ts';
 
 // A scripted player, used to measure the balance and to demo the game. It sees
 // the whole state but decides only a few times per second, like a person does.
@@ -38,7 +38,9 @@ export function createBot(style: Style): (j: Journey) => Input {
       return false;
     };
     const spare = j.load + Math.max(0, b.torch - CFG.TORCH_MAX); // a larger Torch takes more from the Cart, but that Fire is not lost
-    const lamplighters = j.followers.filter((f) => f.kind === 'lamplighter').length;
+    const worthHiring = (kind: FollowerKind): boolean =>
+      style.hires && spare > CFG.FOLLOWERS[kind].cost + 9 && j.followers.length < 8 &&
+      (kind !== 'lamplighter' || j.followers.filter((f) => f.kind === kind).length < 2); // one light on each side is all that helps
     const live = j.shades.filter((s) => s.hp > 0);
     const near = (s: Shade, d: number): boolean => Math.abs(s.x - b.x) < d;
 
@@ -92,11 +94,10 @@ export function createBot(style: Style): (j: Journey) => Input {
       const range = lightRadius(j) + (b.torch > 5 ? 60 : 0);
       const wanted = j.things
         .filter((t) => Math.abs(t.x - cart) < range && t.kind !== 'lurker')
-        .filter((t) => t.kind !== 'wanderer' || (style.hires && spare > CFG.FOLLOWERS[t.follower].cost + 9 && j.followers.length < 8))
-        .filter((t) => t.kind !== 'wanderer' || t.follower !== 'lamplighter' || lamplighters < 2) // one light on each side is all that helps
+        .filter((t) => t.kind !== 'wanderer' || worthHiring(t.follower))
         .sort((p, q) => Math.abs(p.x - b.x) - Math.abs(q.x - b.x))[0];
       if (wanted) {
-        if (goTo(wanted.x, wanted.kind === 'ember' ? 2 : 6) && wanted.kind !== 'ember') input.action = pressed < CFG.CHOP_TIME + 0.2;
+        if (goTo(wanted.x, wanted.kind === 'ember' ? 0 : 6) && wanted.kind !== 'ember') input.action = pressed < CFG.CHOP_TIME + 0.2;
         return input;
       }
     }

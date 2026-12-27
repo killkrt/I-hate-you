@@ -93,7 +93,7 @@ Scripted players, at least 100 Journeys each.
 | Hollowmere, any two Improvements | Average | about 80% |
 
 - Prices follow what the average player delivers from Ashford (about 16 Fire in the trial), so that about two of the four are affordable.
-- No pair of Improvements should be clearly the best one.
+- No pair of Improvements should be clearly the best one. (Not fully met: with a Slinger as the Companion a pair is stronger. The user chose a higher price over a weaker Companion, ticket 09.)
 - Report how often the Lamplighter survives a Night. If it is not worth its price, bring it back to the user: its place at the barricade was their choice.
 
 ## Tests

@@ -208,7 +208,7 @@ The average player in Hollowmere, 400 Journeys each. Where there is a Companion,
 | Lamplighters + Companion | 16 | 93% / 82% | 8 / 3 |
 
 - **Prices.** The average player delivers 15 Fire from Ashford, half of the times 15 or more: enough for two Improvements, but not for the two strongest pairs, which cost 16.
-- **The Companion is the strongest Improvement** when it is a Slinger: alone it does as much as any pair without it. No price changes that, so it costs more than the others. Making it weaker was considered and refused (2026-12-27), because the Companion is a Follower like any other.
+- **The Companion is the strongest Improvement** when it is a Slinger: alone it arrives more often, and with more Fire, than any pair without it. A higher price makes up for this only in part. It was chosen over making the Companion weaker (2026-12-27), so the target "no pair is clearly the best" is not fully met.
 - **Lamplighters save Journeys, not Fire.** They take the place of a third of the fighters, so the Bearer fights more. A Lamplighter as the Companion arrives 85% of the time and delivers 4 Fire.
 - **A Lamplighter survives.** Of those with the Caravan at nightfall, 99% are alive at dawn on the first Night, 98% on the second and 89% on the third; in Ashford almost all of them. Nights in which the Fire goes out are left out of this count.
 

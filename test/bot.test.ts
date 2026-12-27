@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { DT } from '../src/sim/config.ts';
 import { addFollower } from '../src/sim/followers.ts';
 import { step } from '../src/sim/journey.ts';
 import type { ImprovementId } from '../src/sim/improvements.ts';
@@ -9,7 +10,7 @@ import { emptyJourney, has, testEachVillage } from './helpers.ts';
 /** Lets the average player play for some seconds and returns everything that happened. */
 function watch(j: Journey, seconds: number): GameEvent[] {
   const bot = createBot(STYLES.average), events: GameEvent[] = [];
-  for (let i = 0; i < seconds * 60; i++) { step(j, bot(j)); events.push(...j.events); }
+  for (let i = 0; i < Math.round(seconds / DT); i++) { step(j, bot(j)); events.push(...j.events); }
   return events;
 }
 
