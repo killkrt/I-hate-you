@@ -15,3 +15,14 @@ Listen with headphones on a PC and on a phone's own speaker.
 - [ ] The wind and the four sounds of the Moves were heard on a PC with headphones and on a real phone
 - [ ] The author says one of: go on as decided; go on, with the changes written below; stop and reopen ADR 0003
 - [ ] What sounded false, and in which way, is written under Comments, so that the next tickets start from it
+
+## Comments
+
+### 2026-12-27 — first remark of the author, and a second version of the Moves
+
+- The author, on the Bearer's Moves: rather ugly, and with no body.
+- Measured, the first versions had almost nothing between 200 and 500 Hz, and a Strike was over in about a tenth of a second: a hiss with a faint low tone under it.
+- The four Moves were made again in `src/sound/instruments.ts`, in layers: the blow, its low body, flames that swell and sink unevenly, a few sparks. The layers are pressed together so as to be heard as one sound. A Strike has about 20 dB more between 200 and 500 Hz; all four last longer (Burst 1.5 s).
+- Many sounds at once are now held back near the loudest level instead of being cut off.
+- ⚠️ The second version is still to be heard by the author. This ticket stays open; the wind was not remarked on.
+- For ticket 07: a Strike sounds the same whether or not it hits a Shade. The sound of a Shade being hit (`shadeHit`) will add to the weight of a blow.
