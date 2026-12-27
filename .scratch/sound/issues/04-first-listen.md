@@ -26,3 +26,11 @@ Listen with headphones on a PC and on a phone's own speaker.
 - Many sounds at once are now held back near the loudest level instead of being cut off.
 - ⚠️ The second version is still to be heard by the author. This ticket stays open; the wind was not remarked on.
 - For ticket 07: a Strike sounds the same whether or not it hits a Shade. The sound of a Shade being hit (`shadeHit`) will add to the weight of a blow.
+
+### 2026-12-27 — the Moves become recordings
+
+- The author heard the second version made by code: still ugly. Their decision: use recordings for the Moves. ADR 0003 lists the exception.
+- Fifteen alternatives, cut from CC0 tapes of real fire, were heard beside the version made by code. The author chose: Strike, a burning torch swung quickly; Burst, a blast of a flame thrower; Throw, a fire bottle flying by, made faster; Throw landing, a small muffled explosion.
+- They replace the sounds made by code in `src/sound/instruments.ts`; the takes are in `src/sound/recordings/` (about 410 KB), with sources and licence in `CC0.txt`.
+- For the next tickets: blows, bodies and wood (07) are likely to have the same problem. The same collections on the Internet Archive have more of them.
+- ⚠️ Still open: the wind, the Moves heard during a Journey, and a real phone.

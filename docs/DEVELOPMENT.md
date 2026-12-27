@@ -57,12 +57,13 @@ This needs two settings on GitHub: *General → Default branch* set to `main`, a
 
 ## How a Journey is heard
 
-Sound is made by code while the game runs, with no audio files ([ADR 0003](adr/0003-sound-is-generated-by-code.md)).
+Sound is made by code while the game runs, except where code does not convince the ear: the Bearer's Moves are recordings ([ADR 0003](adr/0003-sound-is-generated-by-code.md)).
 
 - `src/sound/score.ts` is the Score: it decides what should be heard. Given the Journey, the events of the step and the listener (the centre of the screen and how wide the screen is), it returns the short sounds to start, each with its side, loudness and pitch, and the level of every continuous sound. It has no browser code, so `npm test` checks it.
-- `src/sound/instruments.ts` has the Instruments: they make what the Score describes, with the browser's Web Audio and nothing else. No rule of the game lives there, only how each sound is made.
+- `src/sound/instruments.ts` has the Instruments: they make what the Score describes, with the browser's Web Audio and no library. No rule of the game lives there, only how each sound is made.
 - Sound reads the Journey and never changes it: it never calls the rules and never draws from the Journey's seed. What varies from one sound to the next comes from a chance of the Score's own. A test plays a whole Journey with and without the Score and checks that both end the same.
 - Every sound is named once, in `SHORT_SOUNDS` or `CONTINUOUS_SOUNDS` in the Score. A new one needs its name there, how it is made in `SHORT` or `CONTINUOUS` in the Instruments (the type check says so if it is missing), and, for a short one, the event that starts it in `SOUND_OF`.
+- The recordings are in `src/sound/recordings/`, with their sources and licence in `CC0.txt`: a new one is added there, and to ADR 0003. A short sound lists its takes in `SHORT`, and they are played in turn, so that a Move is not the same twice in a row. The game downloads them when it opens; one that is not ready, or cannot be had, is simply not heard.
 - Every kind of event either starts a sound or is in `SILENT_EVENTS`, in the Score; a test checks it. Giving a sound to an event means taking it off that list.
 - A sound is heard from the side of the screen where it happens, and fainter with distance, down to nothing about one screen beyond the edge. How far to one side the edge of the screen is, and the curve of distance, are at the top of the Score; the Instruments place a sound where the Score says.
 - Only a Journey being played out is heard, the seconds of its ending included. On every screen, on pause and while the page is hidden the game plays `silence()`, from the Score; `listen`, in `src/main.ts`, chooses between the two.

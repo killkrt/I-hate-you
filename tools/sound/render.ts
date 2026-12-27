@@ -25,7 +25,9 @@ export async function measureEverySound(): Promise<Verdict[]> {
 /** What the Score describes, made from its first moment for some seconds without being played. */
 async function make(heard: Heard, seconds: number): Promise<Recording> {
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE);
-  new Instruments(ctx).play(heard);
+  const instruments = new Instruments(ctx);
+  await instruments.ready;
+  instruments.play(heard);
   const made = await ctx.startRendering();
   return { rate: RATE, left: made.getChannelData(0), right: made.getChannelData(1) };
 }

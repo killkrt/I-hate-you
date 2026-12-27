@@ -26,12 +26,13 @@ const CHROMES = [
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
 ];
 
-/** Serves this project's TypeScript to the browser as it is, without its types: no build, and no development server to start or to find. */
+/** Serves this project's recordings, and its TypeScript without its types: no build, and no development server to start or to find. */
 function serveCode(): Promise<Server> {
   const server = createServer((request, response) => {
     const path = new URL(request.url ?? '/', 'http://localhost').pathname, file = normalize(join(ROOT, path));
     if (path === '/') { response.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>Sounds</title>'); return; }
-    if (!file.startsWith(ROOT + sep) || !file.endsWith('.ts') || !existsSync(file)) { response.writeHead(404).end(); return; }
+    if (!file.startsWith(ROOT + sep) || !/\.(ts|wav)$/.test(file) || !existsSync(file)) { response.writeHead(404).end(); return; }
+    if (file.endsWith('.wav')) { response.writeHead(200, { 'content-type': 'audio/wav' }).end(readFileSync(file)); return; }
     response.writeHead(200, { 'content-type': 'text/javascript' }).end(stripTypeScriptTypes(readFileSync(file, 'utf8')));
   });
   return new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', () => resolve(server)));

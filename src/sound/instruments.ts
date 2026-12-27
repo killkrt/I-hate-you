@@ -1,74 +1,61 @@
 import { randomFrom } from '../sim/math.ts';
-import { CONTINUOUS_SOUNDS, type ContinuousSound, type Cue, type Heard, type ShortSound } from './score.ts';
+import { CONTINUOUS_SOUNDS, SHORT_SOUNDS, type ContinuousSound, type Cue, type Heard, type ShortSound } from './score.ts';
 
 // The Instruments make what the Score describes, with the browser's Web Audio and
-// nothing else: no audio file, no library. No rule of the game lives here, only
-// how each sound is made. Every number below is tuning, to be judged by ear.
+// no library. Continuous sounds are made by code; the Bearer's Moves are recordings,
+// because made by code they did not convince the ear (docs/adr/0003). No rule of the
+// game lives here, only how each sound is made. Every number below is tuning, to be
+// judged by ear.
 
 const VOLUME = 0.8; // of everything together
 const FADE = 0.4; // seconds a continuous sound takes to follow its level
 
-/** What a sound is built from. */
+/** What a continuous sound is built from. */
 interface Kit {
   ctx: BaseAudioContext;
-  noise: AudioBuffer; // one channel
-  air: AudioBuffer; // two channels that differ, for sounds that are all around
-  flicker: AudioBuffer; // the uneven swelling of flames, from -1 to 1
-  sparks: AudioBuffer; // scattered crackles
+  air: AudioBuffer; // noise in two channels that differ, for sounds that are all around
 }
-/** One short sound being made: where it goes, when it starts, and how it differs from the last one: its pitch and the stretch of noise it uses. */
-interface Voice extends Kit { out: AudioNode; at: number; pitch: number; noiseAt: number }
-/** The pitch a part of a sound slides from and to, in Hz at the usual pitch, how loud it is at its loudest and how long it lasts. The slide takes the whole length, unless `slides` says how many seconds. */
-interface Shape { from: number; to: number; peak: number; lasts: number; slides?: number }
 
-interface ShortRecipe { lasts: number; make: (v: Voice) => void }
+/** A short sound: the takes it is played from, one after the other, how loud they are played, and the seconds within which it ends. */
+interface ShortRecipe { takes: readonly string[]; loudness: number; lasts: number }
 
-// Every Move is built in layers: the blow itself, its low body, the flames it
-// throws out, and a few sparks. The body has a part around 200 to 400 Hz too:
-// a phone's speaker gives nothing of what is below.
+// Where each recording comes from is in recordings/CC0.txt. The addresses are written whole because the build looks for them.
 const SHORT: Record<ShortSound, ShortRecipe> = {
-  // the Torch swung close: a dull smack, and its flame dragged through the air
+  // a burning torch swung through the air
   strike: {
-    lasts: 0.38,
-    make: (v) => {
-      hiss(v, { type: 'lowpass', from: 1500, to: 220, q: 0.7, peak: 2.2, attack: 0.004, lasts: 0.12 });
-      thump(v, { from: 165, to: 62, slides: 0.08, peak: 0.75, lasts: 0.24 });
-      thump(v, { from: 380, to: 190, slides: 0.05, peak: 0.3, lasts: 0.12 });
-      flames(v, { from: 1900, to: 320, peak: 2, attack: 0.05, lasts: 0.36 });
-      crackle(v, { peak: 0.35, attack: 0.03, lasts: 0.36 });
-    },
-  },
-  // flames all around: the deepest blow, a roar that closes slowly, and sparks falling after it
-  burst: {
-    lasts: 1.5,
-    make: (v) => {
-      hiss(v, { type: 'lowpass', from: 2600, to: 160, q: 0.7, peak: 1.7, attack: 0.006, lasts: 0.3 });
-      thump(v, { from: 120, to: 40, slides: 0.22, peak: 0.95, lasts: 0.75 });
-      thump(v, { from: 260, to: 105, slides: 0.16, peak: 0.45, lasts: 0.35 });
-      flames(v, { from: 2400, to: 200, peak: 2, attack: 0.07, lasts: 1.4 });
-      crackle(v, { peak: 0.7, attack: 0.15, lasts: 1.45 });
-    },
-  },
-  // fire leaving the hand: a soft push, then flames that rush away, rising, with no blow
-  throw: {
+    takes: [
+      new URL('./recordings/strike-1.wav', import.meta.url).href,
+      new URL('./recordings/strike-2.wav', import.meta.url).href,
+      new URL('./recordings/strike-3.wav', import.meta.url).href,
+    ],
+    loudness: 1.1,
     lasts: 0.5,
-    make: (v) => {
-      thump(v, { from: 95, to: 150, slides: 0.12, peak: 0.45, lasts: 0.22 });
-      hiss(v, { type: 'bandpass', from: 280, to: 1300, q: 1.1, peak: 2.6, attack: 0.09, lasts: 0.42 });
-      flames(v, { from: 500, to: 1500, peak: 1.3, attack: 0.07, lasts: 0.48 });
-    },
   },
-  // the thrown fire bursting on a Shade: a hard crack, a heavy blow and flames that catch
+  // one blast of a flame thrower
+  burst: {
+    takes: [
+      new URL('./recordings/burst-1.wav', import.meta.url).href,
+      new URL('./recordings/burst-2.wav', import.meta.url).href,
+      new URL('./recordings/burst-3.wav', import.meta.url).href,
+    ],
+    loudness: 1.55,
+    lasts: 1.7,
+  },
+  // a fire bottle flying by, made faster and lighter
+  throw: {
+    takes: [
+      new URL('./recordings/throw-1.wav', import.meta.url).href,
+      new URL('./recordings/throw-2.wav', import.meta.url).href,
+      new URL('./recordings/throw-3.wav', import.meta.url).href,
+    ],
+    loudness: 0.67,
+    lasts: 0.55,
+  },
+  // a small, muffled explosion
   throwLands: {
-    lasts: 0.85,
-    make: (v) => {
-      hiss(v, { type: 'bandpass', from: 2600, to: 700, q: 0.6, peak: 1.6, attack: 0.002, lasts: 0.07 });
-      hiss(v, { type: 'lowpass', from: 1300, to: 180, q: 0.7, peak: 2.6, attack: 0.004, lasts: 0.2 });
-      thump(v, { from: 210, to: 52, slides: 0.1, peak: 0.95, lasts: 0.4 });
-      thump(v, { from: 460, to: 170, slides: 0.07, peak: 0.35, lasts: 0.18 });
-      flames(v, { from: 2600, to: 300, peak: 1.7, attack: 0.04, lasts: 0.75 });
-      crackle(v, { peak: 0.7, attack: 0.02, lasts: 0.8 });
-    },
+    takes: [new URL('./recordings/throw-lands-1.wav', import.meta.url).href],
+    loudness: 1.55,
+    lasts: 0.95,
   },
 };
 
@@ -97,28 +84,54 @@ const CONTINUOUS: Record<ContinuousSound, (kit: Kit) => AudioNode> = {
 /** How long a short sound lasts, in seconds. */
 export const lastsFor = (sound: ShortSound): number => SHORT[sound].lasts;
 
+const files = new Map<string, Promise<ArrayBuffer>>(); // every recording asked for, by address: downloaded once
+
+/** The content of a recording. One that cannot be downloaded is asked for again the next time. */
+function download(address: string): Promise<ArrayBuffer> {
+  let file = files.get(address);
+  if (!file) {
+    file = fetch(address).then((answer) => {
+      if (!answer.ok) throw new Error(`${address}: ${answer.status}`);
+      return answer.arrayBuffer();
+    });
+    files.set(address, file);
+    file.catch(() => files.delete(address));
+  }
+  return file;
+}
+
 /** Makes what the Score describes on a Web Audio context: the speakers, or one that only computes, for measuring. */
 export class Instruments {
-  private readonly kit: Kit;
+  /** When every recording that can be had is ready to be played. Until then, a short sound that is not ready is not heard. */
+  readonly ready: Promise<void>;
+  private readonly ctx: BaseAudioContext;
   private readonly out: GainNode;
   private readonly faders = {} as Record<ContinuousSound, GainNode>; // what turns each continuous sound up and down
   private readonly lastLevel = {} as Record<ContinuousSound, number>; // the level each one was last told
-  private noiseAt = 0; // where in the noise the next short sound starts, from 0 to 1
+  private readonly takes = {} as Record<ShortSound, AudioBuffer[]>; // the recordings that are ready
+  private readonly played = {} as Record<ShortSound, number>; // how many times each short sound was played
 
   constructor(ctx: BaseAudioContext) {
-    this.kit = { ctx, noise: noiseOf(ctx, 1, 2), air: noiseOf(ctx, 2, 5), flicker: flickerOf(ctx, 3), sparks: sparksOf(ctx, 3) };
+    this.ctx = ctx;
     this.out = ctx.createGain();
     this.out.gain.value = VOLUME;
-    this.out.connect(bend(ctx, ceiling, ctx.destination)); // many Moves at once are held back, not cut off
+    this.out.connect(ceiling(ctx, ctx.destination)); // many Moves at once are held back, not cut off
+    const kit: Kit = { ctx, air: noiseOf(ctx, 2, 5) };
     for (const name of CONTINUOUS_SOUNDS) {
       const fader = this.faders[name] = ctx.createGain();
       fader.gain.value = this.lastLevel[name] = 0;
-      CONTINUOUS[name](this.kit).connect(fader).connect(this.out);
+      CONTINUOUS[name](kit).connect(fader).connect(this.out);
     }
+    this.ready = Promise.all(SHORT_SOUNDS.map(async (name) => {
+      this.takes[name] = [];
+      this.played[name] = 0;
+      const found = await Promise.allSettled(SHORT[name].takes.map(async (address) => ctx.decodeAudioData((await download(address)).slice(0)))); // a copy: decoding empties what it is given
+      this.takes[name] = found.flatMap((take) => (take.status === 'fulfilled' ? [take.value] : [])); // the ones that are missing are done without
+    })).then(() => {});
   }
 
   play(heard: Heard): void {
-    const now = this.kit.ctx.currentTime;
+    const now = this.ctx.currentTime;
     for (const name of CONTINUOUS_SOUNDS) {
       const level = heard.levels[name];
       if (Math.abs(level - this.lastLevel[name]) < 0.001) continue;
@@ -129,16 +142,19 @@ export class Instruments {
   }
 
   private start(cue: Cue, at: number): void {
-    const { ctx } = this.kit, loud = ctx.createGain();
-    loud.gain.value = cue.loudness;
+    const { ctx } = this, takes = this.takes[cue.sound];
+    if (!takes.length) return;
+    const source = ctx.createBufferSource(), loud = ctx.createGain();
+    source.buffer = takes[this.played[cue.sound]++ % takes.length]; // not the same take twice in a row, where there is more than one
+    source.playbackRate.value = cue.pitch;
+    loud.gain.value = cue.loudness * SHORT[cue.sound].loudness;
+    source.connect(loud);
     if (ctx.createStereoPanner) { // where it is missing, everything comes from the middle
       const side = ctx.createStereoPanner();
       side.pan.value = cue.side;
       loud.connect(side).connect(this.out);
     } else loud.connect(this.out);
-    this.noiseAt = (this.noiseAt + 0.37) % 1; // not the same stretch of noise every time
-    // the layers are pressed together, so that they are heard as one sound; before the loudness, so that a far Move is fainter and otherwise the same
-    SHORT[cue.sound].make({ ...this.kit, out: bend(ctx, Math.tanh, loud), at, pitch: cue.pitch, noiseAt: this.noiseAt });
+    source.start(at);
   }
 }
 
@@ -147,6 +163,11 @@ export class Speakers {
   private ctx: AudioContext | null = null;
   private instruments: Instruments | null = null;
   private broken = false;
+
+  /** The recordings are downloaded at once, to be ready by the first press. */
+  constructor() {
+    for (const { takes } of Object.values(SHORT)) for (const address of takes) download(address).catch(() => { /* asked for again at the first press */ });
+  }
 
   /** To be called from a press of the player; every press may call it. */
   start(): void {
@@ -180,67 +201,6 @@ export class Speakers {
 
 // ---------------------------------------------------------------- what sounds are built from
 
-/** Noise through a filter that slides from one pitch to another, rising fast and dying away. */
-function hiss(v: Voice, o: Shape & { type: BiquadFilterType; q: number; attack: number }): void {
-  const filter = v.ctx.createBiquadFilter(), gain = v.ctx.createGain();
-  filter.type = o.type;
-  filter.Q.value = o.q;
-  slide(filter.frequency, v, o);
-  swell(gain.gain, v.at, o.peak, o.attack, o.lasts);
-  loop(v, v.noise, o.lasts).connect(filter).connect(gain).connect(v.out);
-}
-
-/** Fire itself: dull noise that swells and sinks unevenly, as flames do. */
-function flames(v: Voice, o: Shape & { attack: number }): void {
-  const uneven = v.ctx.createGain(), flicker = loop(v, v.flicker, o.lasts), depth = v.ctx.createGain();
-  depth.gain.value = 0.55;
-  flicker.connect(depth).connect(uneven.gain);
-  uneven.connect(v.out);
-  hiss({ ...v, out: uneven, noiseAt: (v.noiseAt + 0.5) % 1 }, { ...o, type: 'lowpass', q: 0.5 }); // not the noise of the blow
-}
-
-/** A few sparks: scattered crackles, never in the same places twice. */
-function crackle(v: Voice, o: { peak: number; attack: number; lasts: number }): void {
-  const gain = v.ctx.createGain();
-  swell(gain.gain, v.at, o.peak, o.attack, o.lasts);
-  loop(v, v.sparks, o.lasts).connect(gain).connect(v.out);
-}
-
-/** Plays a stretch of a buffer for as long as asked, from a place that changes from one sound to the next. */
-function loop(v: Voice, buffer: AudioBuffer, lasts: number): AudioBufferSourceNode {
-  const source = v.ctx.createBufferSource();
-  source.buffer = buffer;
-  source.loop = true;
-  source.start(v.at, v.noiseAt * buffer.duration);
-  source.stop(v.at + lasts);
-  return source;
-}
-
-/** A low tone that slides: the body of a blow. */
-function thump(v: Voice, o: Shape): void {
-  const tone = v.ctx.createOscillator(), gain = v.ctx.createGain();
-  slide(tone.frequency, v, o);
-  swell(gain.gain, v.at, o.peak, 0.005, o.lasts);
-  tone.connect(gain).connect(v.out);
-  tone.start(v.at);
-  tone.stop(v.at + o.lasts);
-}
-
-/** Slides a frequency from where the shape starts to where it ends. */
-function slide(frequency: AudioParam, v: Voice, o: Shape): void {
-  frequency.setValueAtTime(o.from * v.pitch, v.at);
-  frequency.exponentialRampToValueAtTime(o.to * v.pitch, v.at + (o.slides ?? o.lasts));
-}
-
-/** From nothing up to `peak`, then dying away to nothing by the end. */
-function swell(gain: AudioParam, at: number, peak: number, attack: number, lasts: number): void {
-  const tail = Math.min(0.02, lasts / 4); // the last moment goes all the way down, so that the end does not click
-  gain.setValueAtTime(0, at);
-  gain.linearRampToValueAtTime(peak, at + attack);
-  gain.exponentialRampToValueAtTime(peak * 0.03, at + lasts - tail);
-  gain.linearRampToValueAtTime(0, at + lasts);
-}
-
 /** Moves a setting slowly up and down around its value, for ever. */
 function sway(ctx: BaseAudioContext, setting: AudioParam, timesPerSecond: number, by: number): void {
   const wave = ctx.createOscillator(), depth = ctx.createGain();
@@ -250,47 +210,19 @@ function sway(ctx: BaseAudioContext, setting: AudioParam, timesPerSecond: number
   wave.start();
 }
 
-const BEND_REACH = 4; // how loud what is bent can be before it is simply cut
+const REACH = 4; // how loud the sounds together can be before they are simply cut
 
-/** Where to send what has to be bent by a function of its loudness on the way to `out`. The function leaves quiet sounds as they are and never goes above 1. */
-function bend(ctx: BaseAudioContext, by: (loudness: number) => number, out: AudioNode): AudioNode {
+/** Where to send what must never go above 1 on the way to `out`: nothing changes up to 0.7, then it is bent. */
+function ceiling(ctx: BaseAudioContext, out: AudioNode): AudioNode {
   const into = ctx.createGain(), shaper = ctx.createWaveShaper(), curve = new Float32Array(4097); // odd, so that silence stays silence
-  for (let i = 0; i < curve.length; i++) curve[i] = by((i / (curve.length - 1) * 2 - 1) * BEND_REACH);
-  into.gain.value = 1 / BEND_REACH;
+  for (let i = 0; i < curve.length; i++) {
+    const loudness = (i / (curve.length - 1) * 2 - 1) * REACH, over = Math.abs(loudness) - 0.7;
+    curve[i] = over <= 0 ? loudness : Math.sign(loudness) * (0.7 + 0.3 * Math.tanh(over / 0.3));
+  }
+  into.gain.value = 1 / REACH;
   shaper.curve = curve;
   into.connect(shaper).connect(out);
   return into;
-}
-
-/** Changes nothing up to 0.7, then bends so as never to pass 1. */
-function ceiling(loudness: number): number {
-  const over = Math.abs(loudness) - 0.7;
-  return over <= 0 ? loudness : Math.sign(loudness) * (0.7 + 0.3 * Math.tanh(over / 0.3));
-}
-
-/** Heights drawn by chance about 20 times per second, with smooth slopes between them. */
-function flickerOf(ctx: BaseAudioContext, seconds: number): AudioBuffer {
-  const count = seconds * 20, chance = randomFrom(20261228), heights = Array.from({ length: count }, () => chance() * 2 - 1);
-  const buffer = ctx.createBuffer(1, Math.round(seconds * ctx.sampleRate), ctx.sampleRate), samples = buffer.getChannelData(0);
-  for (let i = 0; i < samples.length; i++) {
-    const at = i / samples.length * count, from = Math.floor(at), slope = (1 - Math.cos((at - from) * Math.PI)) / 2;
-    samples[i] = heights[from] * (1 - slope) + heights[(from + 1) % count] * slope;
-  }
-  return buffer;
-}
-
-/** About 25 crackles per second, most of them faint, each a few thousandths of a second of noise dying away. */
-function sparksOf(ctx: BaseAudioContext, seconds: number): AudioBuffer {
-  const buffer = ctx.createBuffer(1, Math.round(seconds * ctx.sampleRate), ctx.sampleRate), samples = buffer.getChannelData(0), chance = randomFrom(20261229);
-  for (let n = 0; n < seconds * 25; n++) {
-    const from = Math.floor(chance() * samples.length), loud = 0.1 + 0.9 * chance() ** 3, dies = (0.0007 + 0.003 * chance()) * ctx.sampleRate;
-    let dull = 0; // takes the edge off the noise
-    for (let i = 0; i < dies * 6; i++) {
-      dull += (chance() * 2 - 1 - dull) * 0.45;
-      samples[(from + i) % samples.length] += dull * loud * Math.exp(-i / dies);
-    }
-  }
-  return buffer;
 }
 
 /** The same noise every time, so that a sound measured twice gives the same numbers. */

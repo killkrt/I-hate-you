@@ -18,3 +18,4 @@ This covers ambience and effects only. Where the music comes from is not decided
 - The look is realistic, and generated steps, wood and blows may not match it. Only listening can tell, and the tools cannot listen: the author judges every sound on a sound test page.
 - No human or animal voices are generated: people are heard only through bodies and tools, and Shades have sounds that are neither human nor animal.
 - First exception: the crows heard by Day are a CC0 recording, because generated bird calls sound false.
+- Second exception, decided by the author on 2026-12-27: the Bearer's Moves (Strike, Burst, Throw and a Throw landing) are CC0 recordings. Two versions made by code were heard and rejected: no body, and still ugly after a second try. Sources and licence are in `src/sound/recordings/CC0.txt`.

@@ -136,13 +136,13 @@ testEachVillage('a Move never sounds quite the same twice, and the difference co
 
 // ---------------------------------------------------------------- the way to the speakers
 
-type Flaw = 'cannot be made' | 'fails while it is set up' | 'fails while it plays' | 'cannot place a sound left or right';
+type Flaw = 'cannot read a recording' | 'cannot be made' | 'fails while it is set up' | 'fails while it plays' | 'cannot place a sound left or right';
 
 /** Just enough of a browser's Web Audio for the Instruments to play on. `log` says what reached it. */
 function fakeAudio(flaw?: Flaw) {
   const log = { contexts: 0, started: 0, sides: [] as { value: number }[], closed: false };
   const setting = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {} });
-  const node = (more: object = {}) => ({ connect: (to: unknown) => to, gain: setting(), frequency: setting(), Q: setting(), ...more });
+  const node = (more: object = {}) => ({ connect: (to: unknown) => to, gain: setting(), frequency: setting(), Q: setting(), playbackRate: setting(), ...more });
   const source = () => node({ start: () => { log.started++; }, stop() {} });
   const broken = (): never => { throw new Error('broken'); };
   class Context {
@@ -160,6 +160,7 @@ function fakeAudio(flaw?: Flaw) {
     createOscillator = source;
     createBufferSource = source;
     createBuffer = (_channels: number, length: number) => ({ duration: length / 8000, getChannelData: () => new Float32Array(length) });
+    decodeAudioData = (): Promise<object> => (flaw === 'cannot read a recording' ? Promise.reject(new Error('unreadable')) : Promise.resolve({ duration: 1 }));
     createStereoPanner = flaw === 'cannot place a sound left or right' ? undefined : flaw === 'fails while it plays' ? broken : () => {
       const pan = setting();
       log.sides.push(pan);
@@ -171,13 +172,17 @@ function fakeAudio(flaw?: Flaw) {
   return { Context, log };
 }
 
-/** Runs something in a browser whose Web Audio is the given one, or in one without any. */
-function withAudio(Context: unknown, run: () => void): void {
-  const browser = globalThis as { AudioContext?: unknown };
+/** Runs something in a browser whose Web Audio is the given one, or in one without any. Every recording can be downloaded there. */
+async function withAudio(Context: unknown, run: () => Promise<void>): Promise<void> {
+  const browser = globalThis as { AudioContext?: unknown }, download = globalThis.fetch;
   assert.equal('AudioContext' in browser, false, 'Node itself gives no sound');
   if (Context) browser.AudioContext = Context;
-  try { run(); } finally { delete browser.AudioContext; }
+  globalThis.fetch = () => Promise.resolve(new Response(new ArrayBuffer(8)));
+  try { await run(); } finally { delete browser.AudioContext; globalThis.fetch = download; }
 }
+
+/** Lets the recordings be downloaded and read: here nothing really has to be waited for. */
+const recordingsRead = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 20); });
 
 /** A Strike at the left edge of the screen and one at the right edge, over the wind. */
 function twoStrikes(): Heard {
@@ -185,17 +190,18 @@ function twoStrikes(): Heard {
   return new Score().read(j, [strike(-SCREEN / 2), strike(SCREEN / 2)], listenerAt(0));
 }
 
-test('sound starts with the first press, not before, and each Move is placed on its side', () => {
+test('sound starts with the first press, not before, and each Move is placed on its side', async () => {
   const { Context, log } = fakeAudio();
-  withAudio(Context, () => {
+  await withAudio(Context, async () => {
     const speakers = new Speakers();
     speakers.play(twoStrikes());
     assert.deepEqual([speakers.running, log.contexts, log.started], [false, 0, 0], 'nothing before a press');
     speakers.start();
     assert.equal(speakers.running, true);
+    await recordingsRead();
     const before = log.started;
     speakers.play(twoStrikes());
-    assert.ok(log.started > before, 'the Strikes are made');
+    assert.equal(log.started, before + 2, 'both Strikes are played');
     const [left, right] = log.sides.map((side) => side.value);
     assert.ok(left < 0 && right > 0, 'one on the left, one on the right');
     speakers.start(); // a second press changes nothing
@@ -203,8 +209,8 @@ test('sound starts with the first press, not before, and each Move is placed on 
   });
 });
 
-test('where there is no sound to be had, nothing is heard and nothing breaks', () => {
-  withAudio(null, () => {
+test('where there is no sound to be had, nothing is heard and nothing breaks', async () => {
+  await withAudio(null, async () => {
     const speakers = new Speakers();
     speakers.start();
     speakers.play(twoStrikes());
@@ -214,13 +220,14 @@ test('where there is no sound to be had, nothing is heard and nothing breaks', (
 });
 
 for (const flaw of ['cannot be made', 'fails while it is set up', 'fails while it plays'] as const) {
-  test(`where the browser's sound ${flaw}, the game goes on in silence`, (t) => {
+  test(`where the browser's sound ${flaw}, the game goes on in silence`, async (t) => {
     const warned = t.mock.method(console, 'warn', () => {});
     const { Context, log } = fakeAudio(flaw);
-    withAudio(Context, () => {
+    await withAudio(Context, async () => {
       const speakers = new Speakers();
       for (let press = 0; press < 3; press++) { // nothing is thrown, at the first press or later
         speakers.start();
+        await recordingsRead();
         speakers.play(twoStrikes());
       }
       assert.equal(speakers.running, false);
@@ -231,14 +238,32 @@ for (const flaw of ['cannot be made', 'fails while it is set up', 'fails while i
   });
 }
 
-test('where the browser cannot place a sound left or right, it is still heard', () => {
+test('where the browser cannot place a sound left or right, it is still heard', async () => {
   const { Context, log } = fakeAudio('cannot place a sound left or right');
-  withAudio(Context, () => {
+  await withAudio(Context, async () => {
     const speakers = new Speakers();
     speakers.start();
+    await recordingsRead();
     const before = log.started;
     speakers.play(twoStrikes());
-    assert.ok(log.started > before, 'the Strikes are made');
+    assert.equal(log.started, before + 2, 'both Strikes are played');
     assert.equal(speakers.running, true);
   });
+});
+
+test('a Move whose recording is not ready yet, or cannot be read, is not heard, and the other sounds go on', async () => {
+  for (const flaw of [undefined, 'cannot read a recording'] as const) {
+    const { Context, log } = fakeAudio(flaw);
+    await withAudio(Context, async () => {
+      const speakers = new Speakers();
+      speakers.start();
+      if (flaw) await recordingsRead(); // without a flaw, the Strikes come before the recordings
+      const before = log.started;
+      speakers.play(twoStrikes());
+      assert.equal(log.started, before, 'no Strike is played');
+      assert.equal(speakers.running, true, 'the wind is still there');
+      await recordingsRead();
+      assert.equal(log.started, before, 'nor is it played late');
+    });
+  }
 });

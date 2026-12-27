@@ -1,0 +1,26 @@
+The recordings in this folder are in the public domain: they were given to it with
+CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/), as declared
+on the pages below. Found and cut on 2026-12-27.
+
+They come from the USC Cinema and Sunset Editorial collections of sound effects, on
+the Internet Archive:
+
+  Red Library: Fire          https://archive.org/details/Red_Library_Fire
+  SSE Library: FIRE          https://archive.org/details/SSE_Library_FIRE
+  SSE Library: EXPLOSIONS    https://archive.org/details/SSE_Library_EXPLOSIONS
+
+Each file is a stretch of a longer tape. The time is where the stretch starts.
+
+  strike-1.wav        R09-74-Fire Torch.wav                                  16.74 s
+  strike-2.wav        the same                                               17.41 s
+  strike-3.wav        the same                                               18.68 s
+  burst-1.wav         BURST/FIREBrst_Flame thrower_CS_USC.wav                17.96 s
+  burst-2.wav         the same                                                6.82 s
+  burst-3.wav         the same                                               25.64 s
+  throw-1.wav         R28-08-Torch or Molotov Cocktail.wav, 1.35 times faster  25.49 s
+  throw-2.wav         the same, 1.35 times faster                            28.68 s
+  throw-3.wav         the same, 1.35 times faster                            15.62 s
+  throw-lands-1.wav   REAL/EXPLReal_2 small muffled explosions_CS_USC.wav     3.73 s
+
+Changes: nothing below 40 Hz, a short fade at both ends, the same loudness for the
+takes of one Move, one channel, 24000 samples per second, 16 bits.
