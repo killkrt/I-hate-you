@@ -12,13 +12,16 @@ the Internet Archive:
   SSE Library: WATER         https://archive.org/details/SSE_Library_WATER
   Gold Tape 24: Body Falls       https://archive.org/details/GOLD_TAPE_24_Body_Falls
   Red Library: Fights            https://archive.org/details/Red_Library_Fights
+  Red Library: Foley Props 1     https://archive.org/details/Red_Library_Foley_Props_1
   Red Library: Foley Props 2     https://archive.org/details/Red_Library_Foley_Props_2
   Red Library: Foley Props 5     https://archive.org/details/Red_Library_Foley_Props_5
   Red Library: Footsteps 4       https://archive.org/details/Red_Library_Footsteps_4
   Red Library: Impacts           https://archive.org/details/Red_Library_Impacts
   Red Library: Tools             https://archive.org/details/Red_Library_Tools
   Red Library: Wagons            https://archive.org/details/Red_Library_Wagons
+  Red Library: Footsteps 2       https://archive.org/details/Red_Library_Footsteps_2
   SSE Library: AIR               https://archive.org/details/SSE_Library_AIR
+  SSE Library: MAGIC             https://archive.org/details/SSE_Library_MAGIC
   SSE Library: DESTRUCTION       https://archive.org/details/SSE_Library_DESTRUCTION
   SSE Library: SWOOSHES          https://archive.org/details/SSE_Library_SWOOSHES
   SSE Library: WEAPONS           https://archive.org/details/SSE_Library_WEAPONS
@@ -86,10 +89,18 @@ Each file is a stretch of a longer tape. The time is where the stretch starts.
   shade-burns-3.wav       the same                                                                     0.16 s
   ambush-1.wav            BURST/AIRBrst_Carbon dioxide fire extinguisher; long blast_CS_USC.wav, 0.7 times as fast   1.08 s
   wheels-loop.wav         R04-55-Creaky Wagon.wav                                                      4.60 s
+  prowler-loop.wav        R17-25-Dragging and Sliding.wav, 0.75 times as fast                         25.00 s
+  thief-loop.wav          R10-44-Footsteps in Leaves.wav, 1.35 times faster                           25.70 s
+  brute-loop.wav          R10-52-Large Object Dragged on Ground.wav, 0.45 times as fast                5.80 s
+  lurker-loop.wav         ELEMENTAL/MAGElem_Spooky eerie ghost wind; synthesized tape_CS_USC.wav       3.00 s
+  torch-low-1.wav         R27-32-Heavy Cloth Fluttering or Torch.wav                                   5.37 s
+  torch-low-2.wav         the same                                                                    20.45 s
+  torch-full-1.wav        GAS/FIREGas_Igniting gas jets; trike and gas flame_CS_USC.wav               13.06 s
 
 Changes: nothing below 40 Hz (below 60 for steal and rise, 120 for fall, 300 for
 gather, 90 for creak, 60 for every file after creak, 50 for wheels-loop), nothing above
-4500 Hz for creak, 1400 for refused and 7000 for wheels-loop, a fade at both ends, the
-same loudness for the takes of one sound, one channel, 24000 samples per second, 16 bits.
-The end of wheels-loop is blended into its start instead, so that it can be played over
-and over.
+4500 Hz for creak, 1400 for refused, 7000 for wheels-loop and 5000 for the other loops, a
+fade at both ends, the same loudness for the takes of one sound, one channel, 24000 samples
+per second, 16 bits. The end of every loop is blended into its start instead, so that it can
+be played over and over. The loud and quiet stretches of prowler-loop are brought closer
+together, or it would seem to come and go.

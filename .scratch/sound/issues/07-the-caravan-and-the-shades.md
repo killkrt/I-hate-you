@@ -53,3 +53,11 @@ Read the Comments of ticket 04 first.
 - Chopped wood still sounds like an Ember gathered: the rules report both as Fire gained.
 - The code was checked by its author agent only: no separate review was run.
 - ⚠️ Not heard by the author yet: all of this during a whole Journey, with its loudness in the game, and on a real phone. The alternatives were all played equally loud.
+
+### 2026-12-27 — second round, after the author played
+
+- The author found the Shades annoying as they moved, and near even when far. They are now four recordings played over and over, chosen by the author over two versions made by code. They fade much faster with distance and get dull when far: many far Shades are fainter than one that is near.
+- The Torch now stands out over the Cart's fire, which was turned down. Below its warning it gets louder and gasps faster and faster (a flame flapping, chosen by the author); it used to get fainter.
+- The refill beside the Cart was not heard at all. It has a sound of its own while it lasts, made by code, and a jet of gas when the Torch is full (chosen by the author).
+- 🔀 The Prowler's recording was evened out after the author chose it: one stretch was five times as loud as another, and it seemed to come and go.
+- ⚠️ Not heard by the author yet: these sounds during a whole Journey, and on a phone.

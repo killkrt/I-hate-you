@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { CONTINUOUS_SOUNDS, Score, SHORT_SOUNDS, type Cue, type Heard, type Listener } from '../src/sound/score.ts';
 import type { GameEvent, Journey } from '../src/sim/types.ts';
 import { VILLAGES } from '../src/sim/villages.ts';
-import { hear, toMeasure, usualSetting, type Setting } from '../tools/sound/stage.ts';
+import { hear, THIRSTY, toMeasure, usualSetting, type Setting } from '../tools/sound/stage.ts';
 
 test('every short sound of the Score can be started on its own', () => {
   for (const sound of SHORT_SOUNDS) {
@@ -15,7 +15,7 @@ test('every short sound of the Score can be started on its own', () => {
 
 test('every continuous sound of the Score can be switched on alone, and off', () => {
   for (const sound of CONTINUOUS_SOUNDS) {
-    const heard = hear(new Score(), usualSetting(), { on: [sound] });
+    const heard = hear(new Score(), { ...usualSetting(), torch: THIRSTY }, { on: [sound] });
     assert.ok(heard.tones[sound].level > 0, `${sound} is heard`);
     for (const other of CONTINUOUS_SOUNDS) if (other !== sound) assert.equal(heard.tones[other].level, 0, `${other} is not`);
     assert.deepEqual(heard.cues, []);
