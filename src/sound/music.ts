@@ -63,6 +63,8 @@ const STRIP: Record<Blow, { loud: number; side: number; room: number; echo: numb
   boom: { loud: 0.4, side: 0, room: 0.6, echo: 0 },
   breath: { loud: 0.4, side: 0, room: 0.3, echo: 0 },
 };
+/** What happens to the drums once they have wholly fallen apart. The first four are how often a blow goes missing (less so the first kick of a bar, or the time would be lost), sounds broken, or stumbles into a second one. */
+const FALLEN = { missing: 0.38, firstMissing: 0.1, broken: 0.85, stumbles: 0.2, late: 0.06, sags: 0.25 }; // the last two: the most seconds a blow comes late, and how much its pitch can drop
 
 const ramp = (v: number, from: number, to: number): number => clamp((v - from) / (to - from), 0, 1);
 const between = (low: number, high: number, t: number): number => low * (high / low) ** t; // as the ear hears pitch
@@ -74,7 +76,7 @@ export class Music {
   private readonly chance: () => number; // its own: never the Journey's
   private readonly out: GainNode;
   private readonly into: AudioNode;
-  private readonly blows: Record<Blow, AudioBuffer[]>;
+  private readonly blows: Record<'whole' | 'broken', Record<Blow, AudioBuffer[]>>;
   private readonly taken = Object.fromEntries(BLOWS.map((name) => [name, 0])) as Record<Blow, number>; // how many times each was played: not the same take twice in a row
   private readonly cloud: AudioBuffer;
   private readonly wave: PeriodicWave; // of the chords
@@ -98,6 +100,7 @@ export class Music {
   private at = 0; // when the next sixteenth is due
   private count = 0; // of the sixteenths written
   private threat = 0; // as of the last beat: new blows come in on time
+  private crumble = 0; // as last told
   private turn: 'none' | 'gap' | 'scatter' = 'none'; // how a bar that closes a phrase ends
   private held: { source: AudioScheduledSourceNode; env: AudioParam }[] = []; // the notes of the chord under way
   private leaving: ReturnType<typeof setTimeout> | undefined;
@@ -106,7 +109,8 @@ export class Music {
     this.ctx = ctx;
     this.into = into;
     this.chance = chance;
-    this.blows = Object.fromEntries(BLOWS.map((name) => [name, matter.blows[name].map((take) => this.buffer([take]))])) as Music['blows'];
+    const takes = (of: Matter['blows']): Record<Blow, AudioBuffer[]> => Object.fromEntries(BLOWS.map((name) => [name, of[name].map((take) => this.buffer([take]))])) as Record<Blow, AudioBuffer[]>;
+    this.blows = { whole: takes(matter.blows), broken: takes(matter.broken) };
     this.cloud = this.buffer(matter.cloud);
     const dust = this.buffer(matter.dust);
 
@@ -264,6 +268,7 @@ export class Music {
   /** One sixteenth. */
   private write(mood: Mood, time: number): void {
     const { count } = this, place = count % BAR, at = time + SWING[count % 4] * STEP;
+    this.crumble = mood.crumble;
     if (place % 4 === 0) this.threat = mood.threat;
     if (place === 0) this.turn = count % PHRASE < PHRASE - BAR || this.threat < 0.3 ? 'none' : this.chance() < 0.6 ? 'gap' : 'scatter';
     if (count % PHRASE === 0) this.chord(at, mood.night);
@@ -302,17 +307,25 @@ export class Music {
     for (let i = 0; i < times; i++) this.blow(blow, at + i * STEP / times, now * (1 - 0.7 * i / times));
   }
 
-  /** One blow, never quite like the one before; `from` is how many seconds of it are left out at its start. */
+  /** One blow, never quite like the one before; `from` is how many seconds of it are left out at its start. When the drums fall apart it can go missing, come late, sag, sound broken and stumble. */
   private blow(blow: Blow, time: number, loud: number, pace = 1, from = 0): void {
-    const { chance } = this, takes = this.blows[blow], source = this.ctx.createBufferSource();
-    const at = time + 0.003 * chance(), strength = loud * (0.82 + 0.18 * chance());
-    source.buffer = takes[this.taken[blow]++ % takes.length];
-    source.playbackRate.value = pace * (1 + (chance() - 0.5) * (blow === 'kick' ? 0.01 : 0.08));
-    source.connect(this.gain(strength, this.strips[blow]));
-    source.start(at, from);
+    const { chance, crumble } = this, fails = (often: number): boolean => crumble > 0 && chance() < crumble * often;
+    if (fails(blow === 'kick' && this.count % BAR === 0 ? FALLEN.firstMissing : FALLEN.missing)) return;
+    const at = time + 0.003 * chance() + (crumble && crumble * FALLEN.late * chance()), strength = loud * (0.82 + 0.18 * chance());
+    const pitch = pace * (1 + (chance() - 0.5) * (blow === 'kick' ? 0.01 : 0.08)) * (1 - (crumble && crumble * FALLEN.sags * chance()));
+    this.strike(blow, at, strength, pitch, from, fails(FALLEN.broken));
+    if (fails(FALLEN.stumbles)) this.strike(blow, at + STEP / 2, strength / 2, pitch * 0.8, from, true);
     if (blow !== 'kick') return;
     this.giving.setTargetAtTime(1 - 0.82 * strength, at, 0.005);
     this.giving.setTargetAtTime(1, at + 0.07, 0.12);
+  }
+
+  private strike(blow: Blow, at: number, loud: number, pitch: number, from: number, broken: boolean): void {
+    const takes = this.blows[broken ? 'broken' : 'whole'][blow], source = this.ctx.createBufferSource();
+    source.buffer = takes[this.taken[blow]++ % takes.length];
+    source.playbackRate.value = pitch;
+    source.connect(this.gain(loud, this.strips[blow]));
+    source.start(at, from);
   }
 
   /** The chord of this moment, until the end of its phrase, and all that is tuned to its root. */

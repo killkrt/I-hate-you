@@ -5,7 +5,7 @@ import { createJourney } from '../../src/sim/journey.ts';
 import { spawnShade } from '../../src/sim/shades.ts';
 import type { GameEvent, Journey, ShadeKind, Side } from '../../src/sim/types.ts';
 import { VILLAGES } from '../../src/sim/villages.ts';
-import { CONTINUOUS_SOUNDS, lastsFor, Score, SHORT_SOUNDS, silence, WITHOUT_EVENT, type ContinuousSound, type Cue, type Heard, type Listener, type ShortSound } from '../../src/sound/score.ts';
+import { CONTINUOUS_SOUNDS, lastsFor, NO_MUSIC, Score, SHORT_SOUNDS, silence, WITHOUT_EVENT, type ContinuousSound, type Cue, type Heard, type Listener, type ShortSound } from '../../src/sound/score.ts';
 
 // The stage of the sound test: a Journey set as the author asks, and read by the
 // Score like any other. Nothing here decides what is heard: the sound test page and
@@ -29,18 +29,19 @@ export interface Setting {
   torch: number; // Fire in the Torch
   side: Side; // of the screen, where what is heard happens
   stoked: boolean;
+  defence: number; // the share of the Defence that is left, from 0 to 1: it counts at Night only
   shades: number; // how many of each kind there are, on each side of the screen
   outcome: Journey['outcome'];
   distance: number; // how far from the centre of the screen that is, in screens: 0.5 is the edge
 }
 
 /** The most each of them can be set to on the sound test page. */
-export const LARGEST = { load: CFG.HEAVY_AT, torch: CFG.TORCH_MAX, shades: 12, distance: 2 };
+export const LARGEST = { load: CFG.HEAVY_AT, torch: CFG.TORCH_MAX, defence: 1, shades: 12, distance: 2 };
 
 /** The start of a Journey, heard from where it happens. */
 export function usualSetting(village: VillageId = 'ashford'): Setting {
   const { load, bearer } = createJourney(1, VILLAGES[village]);
-  return { village, night: false, load, torch: bearer.torch, stoked: false, shades: 1, outcome: 'travelling', side: 1, distance: 0 };
+  return { village, night: false, load, torch: bearer.torch, stoked: false, defence: 1, shades: 1, outcome: 'travelling', side: 1, distance: 0 };
 }
 
 /** The Journey the Score is shown, where it is heard from and where what is heard happens: the Bearer at the centre of the screen, the Cart and a Follower at that place, and Shades as far from the centre, on both sides. */
@@ -100,16 +101,20 @@ export const EVENTS: readonly GameEvent[] = [
   { type: 'camp', made: false },
 ];
 
-/** What the Score says is heard when one short sound starts, over the continuous sounds that are switched on. */
-export function hear(score: Score, setting: Setting, play: { start?: ShortSound; on?: readonly ContinuousSound[] }): Heard {
+/** What the Score says is heard when one short sound starts, over the continuous sounds and the Music, if they are switched on. */
+export function hear(score: Score, setting: Setting, play: { start?: ShortSound; on?: readonly ContinuousSound[]; music?: boolean }): Heard {
   const { journey, listener, there } = stage(setting);
   const byItself = WITHOUT_EVENT.find((sound) => sound === play.start); // no event starts it: it is asked for
   const events = play.start && !byItself ? eventsThatStart(play.start, score, journey).map((event) => ('x' in event ? { ...event, x: there } : event)) : [];
+  if (setting.defence < 1) { // the Score has to see it whole before it gives way
+    score.read(journey, [], listener);
+    for (const follower of journey.followers) follower.hp *= setting.defence;
+  }
   const heard = score.read(journey, events, listener);
   const cues: Cue[] = byItself ? score.withoutEvent(byItself, journey, there, listener) : heard.cues.filter((cue) => cue.sound === play.start);
   const tones = { ...heard.tones };
   for (const sound of CONTINUOUS_SOUNDS) if (!play.on?.includes(sound)) tones[sound] = silence().tones[sound];
-  return { ...silence(), cues, tones }; // nothing is turned down: each sound is judged at its own level
+  return { ...silence(), cues, tones, music: play.music ? heard.music : NO_MUSIC }; // nothing is turned down: each sound is judged at its own level
 }
 
 /** The Score is asked which event starts a sound: one event at a time, each in a Journey of its own, heard from where it happens. */

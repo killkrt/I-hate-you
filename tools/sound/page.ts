@@ -47,6 +47,7 @@ function make<K extends keyof HTMLElementTagNameMap>(tag: K, set: Partial<HTMLEl
 export function openSoundTest(): void {
   const setting: Setting = usualSetting(), score = new Score(), speakers = new Speakers();
   const on = new Set<ContinuousSound>(); // the continuous sounds switched on
+  let music = false; // whether the Music is switched on
   let waiting: { sound: ShortSound; until: number } | null = null; // a short sound asked for before the browser let any sound start
   let burning: number | null = null; // when the Torch was last seen burning down, since its button was pressed
   let last: { sound: ShortSound; heard: Heard } | null = null; // the last short sound started, and what the Score said of it
@@ -67,7 +68,7 @@ export function openSoundTest(): void {
   }
 
   /** A slider for a number of the setting, with what it stands for beside it. */
-  function slider(title: string, key: 'load' | 'torch' | 'shades' | 'distance', step: number, says: (value: number) => string): Child {
+  function slider(title: string, key: 'load' | 'torch' | 'defence' | 'shades' | 'distance', step: number, says: (value: number) => string): Child {
     const input = make('input', { type: 'range', min: '0', max: String(LARGEST[key]), step: String(step) }), value = make('output');
     input.oninput = () => { setting[key] = Number(input.value); show(); };
     refresh.push(() => { input.value = String(setting[key]); value.textContent = says(setting[key]); });
@@ -89,6 +90,10 @@ export function openSoundTest(): void {
   });
   const buttonsOf = (short: boolean): HTMLElement[] => soundButtons.filter(({ sound }) => (sound.lasts !== undefined) === short).map(({ button }) => button);
 
+  const musicButton = make('button', { type: 'button', textContent: 'Music' });
+  musicButton.onclick = () => { music = !music; show(); };
+  refresh.push(() => musicButton.setAttribute('aria-pressed', String(music)));
+
   const burn = make('button', { type: 'button', textContent: 'Burn the Torch down' });
   burn.onclick = () => { on.add('torch'); setting.torch = LARGEST.torch; burning = performance.now(); show(); };
 
@@ -97,7 +102,7 @@ export function openSoundTest(): void {
     make('header', {}, make('h1', {}, 'Sound test'), state),
     make('section', { className: 'sounds' },
       make('h2', {}, 'Short: play once'), make('div', { className: 'row' }, ...buttonsOf(true)),
-      make('h2', {}, 'Continuous: on or off'), make('div', { className: 'row' }, ...buttonsOf(false)),
+      make('h2', {}, 'Continuous: on or off'), make('div', { className: 'row' }, ...buttonsOf(false), musicButton),
     ),
     make('section', { className: 'setting' },
       ...choice('Side', [-1, 1] as const, (side) => (side < 0 ? 'Left' : 'Right'), () => setting.side, (side) => { setting.side = side; }),
@@ -105,6 +110,7 @@ export function openSoundTest(): void {
       slider('Load', 'load', 1, (load) => String(load)),
       slider('Fire in the Torch', 'torch', 0.1, (torch) => torch.toFixed(1)),
       burn,
+      slider('Defence left, at Night', 'defence', 0.01, (defence) => `${Math.round(defence * 100)}%`), // heard in the Music
       slider('Shades of each kind, on each side', 'shades', 1, (shades) => String(shades)),
     ),
     make('section', { className: 'setting' },
@@ -122,7 +128,7 @@ export function openSoundTest(): void {
     const { sound, until } = waiting;
     waiting = null;
     if (performance.now() > until) return;
-    const heard = hear(score, setting, { start: sound, on: [...on] });
+    const heard = hear(score, setting, { start: sound, on: [...on], music });
     speakers.play(heard);
     last = { sound, heard };
     show();
@@ -135,6 +141,10 @@ export function openSoundTest(): void {
       const { level, side, body, broken, pace } = hear(score, setting, { on: [sound] }).tones[sound];
       return `${words(sound)}: level ${level.toFixed(2)}, side ${side.toFixed(2)}, body ${body.toFixed(2)}, broken ${broken.toFixed(2)}, pace ${pace.toFixed(2)}`;
     });
+    if (music) {
+      const { beat, threat, warmth, muffle, crumble } = hear(score, setting, { music }).music;
+      lines.push(`Music: beat ${beat.toFixed(2)}, threat ${threat.toFixed(2)}, warmth ${warmth.toFixed(2)}, muffle ${muffle.toFixed(2)}, crumble ${crumble.toFixed(2)}`);
+    }
     if (last) {
       const cue = last.heard.cues[0];
       lines.unshift(`${words(last.sound)}: ${cue ? `side ${cue.side.toFixed(2)}, loudness ${cue.loudness.toFixed(2)}, pitch ${cue.pitch.toFixed(2)}` : 'not heard with this setting'}`);
@@ -156,7 +166,7 @@ export function openSoundTest(): void {
     requestAnimationFrame(frame);
     burnDown();
     play();
-    speakers.play(hear(score, setting, { on: [...on] }));
+    speakers.play(hear(score, setting, { on: [...on], music }));
     const slow = pressedAt !== null && performance.now() > pressedAt + 1000; // a browser takes a moment to start its sound
     const now = speakers.running ? 'Sound is on' : slow ? 'No sound from this browser' : 'Sound starts with the first press';
     if (state.textContent !== now) state.textContent = now;

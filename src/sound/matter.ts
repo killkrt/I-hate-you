@@ -13,6 +13,7 @@ export type Blow = (typeof BLOWS)[number];
 export type Samples = Float32Array<ArrayBuffer>;
 export interface Matter {
   blows: Record<Blow, Samples[]>; // a few takes of each, in one channel
+  broken: Record<Blow, Samples[]>; // the same takes, from a machine that is failing
   cloud: Samples[]; // the rest is in two channels
   dust: Samples[];
   hall: Samples[];
@@ -25,11 +26,12 @@ const TAU = Math.PI * 2, TAKES = 5;
 
 /** `rate` is in samples per second. Always the same samples for the same rate. */
 export function makeMatter(rate: number): Matter {
-  const blows = {} as Matter['blows'];
+  const blows = {} as Matter['blows'], broken = {} as Matter['broken'];
   BLOWS.forEach((name, b) => {
     blows[name] = Array.from({ length: TAKES }, (_, take) => finish(blow(name, rate, randomFrom(4000 + b * 100 + take), take), rate));
+    broken[name] = blows[name].map((whole, take) => ruin(whole, rate, take));
   });
-  return { blows, cloud: cloud(rate), dust: dust(rate), hall: hall(rate) };
+  return { blows, broken, cloud: cloud(rate), dust: dust(rate), hall: hall(rate) };
 }
 
 function blow(name: Blow, rate: number, chance: () => number, take: number): Samples {
@@ -122,6 +124,18 @@ function finish(samples: Samples, rate: number): Samples {
     peak = Math.max(peak, Math.abs(samples[i]));
   }
   for (let i = 0; i < samples.length; i++) samples[i] *= 0.95 / peak * Math.min(1, (samples.length - 1 - i) / fade);
+  return samples;
+}
+
+/** The same blow from a machine that is failing: fewer samples, fewer levels, sagging, with gaps. */
+function ruin(whole: Samples, rate: number, take: number): Samples {
+  const chance = randomFrom(900 + take), hold = Math.round(rate / [9000, 3800, 12000, 6000][take % 4]), gap = Math.round(rate * 0.017), samples = new Float32Array(whole.length);
+  let held = 0, open = true;
+  for (let i = 0; i < samples.length; i++) {
+    if (i % gap === 0) open = i === 0 || chance() < 0.72; // its start is always there, or it would not be a blow
+    if (i % hold === 0) held = Math.round(whole[Math.floor(i * (1 - 0.16 * i / samples.length))] * 7) / 7;
+    samples[i] = open ? held * 0.85 : 0;
+  }
   return samples;
 }
 

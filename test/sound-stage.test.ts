@@ -30,6 +30,16 @@ test('a short sound starts over the continuous ones that are on', () => {
   assert.ok(heard.tones.wind.level > 0);
 });
 
+test('the Music is heard only when it is switched on, and its drums fall apart as the Defence that was set gives way', () => {
+  const crumble = (defence: number, night = true): number => hear(new Score(), { ...usualSetting(), night, defence }, { music: true }).music.crumble;
+  assert.equal(hear(new Score(), usualSetting(), {}).music.level, 0);
+  assert.equal(hear(new Score(), usualSetting(), { music: true }).music.level, 1);
+  assert.equal(crumble(1), 0);
+  assert.ok(crumble(0.5) > 0 && crumble(0.5) < crumble(0.2));
+  assert.equal(crumble(0), 1);
+  assert.equal(crumble(0, false), 0, 'not by Day');
+});
+
 /** The one short sound started with this setting, if it is heard at all. */
 const strike = (setting: Partial<Setting>): Cue | undefined => hear(new Score(), { ...usualSetting(), ...setting }, { start: 'strike' }).cues[0];
 

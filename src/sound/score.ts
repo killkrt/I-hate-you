@@ -149,6 +149,7 @@ const BREAKS_AT = 0.5; // how broken a fire is as soon as it falls below its war
 const BEAT = { from: 0.3, full: 0.75, byDay: 0.75, shades: 2 }; // how dark it is when the beat of the Music begins to come in and when it is all there; how much of it Shades bring by Day, and how strong they must be for that
 const THREAT = { many: 7.5, fallOff: 1 }; // the strength of the Shades nearby at which the Music is nearly two thirds of the way to its fullest, and how fast one counts less with distance
 const MUFFLED = { atWarning: 0.35, belowShare: 0.6 }; // how muffled the Music is when the Torch reaches its warning, and the share of a full Torch below which it begins to be
+const CRUMBLE = 1.3; // above 1, the first blows the Defence takes are heard less than the last ones
 
 /** One short sound to start. */
 export interface Cue {
@@ -176,6 +177,7 @@ export interface Mood {
   threat: number; // how many blows there are, and how loud and bright what moves with them is
   warmth: number; // from one cold note to a full, warm chord
   muffle: number; // from open to almost nothing left
+  crumble: number; // from solid drums to ones that fall apart
 }
 
 /** What should be heard now. */
@@ -191,7 +193,7 @@ const ALL: Heard['shares'] = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 }; // nothing is tur
 
 export const SILENT: Tone = { level: 0, side: 0, body: 0, broken: 0, pace: 1, near: 1 };
 
-export const NO_MUSIC: Mood = { level: 0, night: 0, beat: 0, threat: 0, warmth: 0, muffle: 0 };
+export const NO_MUSIC: Mood = { level: 0, night: 0, beat: 0, threat: 0, warmth: 0, muffle: 0, crumble: 0 };
 
 /** Nothing to hear: for a hidden page and for when sounds and Music are off. */
 export function silence(): Heard {
@@ -212,13 +214,14 @@ export class Score {
   private journey: Journey | null = null; // the one last read
   private playing: Playing[] = []; // the short sounds started and not ended yet, from the oldest
   private shares = ALL;
+  private defended: { journey: Journey; most: number } | null = null; // the Journey whose Defence was last read, and the most it had since nightfall
   private thirsty = false; // whether the Torch has been low enough for the end of its refill to be heard
 
   /** `chance` gives the variations between one sound and the next: a source of its own, never the Journey's seed. */
   constructor(chance: () => number = Math.random) { this.chance = chance; }
 
   read(j: Journey, events: readonly GameEvent[], listener: Listener): Heard {
-    const music = this.on.music ? mood(j, listener) : NO_MUSIC;
+    const crumble = this.crumble(j), music = this.on.music ? mood(j, listener, crumble) : NO_MUSIC; // the Defence is followed even with the Music off: it can be turned on in the middle of a Night
     if (!this.on.sounds) return { ...silence(), music };
     const started: Cue[] = [];
     events.forEach((event, i) => {
@@ -269,6 +272,14 @@ export class Score {
     return { 1: share(1), 2: share(2), 3: share(3), 4: share(4), 5: share(5) };
   }
 
+  /** How much of the Defence has given way: what Followers and barricades have left, against the most they had together since nightfall. Those who die and what breaks are gone from the Journey, so the most has to be remembered. None by Day, nor with nothing to lose. */
+  private crumble(j: Journey): number {
+    if (j !== this.defended?.journey || j.phase === 'day') this.defended = { journey: j, most: 0 };
+    if (j.phase === 'day') return 0;
+    const left = [...j.followers, ...j.barricades].reduce((sum, { hp }) => sum + Math.max(0, hp), 0), most = this.defended.most = Math.max(this.defended.most, left);
+    return most > 0 ? (1 - left / most) ** CRUMBLE : 0;
+  }
+
   /** The short sounds of before are not heard any more: they were cut, or belong to another Journey. */
   private forget(): void {
     this.playing = [];
@@ -280,7 +291,7 @@ export class Score {
   onScreen(j: Journey, listener?: Listener): Heard {
     this.forget();
     const heard = silence();
-    if (listener && this.on.music) heard.music = mood(j, listener);
+    if (listener && this.on.music) heard.music = mood(j, listener, this.crumble(j));
     if (!this.on.sounds) return heard;
     const outside = wind(j);
     heard.tones.wind = { ...outside, level: Math.max(UNDER_SCREENS.least, UNDER_SCREENS.share * outside.level) };
@@ -342,12 +353,12 @@ export class Score {
   private vary(usualPitch: number): number { return usualPitch * (1 + (this.chance() * 2 - 1) * PITCH_SPREAD); }
 }
 
-/** What the Music follows: the time of day, the Shades nearby, the Torch and the Load. A beat comes in through dusk, goes on all Night and is gone soon after dawn; Shades met by Day bring one too, softer. */
-function mood(j: Journey, listener: Listener): Mood {
+/** What the Music follows: the time of day, the Shades nearby, the Torch, the Load and how much of the Defence has given way. A beat comes in through dusk, goes on all Night and is gone soon after dawn; Shades met by Day bring one too, softer. */
+function mood(j: Journey, listener: Listener, crumble: number): Mood {
   if (j.outcome !== 'travelling') return NO_MUSIC;
   const night = darkness(j), strength = j.shades.reduce((sum, s) => sum + (s.hp > 0 ? CFG.SHADES[s.kind].weight * loudnessAt(s.x, listener, THREAT.fallOff) : 0), 0);
   return {
-    level: 1, night, warmth: weight(j), muffle: muffled(j),
+    level: 1, night, warmth: weight(j), muffle: muffled(j), crumble,
     beat: Math.max(ramp(night, BEAT.from, BEAT.full), BEAT.byDay * ramp(strength, 0, BEAT.shades)),
     threat: 1 - Math.exp(-strength / THREAT.many), // the first Shades change it most
   };
