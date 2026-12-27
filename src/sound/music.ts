@@ -11,6 +11,7 @@ import type { Mood } from './score.ts';
 
 const LOUDNESS = 0.7; // of the Music as a whole, beside the other sounds
 const FADE = 0.4; // seconds it takes to come and to go, as any continuous sound
+const RISE = 1.5; // the same when it comes out of silence with no beat: an atmosphere is there before it is noticed
 const GONE = 3; // seconds after which nothing is left of it, and it stops costing anything
 const AHEAD = 0.25; // seconds written before they are heard, so that a slow frame leaves no hole
 
@@ -212,9 +213,10 @@ export class Music {
   play(mood: Mood): void {
     const now = this.ctx.currentTime;
     if (mood.level !== this.level) {
+      const fade = this.level === 0 && mood.beat === 0 ? RISE : FADE;
       if (this.level === 0) this.begin(now, mood);
       if (mood.level === 0) this.rest(now);
-      this.out.gain.setTargetAtTime(mood.level * LOUDNESS, now, FADE);
+      this.out.gain.setTargetAtTime(mood.level * LOUDNESS, now, fade);
       this.level = mood.level;
     }
     if (this.level === 0) return;

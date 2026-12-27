@@ -78,9 +78,9 @@ test('what the player does on a screen is answered from the centre, each thing w
   }
 });
 
-test('with sound off, screens are silent', () => {
+test('with sounds and Music off, screens are silent', () => {
   const score = new Score();
-  score.on.sounds = false;
+  Object.assign(score.on, { sounds: false, music: false });
   assert.deepEqual(score.onScreen(emptyJourney(VILLAGES.ashford)), silence());
   for (const sound of SCREEN_SOUNDS) assert.deepEqual(score.answer(sound), []);
 });

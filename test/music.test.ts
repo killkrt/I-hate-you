@@ -176,13 +176,33 @@ testEachVillage('what is lost with the Music off is heard when it is turned on',
   assert.equal(crumble(), 1);
 });
 
-testEachVillage('there is Music only while the Journey goes on, and on no screen but the one where its volume is chosen', (village) => {
+testEachVillage('every screen has the Music quiet, far and without drums, but the one where its volume is chosen has that of the Journey', (village) => {
   const j = midnight(village), score = new Score(), listener = { x: j.bearer.x, width: SCREEN };
+  spawnShade(j, 'brute', j.bearer.x + 20);
   const { music } = score.read(j, [], listener);
-  assert.ok(music.level > 0);
-  assert.deepEqual(score.onScreen(j).music, NO_MUSIC);
+  for (const behind of [j, midday(village), { ...j, outcome: 'arrived' as const }, { ...j, outcome: 'lost' as const, load: 0 }]) {
+    const { level, beat, threat, muffle, warmth } = score.onScreen(behind).music;
+    assert.ok(level > 0 && level < music.level && muffle > 0 && warmth > 0);
+    assert.deepEqual([beat, threat], [0, 0]);
+  }
   assert.deepEqual(score.onScreen(j, listener).music, music);
-  for (const outcome of ['arrived', 'lost'] as const) assert.deepEqual(score.read({ ...j, outcome }, [], listener).music, NO_MUSIC);
+  score.on.music = false;
+  assert.deepEqual(score.onScreen(j).music, NO_MUSIC);
+});
+
+testEachVillage('an ending has no beat: on arrival the Music opens, then fades; when the Fire is lost it sinks; both are gone in time', (village) => {
+  const j = midnight(village), score = new Score(), moments = Array.from({ length: 21 }, (_, i) => i / 20);
+  const during = (outcome: 'arrived' | 'lost'): Mood[] => moments.map((ended) => score.read({ ...j, outcome }, [], { x: j.bearer.x, width: SCREEN }, ended).music);
+  const arrived = during('arrived'), lost = during('lost');
+  for (const moods of [arrived, lost]) {
+    assert.ok(moods.every(({ beat }) => beat === 0));
+    assert.equal(moods[0].level, 1, 'it does not stop short');
+    moods.slice(1).forEach(({ level }, i) => assert.ok(level <= moods[i].level));
+    assert.equal(moods.at(-1)!.level, 0);
+  }
+  assert.ok(arrived.every(({ warmth, muffle }) => warmth === 1 && muffle === 0));
+  assert.equal(arrived[5].level, 1, 'it opens before it fades');
+  assert.ok(lost[10].muffle === 1 && lost[5].level < 1);
 });
 
 testEachVillage('Music off silences only the Music, sounds off only the sounds', (village) => {

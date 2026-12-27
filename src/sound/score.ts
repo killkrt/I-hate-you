@@ -149,6 +149,9 @@ const BREAKS_AT = 0.5; // how broken a fire is as soon as it falls below its war
 const BEAT = { from: 0.3, full: 0.75, byDay: 0.75, shades: 2 }; // how dark it is when the beat of the Music begins to come in and when it is all there; how much of it Shades bring by Day, and how strong they must be for that
 const THREAT = { many: 7.5, fallOff: 1 }; // the strength of the Shades nearby at which the Music is nearly two thirds of the way to its fullest, and how fast one counts less with distance
 const MUFFLED = { atWarning: 0.35, belowShare: 0.6 }; // how muffled the Music is when the Torch reaches its warning, and the share of a full Torch below which it begins to be
+const MUSIC_UNDER_SCREENS = { level: 0.25, warmth: 0.5, muffle: 0.35 }; // how quiet, how warm and how far away the Music is under a screen
+const FAREWELL = { from: 0.3, gone: 0.8 }; // how much of an arrival has passed when the Music, wide open, begins to fade, and when it is gone
+const SINKS = { muffled: 0.35, gone: 0.6 }; // the same for the loss of the Fire: when it is wholly muffled, and when it is gone
 const CRUMBLE = 1.3; // above 1, the first blows the Defence takes are heard less than the last ones
 
 /** One short sound to start. */
@@ -220,8 +223,9 @@ export class Score {
   /** `chance` gives the variations between one sound and the next: a source of its own, never the Journey's seed. */
   constructor(chance: () => number = Math.random) { this.chance = chance; }
 
-  read(j: Journey, events: readonly GameEvent[], listener: Listener): Heard {
-    const crumble = this.crumble(j), music = this.on.music ? mood(j, listener, crumble) : NO_MUSIC; // the Defence is followed even with the Music off: it can be turned on in the middle of a Night
+  /** `ended` is how much of its ending has passed, from 0 to 1, once a Journey is over: its own clock has stopped by then. */
+  read(j: Journey, events: readonly GameEvent[], listener: Listener, ended = 0): Heard {
+    const crumble = this.crumble(j), music = !this.on.music ? NO_MUSIC : j.outcome === 'travelling' ? mood(j, listener, crumble) : ending(j, ended); // the Defence is followed even with the Music off: it can be turned on in the middle of a Night
     if (!this.on.sounds) return { ...silence(), music };
     const started: Cue[] = [];
     events.forEach((event, i) => {
@@ -287,11 +291,11 @@ export class Score {
   }
 
 
-  /** What is heard on any screen, the pause included: nothing of the Journey behind it but its wind, quietly. With a listener, its Music goes on too: for the screen where the player chooses how loud it is. */
+  /** What is heard on any screen, the pause included: nothing of the Journey behind it but its wind, quietly, and the Music as a distant atmosphere, without a beat. With a listener, the Music is that of the Journey: for the screen where the player chooses how loud it is. */
   onScreen(j: Journey, listener?: Listener): Heard {
     this.forget();
     const heard = silence();
-    if (listener && this.on.music) heard.music = mood(j, listener, this.crumble(j));
+    if (this.on.music) heard.music = listener ? mood(j, listener, this.crumble(j)) : { ...NO_MUSIC, ...MUSIC_UNDER_SCREENS, night: darkness(j) };
     if (!this.on.sounds) return heard;
     const outside = wind(j);
     heard.tones.wind = { ...outside, level: Math.max(UNDER_SCREENS.least, UNDER_SCREENS.share * outside.level) };
@@ -355,13 +359,18 @@ export class Score {
 
 /** What the Music follows: the time of day, the Shades nearby, the Torch, the Load and how much of the Defence has given way. A beat comes in through dusk, goes on all Night and is gone soon after dawn; Shades met by Day bring one too, softer. */
 function mood(j: Journey, listener: Listener, crumble: number): Mood {
-  if (j.outcome !== 'travelling') return NO_MUSIC;
   const night = darkness(j), strength = j.shades.reduce((sum, s) => sum + (s.hp > 0 ? CFG.SHADES[s.kind].weight * loudnessAt(s.x, listener, THREAT.fallOff) : 0), 0);
   return {
     level: 1, night, warmth: weight(j), muffle: muffled(j), crumble,
     beat: Math.max(ramp(night, BEAT.from, BEAT.full), BEAT.byDay * ramp(strength, 0, BEAT.shades)),
     threat: 1 - Math.exp(-strength / THREAT.many), // the first Shades change it most
   };
+}
+
+/** The Music once the Journey is over, without a beat. On arrival it opens wide, then fades; when the Fire is lost it sinks and is gone. */
+function ending(j: Journey, ended: number): Mood {
+  if (j.outcome === 'arrived') return { ...NO_MUSIC, level: 1 - ramp(ended, FAREWELL.from, FAREWELL.gone), warmth: 1 };
+  return { ...NO_MUSIC, level: 1 - ramp(ended, 0, SINKS.gone), night: 1, muffle: ramp(ended, 0, SINKS.muffled) };
 }
 
 /** How much the Music is muffled by a Torch that burns down: a hint before its warning, then quickly, and wholly while the Bearer is fallen. */
