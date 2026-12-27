@@ -271,6 +271,16 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
     loudness: 1.3,
     lasts: 3.2,
   },
+  // a crow far away, cawing two or three times
+  crow: {
+    takes: [
+      new URL('./recordings/crow-1.wav', import.meta.url).href,
+      new URL('./recordings/crow-2.wav', import.meta.url).href,
+      new URL('./recordings/crow-3.wav', import.meta.url).href,
+    ],
+    loudness: 1.2,
+    lasts: 3.9,
+  },
 };
 
 /** The recordings played over and over: their end is blended into their start. */
@@ -462,13 +472,12 @@ export class Instruments {
     this.out = ctx.createGain();
     this.out.gain.value = VOLUME;
     this.out.connect(ceiling(ctx, ctx.destination)); // many Moves at once are held back, not cut off
-    const read = async (address: string): Promise<AudioBuffer> => ctx.decodeAudioData((await download(address)).slice(0)); // a copy: decoding empties what it is given
     const loops: Promise<void>[] = [];
     const replay: Kit['replay'] = (address, pace = 1, from = 0) => {
       const source = ctx.createBufferSource();
       source.loop = true;
       source.playbackRate.value = pace;
-      loops.push(read(address).then((recording) => { source.buffer = recording; source.start(0, recording.duration * from); }, () => { /* done without */ }));
+      loops.push(this.read(address).then((recording) => { source.buffer = recording; source.start(0, recording.duration * from); }, () => { /* done without */ }));
       return source;
     };
     const kit: Kit = { ctx, air: noiseOf(ctx, 2, 5), hiss: noiseOf(ctx, 1, 7), replay };
@@ -482,7 +491,7 @@ export class Instruments {
     this.ready = Promise.all([...loops, ...SHORT_SOUNDS.map(async (name) => {
       this.takes[name] = [];
       this.played[name] = 0;
-      const found = await Promise.allSettled(SHORT[name].takes.map(read));
+      const found = await Promise.allSettled(SHORT[name].takes.map((address) => this.read(address)));
       this.takes[name] = found.flatMap((take) => (take.status === 'fulfilled' ? [take.value] : [])); // the ones that are missing are done without
     })]).then(() => {});
   }
@@ -503,6 +512,13 @@ export class Instruments {
     for (const cue of heard.cues) this.start(cue, now);
   }
 
+  /** Plays a short sound from other recordings from now on: for the sound test page, to compare them. */
+  async tryOut(sound: ShortSound, addresses: readonly string[]): Promise<void> {
+    const takes = await Promise.all(addresses.map((address) => this.read(address)));
+    await this.ready; // or the usual ones would take their place again
+    this.takes[sound] = takes;
+  }
+
   /** Ends the short sounds still being heard. */
   cut(): void {
     const now = this.ctx.currentTime;
@@ -511,6 +527,10 @@ export class Instruments {
       source.stop(now + CUT * 8);
     }
     this.sounding.clear();
+  }
+
+  private async read(address: string): Promise<AudioBuffer> {
+    return this.ctx.decodeAudioData((await download(address)).slice(0)); // a copy: decoding empties what it is given
   }
 
   private start(cue: Cue, at: number): void {
@@ -564,6 +584,9 @@ export class Speakers {
     if (!this.running) return;
     try { this.instruments!.play(heard); } catch (error) { this.giveUp(error); }
   }
+
+  /** As for the Instruments: once sound has started. */
+  async tryOut(sound: ShortSound, addresses: readonly string[]): Promise<void> { await this.instruments?.tryOut(sound, addresses); }
 
   /** For when the Journey stops being heard: a short sound would otherwise go on to its end. */
   cut(): void {

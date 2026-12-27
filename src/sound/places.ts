@@ -25,18 +25,18 @@ export interface PlaceSound {
   byChance: Record<ChanceSound, NowAndThen>;
 }
 
-// Open hills: a wind that comes in gusts, and a tree here and there.
+// Open hills: a wind that comes in gusts, a tree here and there, and a few crows.
 const ashford: PlaceSound = {
   day: { level: 0.8, body: 0.35, broken: 0.6 },
   night: { level: 0.5, body: 0.8, broken: 0.35 },
-  byChance: { creak: { every: 18, loudness: 1, pitch: 1 } },
+  byChance: { creak: { every: 18, loudness: 1, pitch: 1 }, crow: { every: 30, loudness: 1, pitch: 1 } },
 };
 
-// A drowned valley: the air hardly moves and hums low, among large dead trees.
+// A drowned valley: the air hardly moves and hums low, among large dead trees. Hardly a crow comes here.
 const hollowmere: PlaceSound = {
   day: { level: 0.6, body: 0.65, broken: 0.15 },
   night: { level: 0.42, body: 1, broken: 0.05 },
-  byChance: { creak: { every: 11, loudness: 0.9, pitch: 0.85 } },
+  byChance: { creak: { every: 11, loudness: 0.9, pitch: 0.85 }, crow: { every: 45, loudness: 0.8, pitch: 0.93 } },
 };
 
 const PLACES: Record<VillageId, PlaceSound> = { ashford, hollowmere };

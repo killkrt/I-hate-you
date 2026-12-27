@@ -3,7 +3,8 @@ CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/), as decla
 on the pages below. Found and cut on 2026-12-27.
 
 They come from the USC Cinema and Sunset Editorial collections of sound effects, on
-the Internet Archive:
+the Internet Archive, except for the crows, recorded in Vienna by someone who
+published them there:
 
   Red Library: Creaks        https://archive.org/details/Red_Library_Creaks
   Red Library: Fire          https://archive.org/details/Red_Library_Fire
@@ -25,6 +26,7 @@ the Internet Archive:
   SSE Library: DESTRUCTION       https://archive.org/details/SSE_Library_DESTRUCTION
   SSE Library: SWOOSHES          https://archive.org/details/SSE_Library_SWOOSHES
   SSE Library: WEAPONS           https://archive.org/details/SSE_Library_WEAPONS
+  Cuervos en Viena               https://archive.org/details/1200pxCrowsInEngland
 
 Each file is a stretch of a longer tape. The time is where the stretch starts.
 
@@ -96,10 +98,13 @@ Each file is a stretch of a longer tape. The time is where the stretch starts.
   torch-low-1.wav         R27-32-Heavy Cloth Fluttering or Torch.wav                                   5.37 s
   torch-low-2.wav         the same                                                                    20.45 s
   torch-full-1.wav        GAS/FIREGas_Igniting gas jets; trike and gas flame_CS_USC.wav               13.06 s
+  crow-1.wav              Cuervos en Vienna.flac                                                      25.10 s
+  crow-2.wav              the same                                                                    63.80 s
+  crow-3.wav              the same                                                                     1.85 s
 
 Changes: nothing below 40 Hz (below 60 for steal and rise, 120 for fall, 300 for
-gather, 90 for creak, 60 for every file after creak, 50 for wheels-loop), nothing above
-4500 Hz for creak, 1400 for refused, 7000 for wheels-loop and 5000 for the other loops, a
+gather, 90 for creak, 60 for every file after creak, 50 for wheels-loop, 500 for crow), nothing above
+4500 Hz for creak, 5000 for crow, 1400 for refused, 7000 for wheels-loop and 5000 for the other loops, a
 fade at both ends, the same loudness for the takes of one sound, one channel, 24000 samples
 per second, 16 bits. The end of every loop is blended into its start instead, so that it can
 be played over and over. The loud and quiet stretches of prowler-loop are brought closer

@@ -1,0 +1,12 @@
+Recordings the author can choose instead of the crow the game plays: heard on the sound
+test page only, never part of the game. In the public domain: given to it with CC0 1.0
+Universal (https://creativecommons.org/publicdomain/zero/1.0/), as declared on the pages
+below. Found and cut on 2026-12-27.
+
+  crow-flock-1.wav   Cuervos en Vienna.flac                      7.40 s
+                     https://archive.org/details/1200pxCrowsInEngland
+  crow-raven-1.wav   MISC/BIRDMisc_Raven scolding_CS_USC.wav    39.20 s
+                     https://archive.org/details/SSE_Library_BIRDS
+
+The time is where the stretch starts. Changed as the crow of the game was: see
+src/sound/recordings/CC0.txt.

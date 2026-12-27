@@ -17,13 +17,16 @@ export const SHORT_SOUNDS = [
   'torchLow', 'torchFull', 'step', 'struck', 'refused', 'hire', 'build', 'makeCamp', 'breakCamp',
   'guardBlow', 'slingerShot', 'followerHit', 'followerDies', 'barricadeHit', 'barricadeBreaks',
   'shadeHit', 'shadeDies', 'shadeBurns', 'ambush',
-  'creak',
+  'creak', 'crow',
 ] as const;
 export type ShortSound = (typeof SHORT_SOUNDS)[number];
 
 /** The short sounds that come by themselves, now and then. How often is a setting of each Village. */
-export const BY_CHANCE = ['creak'] as const satisfies readonly ShortSound[];
+export const BY_CHANCE = ['creak', 'crow'] as const satisfies readonly ShortSound[];
 export type ChanceSound = (typeof BY_CHANCE)[number];
+
+/** Those of them never heard at Night: when the crows fall silent, the danger is near. */
+const ONLY_BY_DAY: readonly ChanceSound[] = ['crow'];
 
 /** The short sounds no event starts: those that come by chance, the steps of the Bearer and what the Torch says of itself. */
 export const WITHOUT_EVENT = [...BY_CHANCE, 'step', 'torchLow', 'torchFull'] as const satisfies readonly ShortSound[];
@@ -160,9 +163,10 @@ export class Score {
     } };
   }
 
-  /** One of the sounds no event starts, heard now from this place, as it is in this Village. */
+  /** One of the sounds no event starts, heard now from this place, as it is in this Village: nothing at Night, if it is only heard by Day. */
   withoutEvent(sound: EventlessSound, j: Journey, x: number, listener: Listener): Cue[] {
     if (!isByChance(sound)) return this.cue(sound, x, listener);
+    if (j.phase === 'night' && ONLY_BY_DAY.includes(sound)) return [];
     const { loudness, pitch } = soundOf(j.village).byChance[sound];
     return this.cue(sound, x, listener, loudness, pitch);
   }
