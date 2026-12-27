@@ -1,4 +1,4 @@
-import type { ShortSound } from '../../src/sound/score.ts';
+import type { ContinuousSound, ShortSound } from '../../src/sound/score.ts';
 
 // Recordings to choose among by ear, on the sound test page only.
 // Where each comes from is in candidates/CC0.txt; the first of each sound is the one the game plays now.
@@ -21,7 +21,21 @@ const CROWS: readonly Candidate[] = [
   { name: 'C: a raven', source: 'SSE Library: BIRDS, archive.org/details/SSE_Library_BIRDS, CC0', takes: [new URL('./candidates/crow-raven-1.wav', import.meta.url).href] },
 ];
 
+const HEARTHS: readonly Candidate[] = [
+  { name: 'A: close up', source: 'Red Library: Fire, archive.org/details/Red_Library_Fire, CC0', takes: [new URL('../../src/sound/recordings/cart-fire-loop.wav', import.meta.url).href] },
+  { name: 'B: dense crackles', source: 'Red Library: Fire, archive.org/details/Red_Library_Fire, CC0', takes: [new URL('./candidates/cart-fire-small.wav', import.meta.url).href] },
+  { name: 'C: a campfire', source: 'Red Library: Fire, archive.org/details/Red_Library_Fire, CC0', takes: [new URL('./candidates/cart-fire-camp.wav', import.meta.url).href] },
+];
+
+const TORCHES: readonly Candidate[] = [
+  { name: 'A: a flapping rag', source: 'Red Library: Foley Props 5 and Fire, archive.org/details/Red_Library_Foley_Props_5, CC0', takes: [new URL('../../src/sound/recordings/torch-loop.wav', import.meta.url).href] },
+  { name: 'B: clear crackles', source: 'Red Library: Fire, archive.org/details/Red_Library_Fire, CC0', takes: [new URL('./candidates/torch-clear.wav', import.meta.url).href] },
+  { name: 'C: gusts', source: 'Red Library: Fire, archive.org/details/Red_Library_Fire, CC0', takes: [new URL('./candidates/torch-gusts.wav', import.meta.url).href] },
+];
+
 /** The sounds with more than one recording to choose from. */
-export const CANDIDATES: ReadonlyArray<{ sound: ShortSound; among: readonly Candidate[] }> = [
+export const CANDIDATES: ReadonlyArray<{ sound: ShortSound | ContinuousSound; among: readonly Candidate[] }> = [
+  { sound: 'cartFire', among: HEARTHS },
+  { sound: 'torch', among: TORCHES },
   { sound: 'crow', among: CROWS },
 ];

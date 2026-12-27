@@ -1,8 +1,7 @@
-import { cartSpeed, isTravelling } from '../sim/cart.ts';
+import { cartSpeed, isTravelling, lightRadius } from '../sim/cart.ts';
 import { CFG } from '../sim/config.ts';
 import { LOW_LOAD, LOW_TORCH } from '../sim/fire.ts';
 import { torchSize } from '../sim/improvements.ts';
-import { inLight } from '../sim/light.ts';
 import { clamp, lerp } from '../sim/math.ts';
 import type { GameEvent, Journey, ShadeKind, Side } from '../sim/types.ts';
 import { soundOf, type Wind } from './places.ts';
@@ -118,9 +117,10 @@ const FALL_OFF = 1.5; // above 1, loudness drops faster near the listener than f
 const FALL_OFF_OF: Partial<Record<ShortSound, number>> = { steal: 0.5 }; // a theft is still clear well off the screen: the player has to run back
 const ARRIVAL_FALL_OFF = 0.5; // the flare of an arrival carries as far as a theft does
 const PITCH_SPREAD = 0.07; // how far above or below its usual pitch a short sound can be
-const CART_FIRE = { least: 0.15, most: 0.45 }; // how loud the Cart's fire is with next to no Load and with a full one; only the flare of an arrival is at 1
+const CART_FIRE = { least: 0.24, most: 0.48 }; // how loud the Cart's fire is with next to no Load and with a full one; only the flare of an arrival is at 1
 const TORCH = { usual: 0.75, last: 1 }; // how loud the Torch is above its warning, and when it is about to go out: louder, not fainter, or nobody would notice
-const IN_THE_DARK = 1.5; // how much faster the Torch flickers where it burns down
+const HEARTH = { gone: 0.9, fallOff: 1.5 }; // screens beyond the edge of its light at which the Cart's fire is not heard any more, and how fast it fades on the way there
+const EMBERS = 0.5; // how slowly the Torch burns when next to nothing is left, against a full one
 const GASPS = { first: 2.6, last: 0.7 }; // seconds from one gasp of the Torch to the next, as soon as it is below its warning and when it is about to go out
 const THIRST = 0.8; // Fire that has to be missing from the Torch for the end of a refill to be heard: not after every Strike beside the Cart
 const DUSK = 26, DAWN = 9; // seconds before nightfall in which the wind begins to darken, and seconds before and after dawn in which it opens up: as long as the sky takes
@@ -356,12 +356,13 @@ function darkness(j: Journey): number {
 
 const ramp = (v: number, from: number, to: number): number => clamp((v - from) / (to - from), 0, 1);
 
-/** Follows the Load, and flares when the Cart arrives. When the Fire is lost there is no Load left, so it is silent. */
+/** Follows the Load, and flares when the Cart arrives. It is heard in full wherever its light spares the Torch, and beyond it fades and dulls down to nothing. When the Fire is lost there is no Load left, so it is silent. */
 function cartFire(j: Journey, listener: Listener): Tone {
   if (j.load <= 0) return SILENT;
   const arrived = j.outcome === 'arrived', body = arrived ? 1 : weight(j);
   const loudness = arrived ? 1 : CART_FIRE.least + (CART_FIRE.most - CART_FIRE.least) * body;
-  return { level: loudness * loudnessAt(j.cart.x, listener, arrived ? ARRIVAL_FALL_OFF : FALL_OFF), side: sideAt(j.cart.x, listener), body, broken: arrived ? 0 : brokenBelow(LOW_LOAD, j.load), pace: 1, near: 1 };
+  const near = clamp(1 - (Math.abs(j.cart.x - listener.x) - lightRadius(j)) / (HEARTH.gone * listener.width), 0, 1); // wholly so in its light
+  return { level: loudness * (arrived ? loudnessAt(j.cart.x, listener, ARRIVAL_FALL_OFF) : near ** HEARTH.fallOff), side: sideAt(j.cart.x, listener), body, broken: arrived ? 0 : brokenBelow(LOW_LOAD, j.load), pace: 1, near: arrived ? 1 : near };
 }
 
 /** From 0 with no Load to 1 with a full one. The first Fires are the ones that change it most. */
@@ -389,14 +390,14 @@ function shades(j: Journey, kind: ShadeKind, side: Side, listener: Listener): To
   return crowd > 0 ? { level: 1 - (1 - ONE_SHADE) ** crowd, side: sides / crowd, body: 1 - nearest / crowd, broken: 0, pace: 1, near } : SILENT;
 }
 
-/** Follows the Fire in the Torch. It thins as it burns down, flickers faster where nothing spares it, and is loudest when it is about to go out. Silent while the Bearer is fallen, and when everything is lost. */
+/** Follows the Fire in the Torch. It burns slower and duller as it goes down, and is loudest when it is about to go out. Silent while the Bearer is fallen, and when everything is lost. */
 function torch(j: Journey, listener: Listener): Tone {
   const b = j.bearer;
   if (b.fallen > 0 || b.torch <= 0 || j.outcome === 'lost') return SILENT;
-  const loudness = lerp(TORCH.last, TORCH.usual, Math.min(1, b.torch / LOW_TORCH));
+  const loudness = lerp(TORCH.last, TORCH.usual, Math.min(1, b.torch / LOW_TORCH)), full = clamp(b.torch / torchSize(j), 0, 1);
   return {
-    level: loudness * loudnessAt(b.x, listener), side: sideAt(b.x, listener), body: clamp(b.torch / CFG.TORCH_MAX, 0, 1),
-    broken: brokenBelow(LOW_TORCH, b.torch), pace: inLight(j, b.x) ? 1 : IN_THE_DARK, near: 1,
+    level: loudness * loudnessAt(b.x, listener), side: sideAt(b.x, listener), body: full,
+    broken: brokenBelow(LOW_TORCH, b.torch), pace: lerp(EMBERS, 1, full), near: 1,
   };
 }
 

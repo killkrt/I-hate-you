@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CFG, DT } from '../src/sim/config.ts';
+import { lightRadius } from '../src/sim/cart.ts';
 import { LOW_LOAD, LOW_TORCH } from '../src/sim/fire.ts';
 import { createJourney, step } from '../src/sim/journey.ts';
 import { JourneySave } from '../src/save.ts';
@@ -291,8 +292,14 @@ testEachVillage("the Cart's fire comes from the side of the Cart and is fainter 
   const j = emptyJourney(village), from = (away: number): Tone => fires(j, j.cart.x + away).cart; // the listener is this far to the right of the Cart
   assert.ok(from(100).side < 0 && from(-100).side > 0);
   assert.equal(from(0).side, 0);
-  assert.ok(from(0).level > from(100).level && from(100).level > from(300).level && from(300).level > 0);
-  assert.equal(from(SCREEN * 1.5).level, 0);
+  for (const load of [1, 20, 60]) {
+    j.load = load;
+    const edge = lightRadius(j), beyond = [0, 50, 100, 200, 300].map((away) => from(edge + away));
+    assert.equal(from(edge).level, from(0).level, 'wherever its light spares the Torch it is heard in full');
+    beyond.slice(1).forEach((tone, i) => assert.ok(tone.level < beyond[i].level && tone.near < beyond[i].near, 'beyond, the farther the fainter and the duller'));
+    assert.ok(beyond[1].level > 0.5 * beyond[0].level && beyond[4].level < 0.1 * beyond[0].level);
+    assert.equal(from(edge + SCREEN).level, 0, 'until it is gone');
+  }
 });
 
 testEachVillage('the Torch sputters when nearly out, is silent while the Bearer is fallen and is back after rising', (village) => {
@@ -325,8 +332,16 @@ testEachVillage('the Torch stands out over the fire of the Cart, and is louder s
   j.bearer.x = j.cart.x;
   for (const torch of [CFG.TORCH_MAX, 4, LOW_TORCH, 1, 0.1]) assert.ok(beside(torch).torch.level > 1.5 * beside(torch).cart.level, `with ${torch} Fire`);
   assert.ok(beside(0.1).torch.level > beside(CFG.TORCH_MAX).torch.level);
-  j.bearer.x = j.cart.x + 1500;
-  assert.ok(fires(j).torch.pace > beside(4).torch.pace || fires(j).torch.pace > 1, 'it flickers faster where nothing spares it');
+});
+
+testEachVillage('the Torch gets slower and duller all the way as it burns down, and never fainter', (village) => {
+  for (const improvements of [[], ['torch']] as const) {
+    const j = emptyJourney(village, 1, [...improvements]), size = j.bearer.torch;
+    const tones = Array.from({ length: 20 }, (_, i) => { j.bearer.torch = size * (1 - i / 20); return fires(j).torch; });
+    assert.deepEqual([tones[0].pace, tones[0].body], [1, 1], 'full, it burns as it was recorded');
+    tones.slice(1).forEach((tone, i) => assert.ok(tone.pace < tones[i].pace && tone.body < tones[i].body && tone.level >= tones[i].level));
+    assert.ok(tones.at(-1)!.pace < 0.6);
+  }
 });
 
 /** When the Torch says something of itself while it goes from one amount of Fire to another, by itself and evenly. */

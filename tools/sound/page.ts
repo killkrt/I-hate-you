@@ -1,7 +1,7 @@
 import { VILLAGE_IDS } from '../../src/sim/campaign.ts';
 import { VILLAGES } from '../../src/sim/villages.ts';
 import { Speakers } from '../../src/sound/instruments.ts';
-import { Score, silence, type ContinuousSound, type Heard, type ShortSound } from '../../src/sound/score.ts';
+import { CONTINUOUS_SOUNDS, Score, silence, type ContinuousSound, type Heard, type ShortSound } from '../../src/sound/score.ts';
 import { CANDIDATES, type Candidate } from './candidates.ts';
 import { hear, LARGEST, SOUNDS, usualSetting, type Setting } from './stage.ts';
 
@@ -36,6 +36,8 @@ const STYLE = `
 /** A name as the Score writes it, in words: throwLands becomes Throw lands. */
 const words = (name: string): string => name.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`).replace(/^./, (letter) => letter.toUpperCase());
 
+const isContinuous = (sound: ShortSound | ContinuousSound): sound is ContinuousSound => (CONTINUOUS_SOUNDS as readonly string[]).includes(sound);
+
 type Child = Node | string;
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, set: Partial<HTMLElementTagNameMap[K]> = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
   const element = Object.assign(document.createElement(tag), set);
@@ -67,7 +69,7 @@ export function openSoundTest(): void {
   }
 
   /** The recordings a sound can be played from: choosing one plays it. */
-  function compare(sound: ShortSound, among: readonly Candidate[]): Child[] {
+  function compare(sound: ShortSound | ContinuousSound, among: readonly Candidate[]): Child[] {
     const source = make('p', { className: 'source' }), now = (): Candidate => chosen.get(sound)!;
     refresh.push(() => { source.textContent = `From ${now().source}`; });
     return [...choice(`${words(sound)}: choose one and hear it`, among, ({ name }) => name, now, (candidate) => { chosen.set(sound, candidate); void tryOut(sound, candidate); }), source];
@@ -120,9 +122,11 @@ export function openSoundTest(): void {
     ),
   );
 
-  /** Has a sound played from these recordings from now on, and plays it once. */
-  async function tryOut(sound: ShortSound, { takes }: Candidate): Promise<void> {
+  /** Has a sound played from these recordings from now on, and plays it: once, or until it is switched off. */
+  async function tryOut(sound: ShortSound | ContinuousSound, { takes }: Candidate): Promise<void> {
+    if (isContinuous(sound)) { on.add(sound); show(); }
     await speakers.tryOut(sound, takes);
+    if (isContinuous(sound)) return;
     waiting = { sound, until: performance.now() + 1000 };
     play();
   }

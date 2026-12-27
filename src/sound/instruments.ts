@@ -3,11 +3,11 @@ import type { ShadeKind } from '../sim/types.ts';
 import { CONTINUOUS_SOUNDS, rankOf, RANKS, SHORT_SOUNDS, SILENT, type ContinuousSound, type Cue, type Heard, type Rank, type ShortSound, type Tone } from './score.ts';
 
 // The Instruments make what the Score describes, with the browser's Web Audio and
-// no library. The land and the fires are made by code; the wheels, the Shades and every
-// short sound are recordings (docs/adr/0003). No rule of the game lives here, only how each sound is made.
+// no library. The wind and the refill are made by code; the fires, the wheels, the Shades and
+// every short sound are recordings (docs/adr/0003). No rule of the game lives here, only how each sound is made.
 // Every number below is tuning, to be judged by ear.
 
-const VOLUME = 0.8; // of everything together
+const VOLUME = 0.76; // of everything together
 const FADE = 0.4; // seconds a continuous sound takes to follow what the Score says of it
 const CUT = 0.05; // the same, for a short sound that is cut: fast, but without a click
 const DUCK = { down: 0.04, up: 0.25 }; // the same, for a rank that is turned down, at once, and for one that comes back
@@ -20,8 +20,8 @@ interface Kit {
   replay: (address: string, pace?: number, from?: number) => AudioBufferSourceNode; // a recording played over and over at this pace, starting at a share of it, as soon as it is ready
 }
 
-/** A continuous sound once built: where it comes out, and, when it can change, what makes it fuller, thinner or broken. */
-interface Voice { out: AudioNode; shape?: (tone: Tone, set: (setting: AudioParam, value: number) => void) => void }
+/** A continuous sound once built: where it comes out, and, when it can change, what makes it fuller, thinner or broken; `tryOut` plays it from another recording. */
+interface Voice { out: AudioNode; shape?: (tone: Tone, set: (setting: AudioParam, value: number) => void) => void; tryOut?: (other: AudioBuffer) => void }
 
 /** A short sound: the takes it is played from, one after the other, and how loud they are played. */
 interface ShortRecipe { takes: readonly string[]; loudness: number }
@@ -293,7 +293,9 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
 };
 
 /** The recordings played over and over: their end is blended into their start. */
-const LOOPS: Record<'wheels' | ShadeKind, string> = {
+const LOOPS: Record<'cartFire' | 'torch' | 'wheels' | ShadeKind, string> = {
+  cartFire: new URL('./recordings/cart-fire-loop.wav', import.meta.url).href, // a fire burning, close up
+  torch: new URL('./recordings/torch-loop.wav', import.meta.url).href, // heavy cloth flapping as a torch does, with the crackles of a small fire
   wheels: new URL('./recordings/wheels-loop.wav', import.meta.url).href, // a creaking wooden wagon
   prowler: new URL('./recordings/prowler-loop.wav', import.meta.url).href, // something dragged and sliding
   thief: new URL('./recordings/thief-loop.wav', import.meta.url).href, // quick movement in dry leaves
@@ -329,10 +331,10 @@ const CONTINUOUS: Record<ContinuousSound, (kit: Kit) => Voice> = {
     shape(SILENT, (setting, value) => { setting.value = value; });
     return { out: gusts, shape };
   },
-  // a large fire: a deep roar under slow, heavy crackles
-  cartFire: (kit) => fire(kit, { roarBelow: [420, 150], roar: [0.35, 4.2], hissAround: 1300, hiss: [0.1, 0.16], crackles: [0.5, 0.75], popsPerSecond: 9, popsAround: 1100, flicker: [1, 5], depth: 0.3 }),
-  // a rag burning in the wind: quick flaps and a little hiss, nothing deep. The one the player must always hear
-  torch: (kit) => fire(kit, { roarBelow: [1100, 560], roar: [0.5, 1.7], hissAround: 2400, hiss: [0.22, 0.2], crackles: [0.6, 0.35], popsPerSecond: 6, popsAround: 2800, flicker: [4, 11], depth: 0.55 }),
+  // a hearth close by, crackling: deeper with more Load, and duller the farther it is
+  cartFire: (kit) => fire(kit, LOOPS.cartFire, ({ body, near }) => ({ loud: 1.45, deep: 0.9 * body, dullAbove: 500 * 16 ** near })),
+  // a burning rag flapping, and its crackles: duller as it burns down, and then louder, or it would be lost
+  torch: (kit) => fire(kit, LOOPS.torch, ({ body }) => ({ loud: 1.2 + 0.8 * (1 - body), deep: 0.2, dullAbove: 700 * 11 ** body })),
   // a flame drawn up by a draught: it flutters fast, and rises as the Torch fills
   refill: ({ ctx, hiss }) => {
     const draught = ctx.createBiquadFilter(), low = ctx.createBiquadFilter(), lowLoud = ctx.createGain(), flutter = ctx.createGain(), depth = ctx.createGain(), out = ctx.createGain(), source = loop(ctx, hiss, 1, 2);
@@ -397,53 +399,36 @@ function shades({ ctx, replay }: Kit, kind: ShadeKind, from: number): Voice {
   return { out: far, shape };
 }
 
-/** What makes one fire unlike another. Pairs go from the thinnest body to the fullest. */
-interface FireRecipe {
-  roarBelow: [thin: number, full: number]; // Hz: the lower, the deeper
-  roar: [thin: number, full: number]; // loudness
-  hissAround: number; // Hz
-  hiss: [thin: number, full: number];
-  crackles: [thin: number, full: number];
-  popsPerSecond: number;
-  popsAround: number; // Hz
-  flicker: [slowest: number, fastest: number]; // times per second the flames swell
-  depth: number; // how much they do, below 1
-}
-
-/** A fire: flames that roar and hiss, swelling unevenly, and crackles on top. A broken one goes out for a moment and catches again. */
-function fire({ ctx, hiss: noise }: Kit, recipe: FireRecipe): Voice {
-  const roar = ctx.createBiquadFilter(), deep = ctx.createBiquadFilter(), roarLoud = ctx.createGain();
-  const hiss = ctx.createBiquadFilter(), hissLoud = ctx.createGain(), crackleLoud = ctx.createGain();
-  const flames = ctx.createGain(), gasps = ctx.createGain(), gaspDepth = ctx.createGain();
-  const source = loop(ctx, noise);
-  roar.type = deep.type = 'lowpass';
-  hiss.type = 'bandpass';
-  hiss.frequency.value = recipe.hissAround;
-  hiss.Q.value = 0.5;
-  source.connect(roar).connect(deep).connect(roarLoud).connect(flames);
-  source.connect(hiss).connect(hissLoud).connect(flames);
-  flames.gain.value = 1 - recipe.depth;
-  const [slowest, fastest] = recipe.flicker, swell = ctx.createGain();
-  swell.gain.value = recipe.depth;
-  const flicker = loop(ctx, wander(ctx, 13, slowest, fastest));
-  flicker.connect(swell).connect(flames.gain);
-  flames.connect(gasps);
-  loop(ctx, crackles(ctx, 11, recipe.popsPerSecond, recipe.popsAround)).connect(crackleLoud).connect(gasps);
+/** A fire recorded with its crackles, played over and over. A broken one goes out for a moment and catches again, as slowly as it burns. */
+function fire({ ctx, replay }: Kit, recording: string, shapeOf: (tone: Tone) => { loud: number; deep: number; dullAbove: number }): Voice {
+  const flames = ctx.createGain(), dull = ctx.createBiquadFilter(), low = ctx.createBiquadFilter(), roar = ctx.createGain(), gasps = ctx.createGain(), gaspDepth = ctx.createGain();
+  let source = replay(recording);
+  source.connect(flames);
+  dull.type = low.type = 'lowpass';
+  low.frequency.value = 260;
+  flames.connect(dull).connect(gasps);
+  flames.connect(low).connect(roar).connect(gasps);
   // what is broken away from a steady fire is given back only in gasps
-  loop(ctx, wander(ctx, 9, 0.8, 4, (height) => clamp((height + 0.1) * 5, 0, 1))).connect(gaspDepth).connect(gasps.gain);
-  const shape: Voice['shape'] = ({ body, broken, pace }, set) => {
-    set(flicker.playbackRate, pace);
-    const between = ([thin, full]: [number, number]): number => thin + (full - thin) * body;
-    set(roar.frequency, between(recipe.roarBelow));
-    set(deep.frequency, between(recipe.roarBelow));
-    set(roarLoud.gain, between(recipe.roar));
-    set(hissLoud.gain, between(recipe.hiss));
-    set(crackleLoud.gain, between(recipe.crackles));
-    set(gasps.gain, 1 - broken);
-    set(gaspDepth.gain, broken);
+  const gasping = loop(ctx, wander(ctx, 9, 0.8, 4, (height) => clamp((height + 0.1) * 5, 0, 1)));
+  gasping.connect(gaspDepth).connect(gasps.gain);
+  const shape: Voice['shape'] = (tone, set) => {
+    const { loud, deep, dullAbove } = shapeOf(tone);
+    set(source.playbackRate, tone.pace);
+    set(gasping.playbackRate, tone.pace);
+    set(flames.gain, loud);
+    set(roar.gain, deep);
+    set(dull.frequency, dullAbove);
+    set(gasps.gain, 1 - tone.broken);
+    set(gaspDepth.gain, tone.broken);
   };
   shape(SILENT, (setting, value) => { setting.value = value; });
-  return { out: gasps, shape };
+  const tryOut = (other: AudioBuffer): void => {
+    const pace = source.playbackRate.value;
+    source.disconnect();
+    source = loop(ctx, other, pace);
+    source.connect(flames);
+  };
+  return { out: gasps, shape, tryOut };
 }
 
 const files = new Map<string, Promise<ArrayBuffer>>(); // every recording asked for, by address: downloaded once
@@ -468,7 +453,7 @@ export class Instruments {
   readonly ready: Promise<void>;
   private readonly ctx: BaseAudioContext;
   private readonly out: GainNode;
-  private readonly going = {} as Record<ContinuousSound, { fader: GainNode; place?: StereoPannerNode; shape: Voice['shape']; told: Tone }>; // the continuous sounds, and what each was last told
+  private readonly going = {} as Record<ContinuousSound, { fader: GainNode; place?: StereoPannerNode; shape: Voice['shape']; tryOut: Voice['tryOut']; told: Tone }>; // the continuous sounds, and what each was last told
   private readonly takes = {} as Record<ShortSound, AudioBuffer[]>; // the recordings that are ready
   private readonly played = {} as Record<ShortSound, number>; // how many times each short sound was played
   private readonly sounding = new Map<Cue, { source: AudioBufferSourceNode; loud: GainNode }>(); // the short sounds still being heard
@@ -495,11 +480,11 @@ export class Instruments {
     };
     const kit: Kit = { ctx, air: noiseOf(ctx, 2, 5), hiss: noiseOf(ctx, 1, 7), replay };
     for (const name of CONTINUOUS_SOUNDS) {
-      const fader = ctx.createGain(), place = ctx.createStereoPanner?.(), { out, shape } = CONTINUOUS[name](kit); // where it cannot be placed, everything comes from the middle
+      const fader = ctx.createGain(), place = ctx.createStereoPanner?.(), { out, shape, tryOut } = CONTINUOUS[name](kit); // where it cannot be placed, everything comes from the middle
       fader.gain.value = 0;
       out.connect(fader);
       (place ? fader.connect(place) : fader).connect(this.ranks[rankOf(name)].all);
-      this.going[name] = { fader, place, shape, told: SILENT };
+      this.going[name] = { fader, place, shape, tryOut, told: SILENT };
     }
     this.ready = Promise.all([...loops, ...SHORT_SOUNDS.map(async (name) => {
       this.takes[name] = [];
@@ -532,11 +517,12 @@ export class Instruments {
     for (const cue of heard.cues) this.start(cue, now);
   }
 
-  /** Plays a short sound from other recordings from now on: for the sound test page, to compare them. */
-  async tryOut(sound: ShortSound, addresses: readonly string[]): Promise<void> {
+  /** Plays a short sound, or a fire, from other recordings from now on: for the sound test page, to compare them. */
+  async tryOut(sound: ShortSound | ContinuousSound, addresses: readonly string[]): Promise<void> {
     const takes = await Promise.all(addresses.map((address) => this.read(address)));
     await this.ready; // or the usual ones would take their place again
-    this.takes[sound] = takes;
+    if (sound in this.going) this.going[sound as ContinuousSound].tryOut?.(takes[0]);
+    else this.takes[sound as ShortSound] = takes;
   }
 
   /** Ends the short sounds still being heard. */
@@ -610,7 +596,7 @@ export class Speakers {
   }
 
   /** As for the Instruments: once sound has started. */
-  async tryOut(sound: ShortSound, addresses: readonly string[]): Promise<void> { await this.instruments?.tryOut(sound, addresses); }
+  async tryOut(sound: ShortSound | ContinuousSound, addresses: readonly string[]): Promise<void> { await this.instruments?.tryOut(sound, addresses); }
 
   /** For when the Journey stops being heard: a short sound of its own would otherwise go on to its end. */
   cut(): void {
@@ -651,19 +637,6 @@ function wander(ctx: BaseAudioContext, seconds: number, slowest: number, fastest
     let height = 0;
     for (const { turns, from } of waves) height += Math.sin(2 * Math.PI * (turns * i / samples.length + from));
     samples[i] = bend(clamp(height / 5, -1, 1));
-  }
-  return buffer;
-}
-
-/** Wood cracking at random moments: most pops faint, a few sharp. It can be looped too. */
-function crackles(ctx: BaseAudioContext, seconds: number, perSecond: number, around: number): AudioBuffer {
-  const rate = ctx.sampleRate, buffer = ctx.createBuffer(1, Math.round(seconds * rate), rate), samples = buffer.getChannelData(0), chance = randomFrom(perSecond * 1000 + around);
-  for (let pop = 0; pop < seconds * perSecond; pop++) {
-    const from = Math.floor(chance() * samples.length), loud = 0.08 + 0.92 * chance() ** 4, fades = (0.0015 + 0.007 * chance() ** 2) * rate, pitch = around * 2 ** (chance() * 2 - 1);
-    for (let i = 0; i < fades * 6; i++) {
-      const ring = Math.sin(2 * Math.PI * pitch * i / rate) * 0.6 + (chance() * 2 - 1) * 0.4;
-      samples[(from + i) % samples.length] += loud * ring * Math.exp(-i / fades) * Math.min(1, i / 8);
-    }
   }
   return buffer;
 }
