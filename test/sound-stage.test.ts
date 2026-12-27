@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { CONTINUOUS_SOUNDS, Score, SCREEN_SOUNDS, SHORT_SOUNDS, type Cue, type Heard, type Listener } from '../src/sound/score.ts';
 import type { GameEvent, Journey } from '../src/sim/types.ts';
 import { VILLAGES } from '../src/sim/villages.ts';
-import { hear, THIRSTY, toMeasure, usualSetting, type Setting } from '../tools/sound/stage.ts';
+import { hear, musicMoments, THIRSTY, toMeasure, usualSetting, type Setting } from '../tools/sound/stage.ts';
 
 test('every short sound of the Score can be started on its own', () => {
   for (const sound of SHORT_SOUNDS) {
@@ -82,6 +82,18 @@ test('the Score is shown a Journey with the Load, the Fire in the Torch, the Vil
   const night = shown({ night: true }).journey;
   assert.equal(night.phase, 'night');
   assert.ok(night.clock > 20 && usual.clock > 20, 'well into the Night, or the Day: far from dusk and dawn');
+});
+
+test('the time of day can be set, and the Music is measured at moments that are what their names say', () => {
+  assert.equal(shown({ night: true, clock: 6 }).journey.clock, 6);
+  const moments = musicMoments(), mood = (name: string) => moments.find((moment) => moment.name === `Music, ${name}`)!.heard.music;
+  assert.equal(mood('quiet Day').beat, 0);
+  assert.ok(mood('nightfall').beat > 0 && mood('nightfall').threat === 0);
+  assert.ok(mood('first Shades').threat > 0 && mood('first Shades').threat < mood('holding').threat);
+  assert.ok(mood('holding').crumble < 0.1 && mood('breaking').crumble > 0.7);
+  assert.ok(mood('Torch low').muffle > 0.8);
+  assert.ok(mood('last Fire').warmth < mood('rich Day').warmth);
+  for (const { louderThan } of moments) assert.ok(louderThan === undefined || moments.some(({ name }) => name === louderThan));
 });
 
 test('the Bearer listens from the centre of the screen, and the Cart is where side and distance say', () => {

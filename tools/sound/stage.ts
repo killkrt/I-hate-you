@@ -25,6 +25,7 @@ export const SOUNDS: readonly Sound[] = [...SHORT_SOUNDS.map((name) => ({ name, 
 export interface Setting {
   village: VillageId;
   night: boolean;
+  clock?: number; // seconds into the Day or the Night: half way through, unless it is set
   load: number;
   torch: number; // Fire in the Torch
   side: Side; // of the screen, where what is heard happens
@@ -56,7 +57,7 @@ function stage(setting: Setting): { journey: Journey; listener: Listener; there:
   journey.load = setting.outcome === 'lost' ? 0 : setting.load; // that is what losing means
   journey.bearer.torch = setting.torch;
   journey.phase = setting.night ? 'night' : 'day';
-  journey.clock = (setting.night ? CFG.NIGHT : CFG.DAY) / 2; // far from dusk and dawn
+  journey.clock = setting.clock ?? (setting.night ? CFG.NIGHT : CFG.DAY) / 2; // far from dusk and dawn
   return { journey, listener: { x: journey.bearer.x, width: SCREEN }, there };
 }
 
@@ -146,4 +147,26 @@ export function toMeasure(): Measured[] {
     if (sound.name.endsWith('Right')) return { ...sound, centre, elsewhere, right };
     return { ...sound, centre, elsewhere, ...(same(left, right) ? {} : { left, right }), ...(same(small, large) ? {} : { small, large }) };
   });
+}
+
+/** A moment of a Journey at which the Music is measured. */
+export interface MusicMoment { name: string; heard: Heard; louderThan?: string; muffled?: boolean }
+
+/** The moments the author chose the Music on, and what must be true of it there. */
+export function musicMoments(): MusicMoment[] {
+  const score = new Score(() => 0.5), quiet = 'Music, quiet Day';
+  const at = (name: string, setting: Partial<Setting>, must: Pick<MusicMoment, 'louderThan' | 'muffled'> = {}): MusicMoment =>
+    ({ name, heard: hear(score, { ...usualSetting(), shades: 0, ...setting }, { music: true }), ...must });
+  const battle = { night: true, shades: 2, distance: 0.45 }; // as strong as 14 Prowlers beside the Bearer
+  return [
+    at(quiet, { load: 19 }),
+    at('Music, rich Day', { load: LARGEST.load }),
+    at('Music, nightfall', { night: true, clock: 6, load: 25 }),
+    at('Music, first Shades', { night: true, clock: 20, shades: 1, distance: 1.05, torch: 7, load: 25 }),
+    at('Music, holding', { ...battle, torch: 6, load: 25, defence: 0.95 }, { louderThan: quiet }),
+    at('Music, breaking', { ...battle, torch: 5, load: 14, defence: 0.15 }, { louderThan: quiet }),
+    at('Music, Torch low', { ...battle, torch: 0.6, load: 14, defence: 0.5 }, { muffled: true }),
+    at('Music, last Fire', { night: true, clock: 75, shades: 1, distance: 0.75, torch: 3, load: 2, defence: 0.2 }),
+    at('Music, dawn', { night: true, clock: 99, torch: 5, load: 12, defence: 0.5 }),
+  ];
 }

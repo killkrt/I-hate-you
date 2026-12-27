@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { judge, judgeCrowd, notMade, secondsToMake, type Recording } from '../tools/sound/measures.ts';
+import { judge, judgeCrowd, judgeMusic, notMade, secondsToMake, type Recording } from '../tools/sound/measures.ts';
 
 const RATE = 8000; // samples per second: enough for these tests
 
@@ -155,4 +155,17 @@ test('in a crowd, what must be heard has to stand out every time, and nothing ma
   assert.match(verdict(hum((second) => (second < 2 ? 0.1 : 0.4))).line, /^FAIL .*lost in the crowd: -6\.0 dB/, 'once is enough');
   assert.match(verdict(hum(() => 0.1), hum(() => 0.95)).line, /^FAIL .*distorted: peak 0\.95/);
   assert.match(verdict(hum(() => 0.1), undefined, []).line, /^FAIL .*it never happens/);
+});
+
+test('the Music works at a moment when it is heard, does not distort, is louder than when it is calm, and is muffled when it has to be', () => {
+  const tone = (level: number, frequency = 200): Recording => {
+    const samples = Float32Array.from({ length: 4 * RATE }, (_, i) => level * Math.sin(2 * Math.PI * frequency * i / RATE));
+    return { rate: RATE, left: samples, right: samples };
+  };
+  assert.match(judgeMusic('battle', tone(0.4), { calmer: tone(0.2) }).line, /^ok +battle /);
+  assert.match(judgeMusic('battle', tone(0.2), { calmer: tone(0.2) }).line, /^FAIL .*not louder/);
+  assert.match(judgeMusic('battle', tone(0.001)).line, /^FAIL .*silent/);
+  assert.match(judgeMusic('battle', tone(1.2)).line, /^FAIL .*distorted/);
+  assert.equal(judgeMusic('low', tone(0.4), { muffled: true }).ok, true);
+  assert.match(judgeMusic('low', tone(0.4, 1500), { muffled: true }).line, /^FAIL .*not muffled/);
 });

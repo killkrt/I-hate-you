@@ -45,6 +45,7 @@ export function mostCrowded(village: VillageId): Stretch {
   const heard: Heard[] = [], score = new Score(() => 0.5), shown = {} as Journey, { at, style, seed, crowd } = worst;
   play(village, style, seed, (j) => {
     const from = j.time - at;
+    if (from < -BEFORE) score.read(j, [], listenerOf(j)); // it follows the Defence since nightfall
     if (from < -BEFORE || from > AFTER) return;
     const events: GameEvent[] = [...j.events], low = from >= LOW.from;
     if (THEFTS.some((theft) => from >= theft && from - DT < theft)) events.push({ type: 'steal', x: j.cart.x, fire: 1 });

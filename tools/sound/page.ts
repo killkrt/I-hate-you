@@ -1,4 +1,5 @@
 import { VILLAGE_IDS } from '../../src/sim/campaign.ts';
+import { CFG } from '../../src/sim/config.ts';
 import { VILLAGES } from '../../src/sim/villages.ts';
 import { Speakers } from '../../src/sound/instruments.ts';
 import { Score, silence, type ContinuousSound, type Heard, type ShortSound } from '../../src/sound/score.ts';
@@ -67,6 +68,18 @@ export function openSoundTest(): void {
     return [make('h2', {}, title), make('div', { className: 'row' }, ...buttons)];
   }
 
+  /** A slider for the time of day, through a Day and its Night. */
+  function timeOfDay(): Child {
+    const input = make('input', { type: 'range', min: '0', max: String(CFG.DAY + CFG.NIGHT - 1), step: '1' }), value = make('output');
+    input.oninput = () => { const at = Number(input.value); setting.night = at >= CFG.DAY; setting.clock = setting.night ? at - CFG.DAY : at; show(); };
+    refresh.push(() => {
+      const clock = setting.clock ?? (setting.night ? CFG.NIGHT : CFG.DAY) / 2;
+      input.value = String(clock + (setting.night ? CFG.DAY : 0));
+      value.textContent = `${setting.night ? 'Night' : 'Day'}, ${Math.round(clock)} s`;
+    });
+    return make('label', {}, 'Time of day', value, input);
+  }
+
   /** A slider for a number of the setting, with what it stands for beside it. */
   function slider(title: string, key: 'load' | 'torch' | 'defence' | 'shades' | 'distance', step: number, says: (value: number) => string): Child {
     const input = make('input', { type: 'range', min: '0', max: String(LARGEST[key]), step: String(step) }), value = make('output');
@@ -115,7 +128,8 @@ export function openSoundTest(): void {
     ),
     make('section', { className: 'setting' },
       ...choice('Village', VILLAGE_IDS, (id) => VILLAGES[id].name, () => setting.village, (id) => { setting.village = id; }),
-      ...choice('Day or Night', [false, true], (night) => (night ? 'Night' : 'Day'), () => setting.night, (night) => { setting.night = night; }),
+      ...choice('Day or Night', [false, true], (night) => (night ? 'Night' : 'Day'), () => setting.night, (night) => { setting.night = night; setting.clock = undefined; }),
+      timeOfDay(),
       ...choice('The Cart', [false, true], (stoked) => (stoked ? 'Stoked' : 'Not Stoked'), () => setting.stoked, (stoked) => { setting.stoked = stoked; }),
       ...choice('The Journey', ['travelling', 'arrived', 'lost'] as const, (outcome) => words(outcome), () => setting.outcome, (outcome) => { setting.outcome = outcome; }),
       make('h2', {}, 'The Score says'), told,

@@ -47,6 +47,8 @@ export type ContinuousSound = (typeof CONTINUOUS_SOUNDS)[number];
 /** How important a sound is, from 1, what decides the Journey, to 5, the ambience. While a sound plays, those of the ranks below it are turned down. */
 export const RANKS = [1, 2, 3, 4, 5] as const;
 export type Rank = (typeof RANKS)[number];
+/** What can be turned down as a whole: the sounds of a rank, or the Music. */
+export type Part = Rank | 'music';
 
 /** The rank of every short sound, and the seconds within which it ends. */
 const SHORT: Record<ShortSound, { rank: Rank; lasts: number }> = {
@@ -134,10 +136,10 @@ const STEP = 11.5; // world units from one step of the Bearer to the next: half 
 const SHADE_FALL_OFF = 4; // Shades fade with distance much faster than the rest: many far away must not sound like one that is near
 const ONE_SHADE = 0.35; // how loud a single Shade is at the centre of the screen; each one more adds as large a share of what is left up to 1
 export const MOST_AT_ONCE = 8; // short sounds playing together: only the worst moments of a crowded Night have more
-/** How much of each rank is left while a sound of a rank above it plays at its loudest. */
-const LEAVES: Record<Rank, Partial<Record<Rank, number>>> = {
-  1: { 2: 0.45, 3: 0.3, 4: 0.25, 5: 0.25 },
-  2: { 3: 0.55, 4: 0.5, 5: 0.5 },
+/** How much of each rank, and of the Music, is left while a sound of a rank above it plays at its loudest. */
+const LEAVES: Record<Rank, Partial<Record<Part, number>>> = {
+  1: { 2: 0.45, 3: 0.3, 4: 0.25, 5: 0.25, music: 0.35 },
+  2: { 3: 0.55, 4: 0.5, 5: 0.5, music: 0.6 },
   3: { 4: 0.65, 5: 0.6 },
   4: { 5: 0.8 },
   5: {},
@@ -188,11 +190,11 @@ export interface Heard {
   cues: Cue[];
   dropped: readonly Cue[]; // short sounds started before, to be stopped to make room
   tones: Record<ContinuousSound, Tone>;
-  shares: Record<Rank, number>; // how much of each rank is heard, from 0 to 1: less while something more important plays
+  shares: Record<Part, number>; // how much of each rank and of the Music is heard, from 0 to 1: less while something more important plays
   music: Mood;
 }
 
-const ALL: Heard['shares'] = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 }; // nothing is turned down
+const ALL: Heard['shares'] = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, music: 1 }; // nothing is turned down
 
 export const SILENT: Tone = { level: 0, side: 0, body: 0, broken: 0, pace: 1, near: 1 };
 
@@ -265,15 +267,15 @@ export class Score {
     return { room: started.filter((cue) => !out.has(cue)), dropped: before.map(({ cue }) => cue).filter((cue) => out.has(cue)) };
   }
 
-  /** How much of each rank is left by what plays above it. A rank is turned down at once, and comes back little by little. */
+  /** How much of each rank, and of the Music, is left by what plays above it. Each is turned down at once, and comes back little by little. */
   private turnDown(tones: Heard['tones'], passed: number): Heard['shares'] {
     const above = this.playing.map(({ cue }) => ({ rank: rankOf(cue.sound), weight: cue.loudness }));
     for (const sound of CONTINUOUS_SOUNDS) if (rankOf(sound) === 3) above.push({ rank: 3, weight: tones[sound].level }); // the Shades: see CONTINUOUS
-    const share = (rank: Rank): number => {
-      const left = Math.min(1, ...above.map((sound) => lerp(1, LEAVES[sound.rank][rank] ?? 1, sound.rank === 1 ? 1 : sound.weight))); // the first rank counts in full from however far
-      return Math.min(left, this.shares[rank] + Math.max(0, passed) / BACK_IN);
+    const share = (part: Part): number => {
+      const left = Math.min(1, ...above.map((sound) => lerp(1, LEAVES[sound.rank][part] ?? 1, sound.rank === 1 ? 1 : sound.weight))); // the first rank counts in full from however far
+      return Math.min(left, this.shares[part] + Math.max(0, passed) / BACK_IN);
     };
-    return { 1: share(1), 2: share(2), 3: share(3), 4: share(4), 5: share(5) };
+    return { 1: share(1), 2: share(2), 3: share(3), 4: share(4), 5: share(5), music: share('music') };
   }
 
   /** How much of the Defence has given way: what Followers and barricades have left, against the most they had together since nightfall. Those who die and what breaks are gone from the Journey, so the most has to be remembered. None by Day, nor with nothing to lose. */

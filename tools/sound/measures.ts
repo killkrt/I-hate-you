@@ -21,6 +21,8 @@ const HELD = 12; // seconds a continuous sound is then measured for: longer than
 const STEADY = 0.25; // the quietest second of a continuous sound is at least this much of its loudest one
 const STANDS_OUT = 0; // dB over everything else together at which a sound is clearly heard in a crowd
 const LOW = 500; // Hz below which a sound counts less and less in a crowd
+const HIGH = 1000; // Hz above which almost nothing is left of the Music when it is muffled
+const MUFFLED = 0.05; // how much of its level can still be there
 const NAME = 20; // letters kept for a sound's name, so that the lines stay in columns
 const CLEARLY = 1.25; // a sound is on one side when it is this many times louder there than on the other, and louder or deeper than another when it is so by this much
 
@@ -81,9 +83,34 @@ export function judgeCrowd(name: string, { alone, others, together, moments, unb
   return verdict({ name }, wrong, found);
 }
 
+/** Whether the Music works at one moment: not silent, not distorted, louder than at a calmer moment, if there is one to compare it with, and with almost nothing high left, if it has to be muffled. */
+export function judgeMusic(name: string, made: Recording, { calmer, muffled = false }: { calmer?: Recording; muffled?: boolean } = {}): Verdict {
+  const found: string[] = [], wrong: string[] = [], peak = loudest(made), from = Math.round(COMES_UP * made.rate);
+  const levelOf = (r: Recording): number => Math.hypot(level(r.left, from), level(r.right, from));
+  if (Number.isNaN(peak)) wrong.push('broken: not a number at some moment');
+  else if (peak > 1) wrong.push(`distorted: peak ${peak.toFixed(2)}`);
+  else if (peak < HEARD) wrong.push('silent');
+  else found.push(`peak ${peak.toFixed(2)}`);
+  found.push(`level ${levelOf(made).toFixed(3)}`);
+  if (calmer && !(levelOf(made) > levelOf(calmer) * CLEARLY)) wrong.push(`not louder than when it is calm: ${levelOf(calmer).toFixed(3)}`);
+  if (muffled) {
+    const high = levelOf({ ...made, left: aboveHigh(made.left, made.rate), right: aboveHigh(made.right, made.rate) }) / levelOf(made), says = `${(100 * high).toFixed(1)}% of it above ${HIGH} Hz`;
+    if (high <= MUFFLED) found.push(says);
+    else wrong.push(`not muffled: ${says}`);
+  }
+  return verdict({ name }, wrong, found);
+}
+
+/** Only what is above HIGH: four times the simplest filter, or too much of what is just below would be left. */
+function aboveHigh(samples: Float32Array, rate: number): Float32Array {
+  return [1, 2, 3, 4].reduce((left) => highPass(left, rate, HIGH), samples);
+}
+
 /** Leaves out most of what is low, which the ear, and a phone even more, hears much less than its samples say. */
-function asHeard(samples: Float32Array, rate: number): Float32Array {
-  const keeps = 1 / (1 + 2 * Math.PI * LOW / rate), out = new Float32Array(samples.length);
+const asHeard = (samples: Float32Array, rate: number): Float32Array => highPass(samples, rate, LOW);
+
+function highPass(samples: Float32Array, rate: number, frequency: number): Float32Array {
+  const keeps = 1 / (1 + 2 * Math.PI * frequency / rate), out = new Float32Array(samples.length);
   for (let i = 1; i < samples.length; i++) out[i] = keeps * (out[i - 1] + samples[i] - samples[i - 1]);
   return out;
 }

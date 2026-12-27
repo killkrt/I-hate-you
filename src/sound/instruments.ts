@@ -3,7 +3,7 @@ import type { ShadeKind } from '../sim/types.ts';
 import type { Matter } from './matter.ts';
 import { Music } from './music.ts';
 import { CHANNELS, type Channel } from './settings.ts';
-import { CONTINUOUS_SOUNDS, rankOf, RANKS, SHORT_SOUNDS, SILENT, type ContinuousSound, type Cue, type Heard, type Rank, type ShortSound, type Tone } from './score.ts';
+import { CONTINUOUS_SOUNDS, rankOf, RANKS, SHORT_SOUNDS, SILENT, type ContinuousSound, type Cue, type Heard, type Part, type ShortSound, type Tone } from './score.ts';
 
 // The Instruments make what the Score describes, with the browser's Web Audio and
 // no library. The wind and the refill are made by code; the fires, the wheels, the Shades and
@@ -14,6 +14,7 @@ const VOLUME = 0.76; // of everything together
 const FADE = 0.4; // seconds a continuous sound takes to follow what the Score says of it
 const CUT = 0.05; // the same, for a short sound that is cut: fast, but without a click
 const TURN = 0.05; // the same, for a volume the player changes: it has to answer the hand
+const PARTS: readonly Part[] = [...RANKS, 'music'];
 const DUCK = { down: 0.04, up: 0.25 }; // the same, for a rank that is turned down, at once, and for one that comes back
 
 /** What a continuous sound is built from. */
@@ -482,7 +483,7 @@ export class Instruments {
   private readonly played = {} as Record<ShortSound, number>; // how many times each short sound was played
   private readonly sounding = new Map<Cue, { source: AudioBufferSourceNode; loud: GainNode }>(); // the short sounds still being heard
   private music: Music | null = null; // until it is ready, or for ever if it cannot be made
-  private readonly ranks = {} as Record<Rank, { all: GainNode; told: number }>; // everything of one rank passes through here, to be turned down together
+  private readonly parts = {} as Record<Part, { all: GainNode; told: number }>; // everything of one rank passes through here, and so does the Music, to be turned down together
 
   /** `chance` gives the Music its variations. */
   constructor(ctx: BaseAudioContext, chance?: () => number) {
@@ -492,11 +493,11 @@ export class Instruments {
     out.connect(ceiling(ctx, ctx.destination)); // many Moves at once are held back, not cut off
     this.channels = { sounds: ctx.createGain(), music: ctx.createGain() };
     for (const channel of CHANNELS) this.channels[channel].connect(out);
-    for (const rank of RANKS) {
+    for (const part of PARTS) {
       const all = ctx.createGain();
       all.gain.value = 1;
-      all.connect(this.channels.sounds);
-      this.ranks[rank] = { all, told: 1 };
+      all.connect(part === 'music' ? this.channels.music : this.channels.sounds);
+      this.parts[part] = { all, told: 1 };
     }
     const loops: Promise<void>[] = [];
     const replay: Kit['replay'] = (address, pace = 1, from = 0) => {
@@ -511,10 +512,10 @@ export class Instruments {
       const fader = ctx.createGain(), place = ctx.createStereoPanner?.(), { out, shape } = CONTINUOUS[name](kit); // where it cannot be placed, everything comes from the middle
       fader.gain.value = 0;
       out.connect(fader);
-      (place ? fader.connect(place) : fader).connect(this.ranks[rankOf(name)].all);
+      (place ? fader.connect(place) : fader).connect(this.parts[rankOf(name)].all);
       this.going[name] = { fader, place, shape, told: SILENT };
     }
-    const music = typeof Worker === 'undefined' ? undefined : matterAt(ctx.sampleRate).then((matter) => { this.music = new Music(ctx, matter, this.channels.music, chance); }).catch((error: unknown) => console.warn(error)); // the other sounds go on without it
+    const music = typeof Worker === 'undefined' ? undefined : matterAt(ctx.sampleRate).then((matter) => { this.music = new Music(ctx, matter, this.parts.music.all, chance); }).catch((error: unknown) => console.warn(error)); // the other sounds go on without it
     this.ready = Promise.all([music, ...loops, ...SHORT_SOUNDS.map(async (name) => {
       this.takes[name] = [];
       this.played[name] = 0;
@@ -536,8 +537,8 @@ export class Instruments {
       if (going.place) going.place.pan.setTargetAtTime(tone.side, now, fade);
       going.shape?.(tone, (setting, value) => setting.setTargetAtTime(value, now, fade));
     }
-    for (const rank of RANKS) {
-      const going = this.ranks[rank], share = heard.shares[rank];
+    for (const part of PARTS) {
+      const going = this.parts[part], share = heard.shares[part];
       if (share === going.told || (share !== 1 && Math.abs(share - going.told) < 0.004)) continue;
       going.all.gain.setTargetAtTime(share, now, share < going.told ? DUCK.down : DUCK.up);
       going.told = share;
@@ -571,7 +572,7 @@ export class Instruments {
   }
 
   private start(cue: Cue, at: number): void {
-    const { ctx } = this, takes = this.takes[cue.sound], out = this.ranks[rankOf(cue.sound)].all;
+    const { ctx } = this, takes = this.takes[cue.sound], out = this.parts[rankOf(cue.sound)].all;
     if (!takes.length) return;
     const source = ctx.createBufferSource(), loud = ctx.createGain();
     source.buffer = takes[this.played[cue.sound]++ % takes.length]; // not the same take twice in a row, where there is more than one

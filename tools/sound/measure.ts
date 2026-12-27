@@ -10,7 +10,8 @@ import type { Verdict } from './measures.ts';
 
 // Makes every sound of the game without playing it, in a windowless Chrome, and
 // measures it: one line per sound, and a failure if any of them does not work. Then
-// the most crowded Night of each Village: what must be heard there has to stand out.
+// the Music, at each of the moments the author chose it on, and the most crowded
+// Night of each Village: what must be heard there has to stand out.
 // It says that a sound works, not that it sounds good.
 // Usage: npm run sounds
 // Chrome is looked for where it is usually installed; CHROME=/path/to/chrome names another.
@@ -116,7 +117,7 @@ async function measure(chrome: Chrome, address: string): Promise<Verdict[]> {
   await chrome.send('Page.navigate', { url: address }, sessionId);
   await loaded;
   const { result, exceptionDetails } = await chrome.send('Runtime.evaluate', {
-    expression: `import('/tools/sound/render.ts').then((made) => Promise.all([made.measureEverySound(), made.measureCrowdedNights()])).then((verdicts) => verdicts.flat())`, awaitPromise: true, returnByValue: true,
+    expression: `import('/tools/sound/render.ts').then((made) => Promise.all([made.measureEverySound(), made.measureMusic(), made.measureCrowdedNights()])).then((verdicts) => verdicts.flat())`, awaitPromise: true, returnByValue: true,
   }, sessionId);
   if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
   return result.value;
