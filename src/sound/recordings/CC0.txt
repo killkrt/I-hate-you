@@ -15,6 +15,7 @@ published them there:
   Red Library: Fights            https://archive.org/details/Red_Library_Fights
   Red Library: Foley Props 1     https://archive.org/details/Red_Library_Foley_Props_1
   Red Library: Foley Props 2     https://archive.org/details/Red_Library_Foley_Props_2
+  Red Library: Foley Props 4     https://archive.org/details/Red_Library_Foley_Props_4
   Red Library: Foley Props 5     https://archive.org/details/Red_Library_Foley_Props_5
   Red Library: Footsteps 4       https://archive.org/details/Red_Library_Footsteps_4
   Red Library: Impacts           https://archive.org/details/Red_Library_Impacts
@@ -101,17 +102,16 @@ Each file is a stretch of a longer tape. The time is where the stretch starts.
   crow-1.wav              Cuervos en Vienna.flac                                                      25.10 s
   crow-2.wav              the same                                                                    63.80 s
   crow-3.wav              the same                                                                     1.85 s
-  menu-move-1.wav         R22-29-Wood Sticks - Foley.wav                                              46.00 s
-  menu-move-2.wav         the same                                                                    34.52 s
-  menu-move-3.wav         the same                                                                    49.28 s
+  menu-move-1.wav         R19-11-Set Cup Down on Table.wav                                             5.57 s
+  menu-move-2.wav         the same                                                                    10.12 s
+  menu-move-3.wav         the same                                                                    11.50 s
   menu-press-1.wav        R19-09-Putting Objects onto Wooden Table.wav                                 7.70 s
   menu-press-2.wav        the same                                                                    11.09 s
-  menu-back-1.wav         R12-62-Bridle and Leather Foley.wav                                         23.99 s
-  menu-back-2.wav         the same                                                                    26.44 s
+  menu-back-1.wav         R28-56-Sand Bags Dropped onto Wood Floor.wav                                 8.77 s
   menu-buy-1.wav          R16-13-Match Being Struck and Lit.wav                                        7.33 s
   menu-buy-2.wav          the same                                                                     0.63 s
-  menu-refused-1.wav      R28-55-Thumps on Large Hollow Wooden Surface.wav                             2.68 s
-  menu-refused-2.wav      the same                                                                     0.51 s
+  menu-refused-1.wav      R22-35-Wood Foley - Hollow Flat Surface.wav                                  9.35 s
+  menu-refused-2.wav      the same                                                                     1.13 s
 
 Changes: nothing below 40 Hz (below 60 for steal and rise, 120 for fall, 300 for
 gather, 90 for creak, 60 for every file after creak, 50 for wheels-loop, 500 for crow,

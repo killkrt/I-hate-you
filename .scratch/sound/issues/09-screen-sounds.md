@@ -32,4 +32,8 @@ All of them come from the centre. They are heard with keyboard, gamepad and touc
 - The very first press on the title may not be heard: browsers allow sound only from there on.
 - Checked in a windowless Chrome with keyboard, a simulated gamepad and a simulated touch: title, Campaign, pause and ending; with sound off nothing is heard.
 - 🔀 No separate review was run, as for the other single tickets.
-- ⚠️ Not heard by the author yet, nor tried on a real gamepad or phone: ticket 11.
+- ⚠️ Not tried on a real gamepad or phone yet: ticket 11.
+
+### 2026-12-27 — chosen by the author
+
+- On the sound test page the author chose B for moving (a cup set down), going back (a sand bag) and not enough Fire (a flat knock), and kept A for pressing and buying. B is in the game now; the versions not chosen are gone from the page.

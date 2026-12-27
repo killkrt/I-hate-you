@@ -281,7 +281,7 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
     loudness: 1.2,
     lasts: 3.9,
   },
-  // on the screens, where everything is kept quiet: a tap of one stick on another
+  // on the screens, where everything is kept quiet: a cup set down on a table
   menuMove: {
     takes: [
       new URL('./recordings/menu-move-1.wav', import.meta.url).href,
@@ -300,14 +300,11 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
     loudness: 0.45,
     lasts: 0.3,
   },
-  // a strap of leather let go
+  // a sand bag dropped on a wooden floor
   menuBack: {
-    takes: [
-      new URL('./recordings/menu-back-1.wav', import.meta.url).href,
-      new URL('./recordings/menu-back-2.wav', import.meta.url).href,
-    ],
+    takes: [new URL('./recordings/menu-back-1.wav', import.meta.url).href],
     loudness: 0.45,
-    lasts: 0.25,
+    lasts: 0.4,
   },
   // a match struck and lit
   menuBuy: {
@@ -318,7 +315,7 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
     loudness: 0.65,
     lasts: 0.85,
   },
-  // a dull knock on hollow wood
+  // a flat, dull knock on wood
   menuRefused: {
     takes: [
       new URL('./recordings/menu-refused-1.wav', import.meta.url).href,
