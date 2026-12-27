@@ -138,7 +138,7 @@ Five ranks, most important first: the Torch going out and Fire being stolen; the
 - The switch is a button on the title and pause screens, steered like every other button (ADR-0002: no new control during a Journey).
 - Browsers allow sound only after the player's first press: sound starts with the first press on the title screen, or on the screen that offers to resume a Journey.
 - Pausing or hiding the page stops the sounds of the Journey. On the pause screen and the other screens the wind goes on, quietly.
-- A phone's silent switch silences the game; nothing is done to work around it.
+- A phone's silent switch does not silence the game (changed by the author on 2026-12-27: a silent game seemed broken). With sounds and Music both off, what other apps play is left alone.
 
 ### Chance
 

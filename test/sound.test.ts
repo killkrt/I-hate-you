@@ -685,6 +685,7 @@ function fakeAudio(flaw?: Flaw) {
       return node({ pan });
     };
     resume(): Promise<void> { this.state = 'running'; return Promise.resolve(); }
+    suspend(): Promise<void> { this.state = 'suspended'; return Promise.resolve(); }
     close(): Promise<void> { this.state = 'closed'; log.closed = true; return Promise.resolve(); }
   }
   return { Context, log };
@@ -739,6 +740,41 @@ test('the sounds and the Music are each as loud as the player wants, even if tha
     assert.deepEqual(asked.splice(0).slice(-2), [0.25, 1], 'squared, as the ear hears it');
     speakers.mix({ sounds: 1, music: 0.1 });
     assert.deepEqual(asked.map((value) => value.toFixed(2)), ['1.00', '0.01']);
+  });
+});
+
+test('a phone in silent mode still plays the game, from the first press and only while the player wants to hear something', async () => {
+  const { Context } = fakeAudio(), session = { type: 'auto' };
+  Object.defineProperty(navigator, 'audioSession', { value: session, configurable: true });
+  try {
+    await withAudio(Context, async () => {
+      const speakers = new Speakers();
+      speakers.want(true);
+      assert.equal(session.type, 'auto', 'what other apps play goes on until the first press');
+      speakers.start();
+      assert.equal(session.type, 'playback');
+      speakers.want(false);
+      speakers.start(); // any other press
+      assert.equal(session.type, 'auto');
+      speakers.want(true);
+      assert.equal(session.type, 'playback');
+    });
+  } finally { delete (navigator as { audioSession?: unknown }).audioSession; }
+});
+
+test('while the page is hidden sound stops, and it goes on afterwards only if it had started', async () => {
+  const { Context, log } = fakeAudio();
+  await withAudio(Context, async () => {
+    const speakers = new Speakers();
+    speakers.rest();
+    speakers.wake();
+    assert.equal(log.contexts, 0, 'coming back to the page is not a press');
+    speakers.start();
+    speakers.rest();
+    assert.equal(speakers.running, false);
+    speakers.wake();
+    assert.equal(speakers.running, true);
+    assert.equal(log.contexts, 1);
   });
 });
 
