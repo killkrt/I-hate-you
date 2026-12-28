@@ -1,6 +1,6 @@
 # 04 — Shelters keep the Rain off
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 Spec: `.scratch/rain/spec.md`
 
@@ -19,7 +19,7 @@ The skilled scripted player learns to use them: it stops when the Rain is on it,
 - [x] Making Camp there and breaking it works by Day; the action button names the Shelter
 - [x] What a Shelter is worth is measured with 400 Journeys, against no stops and against the same stops with no Rain, and written under Comments
 - [x] The tests of the spec on Shelters pass
-- [ ] The author has tried it and wants the Shelters kept
+- [x] The author has tried it and wants the Shelters kept
 
 ## Comments
 
@@ -42,3 +42,7 @@ The skilled scripted player learns to use them: it stops when the Rain is on it,
 - Ashford's report over 400 Journeys is byte for byte the one before.
 - The Rain sounds the same under a Shelter: not decided.
 - Seen in still pictures in a windowless Chrome, by Day, at Night and at the size of a phone. Not played by a person, and the frame time was not measured.
+
+### 2026-12-28 — accepted
+
+The author asked to close the ticket, after asking what a Shelter is good for. The Shelters stay as they are. If they turn out to matter too little in play, the first thing to try is a Rain that takes more than 3 Fire, together with ticket 06.
