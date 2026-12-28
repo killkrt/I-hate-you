@@ -14,7 +14,7 @@ import { FakeShelf, has, testEachVillage } from './helpers.ts';
 const reopened = (shelf: FakeShelf): Journey | null => new JourneySave(() => shelf).load();
 
 testEachVillage('a Journey resumed from its start or from any dawn continues exactly like one never interrupted', (village) => {
-  let dawns = 0;
+  let dawns = 0, wet = 0;
   for (let seed = 1; seed <= 3; seed++) {
     const j = createJourney(seed, village, IMPROVEMENT_IDS, 'lamplighter'), bot = createBot(STYLES.skilled);
     const inputs: Input[] = [], resumed: Array<{ from: number; journey: Journey }> = [];
@@ -33,12 +33,14 @@ testEachVillage('a Journey resumed from its start or from any dawn continues exa
       step(j, input);
       if (j.outcome === 'travelling' && has(j.events, 'dawn')) { closeAndReopen(); dawns++; }
     }
+    if (dawns && j.rains.some((from) => from > CFG.DAY + CFG.NIGHT && from < j.time)) wet++;
     for (const { from, journey } of resumed) {
       for (const input of inputs.slice(from)) step(journey, input);
       assert.deepEqual(journey, j, `seed ${seed}, resumed at step ${from}`);
     }
   }
   assert.ok(dawns >= 3, `only ${dawns} dawns were tried`);
+  assert.equal(wet > 0, village.rains, 'where it rains, some Rain has to fall after a dawn');
 });
 
 test('without a Journey in progress there is nothing to resume', () => {

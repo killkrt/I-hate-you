@@ -50,7 +50,8 @@ void main(){
     c.rgb = mix(c.rgb * smoothstep(0., .3, left), vec3(1., .5, .16) * c.a, edge);
     glow = max(glow, edge);
   }
-  if (B.x < 0.) {                                    // not there yet: see-through, in the colour of the Fire
+  if (B.x < -1.) c *= 1. + (B.x + 1.) * smoothstep(.45, .70, local.y); // someone is behind its lower part
+  else if (B.x < 0.) {                               // not there yet: see-through, in the colour of the Fire
     c.rgb = mix(c.rgb, vec3(1., .66, .30) * c.a, .6);
     c *= -B.x;
   }
@@ -113,7 +114,8 @@ export const LIGHT = `#version 300 es
 precision highp float;
 uniform sampler2D uColour, uRelief, uHaze, uSoft, uAir;
 uniform vec2 uRes, uView, uCam;
-uniform float uTime, uHorizon, uStars, uHurt, uSmoke, uDay, uClear, uMist;
+uniform float uTime, uHorizon, uStars, uHurt, uSmoke, uDay, uClear, uMist, uDrops, uWet, uGust, uFar;
+uniform vec2 uBolt;                 // lightning: how bright, x
 uniform vec4 uMoon, uSun;           // x, y, radius, strength
 uniform vec3 uSunlight;
 uniform int uLights, uFlames;
@@ -176,9 +178,10 @@ vec3 sky(vec2 p){
 vec4 fire(vec2 p, vec4 F, float seed){
   float H = F.z, W = F.w;
   vec2 s = vec2(p.x - F.x, F.y - p.y);
-  if (s.y < -W * .5 || s.y > H * 1.75 || abs(s.x) > W * 1.5 + H * .3) return vec4(0.);
+  if (s.y < -W * .5 || s.y > H * 1.75 || abs(s.x) > W * 1.5 + H * (.3 + .5 * uGust)) return vec4(0.);
   float y = max(s.y, 0.) / H, t = uTime, k = 1. / (14. + H * .55);
   float sway = (texture(uAir, vec2(seed * .37, s.y * k * .10 - t * .16)).g - .5) * (.16 + .5 * y) * H * .55 * min(1., y * 2.2);
+  sway -= uGust * H * .34 * y * min(1., y * 2.);         // the wind of a Rain lays it down
   vec2 q = vec2(s.x - sway, s.y) * k;
   vec2 bend = vec2(texture(uAir, vec2(q.x * .21 + seed, q.y * .13 - t * .19)).g, texture(uAir, vec2(q.x * .23 - seed, q.y * .15 - t * .23)).g) - .5;
   q += bend * (.35 + 1.1 * y);
@@ -199,14 +202,14 @@ vec4 fire(vec2 p, vec4 F, float seed){
 // The smoke of the Cart, red where the fire still lights it.
 vec4 smoke(vec2 p, vec4 F){
   float up = (F.y - p.y) - F.z * .55, H = F.z;
-  if (up < 0. || up > H * 3.6 || abs(p.x - F.x) > H * 1.6 + F.w) return vec4(0.);
+  if (up < 0. || up > H * 3.6 || abs(p.x - F.x) > H * (1.6 + 2.4 * uGust) + F.w) return vec4(0.);
   float y = up / (H * 3.), t = uTime;
-  float sway = (texture(uAir, vec2(.13, up * .0035 - t * .035)).g - .5) * up * .75 - up * .06;
+  float sway = (texture(uAir, vec2(.13, up * .0035 - t * .035)).g - .5) * up * .75 - up * .06 - uGust * up * .55;
   float x = (p.x - F.x - sway) / (F.w * .75 + up * .26);
   float n = texture(uAir, vec2((p.x - sway) * .011, p.y * .0068 + t * .085)).r * .6 + texture(uAir, vec2((p.x - sway) * .026 + .4, p.y * .017 + t * .16)).b * .4;
   float d = exp(-x * x * 1.4) * smoothstep(.30, .72, n) * smoothstep(0., .12, y) * (1. - smoothstep(.3, 1.15, y));
   vec3 warm = vec3(.30, .105, .042) * exp(-y * 3.4) + uFogColour * .9;
-  return vec4(warm, d * .78 * uSmoke);
+  return vec4(warm, min(d * .78 * uSmoke, .92));
 }
 
 void main(){
@@ -217,19 +220,37 @@ void main(){
 
   vec3 mist = uFogColour * (1. + 1.6 * skyGlow(p) * (1. - .7 * uDay));
   vec3 back = mix(cover > .998 ? vec3(0.) : sky(p), mist, smoothstep(uHorizon * .62, uHorizon, p.y) * .9 * uMist);
+  if (uDrops > 0.) {                                  // far away the Rain is a veil that sways
+    float veil = texture(uAir, vec2((p.x + uCam.x * .3 + p.y * .16) * .031, p.y * .0022 - uTime * .62)).b * .6 + texture(uAir, vec2((p.x + uCam.x * .15 + p.y * .16) * .013 - uTime * .02, p.y * .0016 - uTime * .36)).b * .4;
+    back = mix(back, mist * 1.25, uDrops * .30 * smoothstep(.36, .80, veil));
+  }
+  if (uBolt.x > 0.) {                                 // a lightning on the horizon: the clouds around it light up
+    float down = p.y / uHorizon, bend = texture(uAir, vec2(uBolt.y * .013, p.y * .0026)).b * 40. + texture(uAir, vec2(uBolt.y * .021, p.y * .013)).b * 9. - 24.;
+    float off = abs(p.x - uBolt.y - bend), line = exp(-off * off * 1.6) * 5. + exp(-off / 5.) * .5;
+    vec2 to = (p - vec2(uBolt.y, uHorizon * .35)) * vec2(.8, 1.);
+    back += vec3(.62, .72, .95) * uBolt.x * smoothstep(.97, .88, p.y / uView.y) * (exp(-dot(to, to) / 9000.) * .55 + .07 + line * smoothstep(.06, .2, down) * smoothstep(1.02, .9, down));
+  }
   vec3 air = vec3(0.), col = back;
   float seenCart = soft.r, seenTorch = soft.g;
 
   vec3 lit = vec3(0.), shine = vec3(0.);
-  vec3 N = vec3(0, 0, 1); vec4 haze = vec4(0.); vec3 rel = vec3(.5);
+  vec3 N = vec3(0, 0, 1); vec4 haze = vec4(0.); float away = 0.; vec3 rel = vec3(.5);
   if (cover > .002) {
     rel = texture(uRelief, st).rgb / cover; haze = texture(uHaze, st) / cover;
+    away = haze.r;
     haze.r *= mix(.28, 1., uMist);
     N.xy = rel.xy * 2. - 1.;
     N.z = sqrt(max(.02, 1. - dot(N.xy, N.xy)));
     N = normalize(N);
   }
   float wet = haze.b > .02 ? haze.b * smoothstep(.62, .92, texture(uAir, vec2(w.x * .021, w.y * .15)).b) * (.35 + .65 * smoothstep(.35, .75, texture(uAir, w * vec2(.05, .21)).r)) : 0.;
+  float soaked = 0., pool = 0.;
+  if (uWet > 0. && haze.b > .004) {                   // under the Rain the whole Road shines, more where water gathers
+    soaked = uWet * smoothstep(.004, .10, haze.b);
+    pool = smoothstep(.42, .66, texture(uAir, vec2(w.x * .009, w.y * .06)).r * .6 + texture(uAir, vec2(w.x * .03, w.y * .19)).b * .4);
+    float shiver = .75 + .5 * texture(uAir, vec2(w.x * .05, w.y * .42 - uTime * .5)).b;
+    wet = max(wet, soaked * shiver * (.12 + .5 * smoothstep(.05, .5, haze.b)) * (.35 + .9 * pool));
+  }
   for (int i = 0; i < ${MAX_LIGHTS}; i++) {
     if (i >= uLights) break;
     vec2 d = uLight[i].xy - p; float r = uLight[i].z, l = length(d);
@@ -251,9 +272,20 @@ void main(){
     float sunny = .75 * max(dot(N, normalize(vec3((uSun.xy - p) * vec2(.012, .012) - vec2(0., .5), .8))), 0.);
     vec3 c = alb * (uAmbient * open * (.75 + .5 * max(-N.y, 0.)) + MOONLIGHT * uMoon.w * rim * rim * open * .16 + uSunlight * sunColour() * sunny * open + lit * near * (.45 + .55 * open));
     c += shine * wet * near * .34 + MOONLIGHT * uMoon.w * wet * .035;
+    if (soaked > 0.) c = c * (1. - .26 * soaked) + mix(uSkyLow, uSkyTop, .7) * wet * pool * .15; // wet earth is darker, and its pools mirror the sky
+    if (uBolt.x > 0.) c += alb * open * vec3(.62, .72, .95) * uBolt.x * .5;
     c = mix(c, mist, haze.r);
     c += alb * haze.g * 3.2;
     col = mix(back, c, cover);
+  }
+  if (uFar > 0.) {                                    // the Rain in the distance: a front that crosses the horizon from the right, with dry sky ahead of it
+    float depth = mix(1., away, cover), down = p.y / uHorizon, slant = p.x + uCam.x * .2 + p.y * .32;
+    float ragged = texture(uAir, vec2(slant * .0031, uTime * .006)).r * .22, front = 1.12 - 1.52 * uFar + (1. - depth) * .22 + ragged;
+    float behind = smoothstep(0., .16, slant / uView.x - uCam.x * .2 / uView.x - .10 - front);
+    float tall = smoothstep(.0, .30, down - mix(.30, -.35, smoothstep(.75, 1., uFar)));   // far away it hangs below the clouds
+    float shafts = texture(uAir, vec2(slant * .0052, p.y * .0007 - uTime * .035)).r * .6 + texture(uAir, vec2(slant * .024, p.y * .0018 - uTime * .22)).b * .4;
+    float curtain = behind * tall * smoothstep(.22, .42, depth) * smoothstep(.97, .88, p.y / uView.y) * (.55 + .6 * smoothstep(.3, .7, shafts)) * (1. - .45 * uDrops);
+    col = mix(col, uFogColour * mix(1.7, .34, uDay) * (.75 + .5 * shafts) + vec3(.62, .72, .95) * uBolt.x * .10, min(curtain, .9));
   }
   float fog = clamp(soft.b * mix(1., .05 + 1.5 * haze.r, cover), 0., .85);
   col = mix(col, mist * 1.3 + air * .26, fog);

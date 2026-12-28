@@ -1,4 +1,5 @@
-import { randomFrom } from '../sim/math.ts';
+import { CFG } from '../sim/config.ts';
+import { clamp, randomFrom } from '../sim/math.ts';
 import { heightAt, type Road } from '../sim/road.ts';
 import type { Village } from '../sim/villages.ts';
 import { sprite, type Sprite } from './art.ts';
@@ -10,10 +11,17 @@ import { placeOf, type HillPlan } from './places.ts';
 export const groundY = (road: Road, x: number): number =>
   -(heightAt(road, x) + 1.2 * Math.sin(x * 0.117 + 0.4) + 0.9 * Math.sin(x * 0.043 + 1.1));
 
+/** How a thing this wide lies on the drawn ground: its lean, and how deep it must sink so that neither end hangs in the air. */
+export function lieOn(road: Road, x: number, width: number): { slope: number; sink: number } {
+  const half = width / 2, left = groundY(road, x - half), right = groundY(road, x + half);
+  return { slope: (left - right) / width, sink: Math.max(0, (left + right) / 2 - groundY(road, x)) };
+}
+
 interface Hills { picture: Sprite; plan: HillPlan }
 interface Standing { picture: Sprite; x: number; parallax: number; sink: number; look: DrawOptions }
 
 const STEP = 8; // the ground is bent along the Road in pieces this wide
+const DRIES = 8; // this far from the edge of a Shelter the ground is as wet as in the open
 
 /** Everything that never changes during a Journey: hills, trees, the ground and what grows on it. */
 export class Backdrop {
@@ -44,7 +52,8 @@ export class Backdrop {
     });
     row(-170, road.length + 330, 16, 40, (x) => {
       const what = x > road.length + 20 ? 0 : random(), picture = what < 0.55 ? pick(['tuft0', 'tuft1', 'tuft2']) : what < 0.8 ? pick(['bush0', 'bush1']) : pick(['rock0', 'rock1', 'rock2']);
-      this.props.push({ picture, x, parallax: 1, sink: -1.2, look: { flip: random() < 0.5, scale: 0.7 + random() * 0.45 } });
+      const flip = random() < 0.5, scale = 0.7 + random() * 0.45, { slope, sink } = lieOn(road, x, picture.w * scale);
+      this.props.push({ picture, x, parallax: 1, sink: sink - 1.2, look: { flip, scale, slope } });
     });
     row(-300, road.length * 1.25 + 420, 26, 62, (x) => {
       const what = random(), picture = what < 0.62 ? pick(['tuft0', 'tuft1', 'tuft2']) : what < 0.8 ? pick(['bush0', 'bush1']) : pick(['rock0', 'rock1']);
@@ -70,13 +79,20 @@ export class Backdrop {
     for (const t of this.trees) this.stand(out, v, t, t.parallax === 1 ? groundY(this.road, t.x) + v.camY + v.horizon : v.horizon + v.camY * 0.3);
   }
 
+  /** How far x is from the nearest Shelter's edge: negative under it. */
+  private outside(x: number): number { return Math.min(...this.road.shelters.map((at) => Math.abs(x - at) - CFG.RAIN.SHELTER)); }
+
   drawGround(out: Batch, v: View): void {
-    const g = this.ground, left = v.camX - v.w / 2, look = [0, 0, 1, 1, 0, 0, 0, 0];
-    for (let x = Math.floor(left / STEP) * STEP; x < left + v.w; x += STEP) {
-      const y0 = groundY(this.road, x), y1 = groundY(this.road, x + STEP);
-      const along = (((x % g.w) + g.w) % g.w) / g.w, top = v.camY + v.horizon + g.y;
-      // a hair wider than it should be, so that no gap shows between the pieces
-      out.quad(x - left, y0 + top, STEP + 0.02, y1 - y0, 0, g.h, g.u + along * g.uw, g.v, (STEP / g.w) * g.uw, g.vh, look);
+    const g = this.ground, left = v.camX - v.w / 2;
+    for (let from = Math.floor(left / STEP) * STEP; from < left + v.w; from += STEP) {
+      const step = Math.abs(this.outside(from + STEP / 2)) < DRIES + STEP ? 1 : STEP; // finer where it turns from wet to dry
+      for (let x = from; x < from + STEP; x += step) {
+        const y0 = groundY(this.road, x), y1 = groundY(this.road, x + step);
+        const along = (((x % g.w) + g.w) % g.w) / g.w, top = v.camY + v.horizon + g.y;
+        const wet = clamp(this.outside(x + step / 2) / DRIES, 0, 1) ** 2.5;
+        // a hair wider than it should be, so that no gap shows between the pieces
+        out.quad(x - left, y0 + top, step + 0.02, y1 - y0, 0, g.h, g.u + along * g.uw, g.v, (step / g.w) * g.uw, g.vh, [0, 0, 1, wet, 0, 0, 0, 0]);
+      }
     }
     for (const p of this.props) this.stand(out, v, p, groundY(this.road, p.x) + v.camY + v.horizon);
   }

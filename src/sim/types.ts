@@ -75,7 +75,7 @@ export interface ActionTarget {
 }
 
 /** Every way Fire is lost, so that each loss has a cause the player can name. */
-export type LossCause = 'hired' | 'built' | 'stoked' | 'moves' | 'struck' | 'dark' | 'falls' | 'stolen';
+export type LossCause = 'hired' | 'built' | 'stoked' | 'moves' | 'struck' | 'dark' | 'rain' | 'falls' | 'stolen';
 
 /** Things that just happened, for whoever draws or plays sounds. */
 export type GameEvent =
@@ -121,6 +121,7 @@ export interface Journey {
   phase: 'day' | 'night';
   clock: number; // seconds into the current phase
   waveIn: number;
+  rains: number[]; // when each Rain starts to fall, on the clock of `time`: settled when the Journey starts
   load: number;
   cart: { x: number; stoke: number; camped: boolean };
   bearer: Bearer;

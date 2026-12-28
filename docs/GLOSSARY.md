@@ -145,6 +145,14 @@ _Avoid_: Coin, pickup, spark
 **Weather**:
 A condition of wind, rain or fog that comes and goes during a Journey and changes how Fire and light behave.
 
+**Rain**:
+The Weather that eats away at the Load, and at a Torch carried outside the light.
+_Avoid_: Storm, downpour, shower
+
+**Shelter**:
+A fixed place on the Road where the Rain does not reach. It is not a Site: it offers no reward.
+_Avoid_: Refuge, cover, roof
+
 ### The Campaign
 
 **Improvement**:

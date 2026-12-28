@@ -6,7 +6,7 @@ import { CHANNELS, type Channel } from './settings.ts';
 import { CONTINUOUS_SOUNDS, rankOf, RANKS, SHORT_SOUNDS, SILENT, type ContinuousSound, type Cue, type Heard, type Part, type ShortSound, type Tone } from './score.ts';
 
 // The Instruments make what the Score describes, with the browser's Web Audio and
-// no library. The wind and the refill are made by code; the fires, the wheels, the Shades and
+// no library. The wind and the refill are made by code; the Rain, the fires, the wheels, the Shades and
 // every short sound are recordings (docs/adr/0003); the Music is in music.ts. No rule of the game lives here, only how each sound is made.
 // Every number below is tuning, to be judged by ear.
 
@@ -298,7 +298,8 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
 };
 
 /** The recordings played over and over: their end is blended into their start. */
-const LOOPS: Record<'cartFire' | 'torch' | 'wheels' | ShadeKind, string> = {
+const LOOPS: Record<'rain' | 'cartFire' | 'torch' | 'wheels' | ShadeKind, string> = {
+  rain: new URL('./recordings/rain-loop.wav', import.meta.url).href, // rain on a hard surface, each drop apart from the others
   cartFire: new URL('./recordings/cart-fire-loop.wav', import.meta.url).href, // a fire burning, close up
   torch: new URL('./recordings/torch-loop.wav', import.meta.url).href, // a steady flame that crackles
   wheels: new URL('./recordings/wheels-loop.wav', import.meta.url).href, // a creaking wooden wagon
@@ -337,6 +338,14 @@ const CONTINUOUS: Record<ContinuousSound, (kit: Kit) => Voice> = {
     };
     shape(SILENT, (setting, value) => { setting.value = value; });
     return { out, shape };
+  },
+  // the same recording for each ear, half of it apart, so that it is all around
+  rain: ({ ctx, replay }) => {
+    const ears = ctx.createChannelMerger(2), out = ctx.createGain();
+    out.gain.value = 0.21; // about as loud as the wind: the author wanted it 6 dB quieter than it was first made
+    [0, 0.5].forEach((from, ear) => replay(LOOPS.rain, 1, from).connect(ears, 0, ear));
+    ears.connect(out);
+    return { out };
   },
   // a hearth close by, crackling: deeper with more Load, and duller the farther it is
   cartFire: (kit) => fire(kit, LOOPS.cartFire, ({ body, near }) => ({ loud: 0.23, deep: 0.9 * body, dullAbove: 500 * 16 ** near })),

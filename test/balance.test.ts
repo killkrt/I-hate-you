@@ -68,3 +68,15 @@ test('in the balance report the same Night costs more Followers in a Hollow than
     }
   }
 });
+
+test('the balance report says what a Shelter is worth, where there are any', () => {
+  const line = /^ +With a Rain (.+): \S+ Fire without stopping, \S+ stopping, a gain of \S+ \(give or take \S+\)/gm;
+  assert.deepEqual([...balance('hollowmere', '2').matchAll(line)].map((m) => m[1]), ['as it is', 'that takes nothing']);
+  assert.doesNotMatch(balance('2'), /Shelter/);
+});
+
+test('the balance report tells apart the Journeys by how many Rains they meet, where it rains', () => {
+  const met = [...balance('hollowmere', '12').matchAll(/^ +Arrives by number of Rains: (.+)$/gm)].map((m) => [...m[1].matchAll(/ of (\d+)/g)].reduce((sum, n) => sum + Number(n[1]), 0));
+  assert.ok(met.length > 1 && met.every((all) => all === 12), 'every Journey is counted once, for every style');
+  assert.doesNotMatch(balance('2'), /Rains/);
+});

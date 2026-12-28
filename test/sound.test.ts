@@ -4,6 +4,7 @@ import { CFG, DT } from '../src/sim/config.ts';
 import { lightRadius } from '../src/sim/cart.ts';
 import { LOW_LOAD, LOW_TORCH } from '../src/sim/fire.ts';
 import { createJourney, step } from '../src/sim/journey.ts';
+import { isRaining } from '../src/sim/rain.ts';
 import { JourneySave } from '../src/save.ts';
 import { addFollower } from '../src/sim/followers.ts';
 import { spawnShade } from '../src/sim/shades.ts';
@@ -13,6 +14,7 @@ import { Speakers } from '../src/sound/instruments.ts';
 import { soundOf } from '../src/sound/places.ts';
 import { CONTINUOUS_SOUNDS, MOST_AT_ONCE, rankOf, RANKS, Score, SCREEN_SOUNDS, SHORT_SOUNDS, SILENT_EVENTS, silence, WITHOUT_EVENT, type ChanceSound, type Cue, type Heard, type Listener, type Rank, type Tone } from '../src/sound/score.ts';
 import { createBot, STYLES } from '../tools/bot.ts';
+import { mostCrowded } from '../tools/sound/night.ts';
 import { EVENTS, EVERY_EVENT } from '../tools/sound/stage.ts';
 import { emptyJourney, FakeShelf, has, hold, testEachVillage } from './helpers.ts';
 
@@ -216,6 +218,60 @@ test('every Village has sound settings of its own', () => {
   for (const village of Object.values(VILLAGES)) assert.ok(soundOf(village), village.name);
   const { ashford, hollowmere } = VILLAGES, [a, h] = [soundOf(ashford), soundOf(hollowmere)];
   for (const part of ['day', 'night', 'byChance'] as const) assert.notDeepEqual(a[part], h[part], part);
+});
+
+const { WARNING, LASTS } = CFG.RAIN, WATER = VILLAGES.hollowmere;
+
+/** What is heard so many seconds after a Rain began to fall: less than 0 in its warning. */
+const rainedOn = (since: number, more: Partial<Journey> = {}): Heard['tones'] => new Score().read({ ...emptyJourney(WATER), clock: CFG.DAY / 2, rains: [100], time: 100 + since, ...more }, [], listenerAt(0)).tones;
+
+test('the Rain is heard while it falls, by Day and by Night, comes in and goes out little by little, and is silent in the warning', () => {
+  for (const phase of ['day', 'night'] as const) {
+    const rain = (since: number): number => rainedOn(since, { phase }).rain.level;
+    for (let since = -WARNING - 5; since <= 0; since++) assert.equal(rain(since), 0, `${since} s`);
+    for (let since = 0.1; since < LASTS; since += 0.5) assert.ok(rain(since) > 0, `${since} s`);
+    assert.equal(rain(LASTS / 2), 1);
+    assert.equal(rain(LASTS + 10), 0);
+    for (let since = -1; since < LASTS + 10; since += DT) assert.ok(Math.abs(rain(since + DT) - rain(since)) < 0.02, `${since} s`);
+  }
+});
+
+test('the Rain is never heard in Ashford, and in Hollowmere only when it falls there', () => {
+  for (const seed of [1, 2, 3, 4, 5]) for (const village of Object.values(VILLAGES)) {
+    const j = createJourney(seed, village), score = new Score();
+    let heard = 0;
+    for (j.time = 0; j.time < CFG.RAIN.SPREAD + 20; j.time++) {
+      const level = score.read(j, [], listenerAt(0)).tones.rain.level;
+      if (level > 0) heard++;
+      if (isRaining(j) && !j.rains.includes(j.time)) assert.ok(level > 0);
+    }
+    assert.equal(heard > 0, j.rains.length > 0, `${village.name}, seed ${seed}`);
+    if (village === VILLAGES.ashford) assert.equal(heard, 0);
+  }
+});
+
+test('the wind rises all through the warning of a Rain, by Day and by Night, never jumps, and settles again after it', () => {
+  for (const phase of ['day', 'night'] as const) {
+    const wind = (since: number): Tone => rainedOn(since, { phase }).wind, usual = wind(-WARNING - 1);
+    for (let since = -WARNING; since < 0; since++) assert.ok(wind(since + 1).level > wind(since).level, `${phase}, ${since} s`);
+    assert.ok(wind(-WARNING + 5).level > usual.level + (wind(0).level - usual.level) / 2, 'most of it at once, to be noticed');
+    assert.ok(wind(0).broken > usual.broken, 'in gusts');
+    assert.ok(wind(LASTS / 2).level < wind(0).level && wind(LASTS / 2).level > usual.level, 'under the Rain there is less of it');
+    assert.deepEqual(wind(LASTS + 15), usual);
+    for (let since = -WARNING - 1; since < LASTS + 15; since += DT) for (const part of ['level', 'body', 'broken'] as const) assert.ok(Math.abs(wind(since + DT)[part] - wind(since)[part]) < 0.01, `${phase}, ${part}, ${since} s`);
+  }
+});
+
+test('on a screen the Rain is not heard', () => {
+  assert.equal(new Score().onScreen({ ...emptyJourney(WATER), rains: [0], time: LASTS / 2 }).tones.rain.level, 0);
+});
+
+test('the most crowded Night is measured under a dry sky everywhere, and under the Rain and its warning where it can rain', () => {
+  const rainAt = (village: 'ashford' | 'hollowmere'): number[] => mostCrowded(village).map(({ heard }) => Math.max(...heard.map(({ tones }) => tones.rain.level)));
+  assert.deepEqual(rainAt('ashford'), [0]);
+  assert.deepEqual(rainAt('hollowmere'), [0, 1, 0]);
+  const [dry, , coming] = mostCrowded('hollowmere').map(({ heard }) => heard.at(-1)!.tones.wind.level);
+  assert.ok(coming > dry);
 });
 
 /** When this sound is heard during this many seconds of a Journey in which nothing happens, and how. */
@@ -566,7 +622,7 @@ test('every sound has a rank, from what decides the Journey to the ambience', ()
     [2, ['strike', 'burst', 'throw', 'throwLands']],
     [3, ['shadeHit', 'shadeDies', 'shadeBurns', 'ambush', 'prowlerLeft', 'thiefRight', 'bruteLeft', 'lurkerRight']],
     [4, ['guardBlow', 'slingerShot', 'followerHit', 'followerDies', 'barricadeHit', 'barricadeBreaks']],
-    [5, ['wind', 'creak', 'crow', 'wheels', 'step']],
+    [5, ['wind', 'rain', 'creak', 'crow', 'wheels', 'step']],
   ] as const) for (const sound of sounds) assert.equal(rankOf(sound), rank, sound);
 });
 
@@ -674,6 +730,7 @@ function fakeAudio(flaw?: Flaw) {
       log.contexts++;
     }
     createGain = node;
+    createChannelMerger = node;
     createBiquadFilter = flaw === 'fails while it is set up' ? broken : node;
     createWaveShaper = node;
     createOscillator = source;

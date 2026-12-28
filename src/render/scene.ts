@@ -4,19 +4,20 @@ import { CFG } from '../sim/config.ts';
 import { clamp } from '../sim/math.ts';
 import { canSpend, LOW_TORCH } from '../sim/fire.ts';
 import { barricadeHp, torchSize } from '../sim/improvements.ts';
-import { inLamplight } from '../sim/light.ts';
-import { heightAt, slopeAt } from '../sim/road.ts';
+import { inLamplight, inLight } from '../sim/light.ts';
+import { rainsOn } from '../sim/rain.ts';
+import { heightAt, isSheltered, slopeAt } from '../sim/road.ts';
 import type { Follower, FollowerKind, GameEvent, Journey, ShadeKind, Side } from '../sim/types.ts';
 import type { Listener } from '../sound/score.ts';
 import { frames, glowOf, sprite, type Pictures, type Point, type Sprite } from './art.ts';
 import { Backdrop, groundY } from './backdrop.ts';
 import { Batch, type DrawOptions } from './batch.ts';
-import { drawGlyph, paintGlyphs } from './glyphs.ts';
+import { drawGlyph, dropGlyph, paintGlyphs } from './glyphs.ts';
 import { FireList, Gpu, type View } from './gpu.ts';
-import { lookOf, sunAt } from './look.ts';
+import { boltOf, dropsOf, farOf, lookOf, sunAt, wetOf, windOf, type Look } from './look.ts';
 import { placeOf } from './places.ts';
 
-interface Particle { smoke: boolean; x: number; y: number; vx: number; vy: number; wobble: number; seed: number; life: number; max: number }
+interface Particle { kind: 'spark' | 'smoke' | 'steam'; x: number; y: number; vx: number; vy: number; wobble: number; seed: number; life: number; max: number; size?: number }
 interface Floating { text: string; x: number; y: number; life: number; colour: [number, number, number] }
 interface Flash { x: number; y: number; radius: number; life: number; max: number; power: number }
 interface Remains { sprite: Sprite; x: number; flip: boolean; life: number; seed: number }
@@ -28,6 +29,17 @@ const VIEW_HEIGHT = 200; // the screen is this many world units tall; a person i
 const MAX_PIXELS = 3.7e6; // more than this costs a lot and shows little
 const NEAR = 2.4; // people stand a little nearer to the viewer than the Cart
 const WHEEL = 8.5;
+const DROPS = 340, SPLASHES = 80; // of a whole Rain, on a view as wide as this:
+const DROPS_WIDE = 400;
+const DROP_LEAN = 0.16, BLOWN = 0.5; // how far a drop drifts for every unit it falls, and how much farther in the strongest gust
+
+const ROOF = 96; // how high the top of a Shelter stands above the ground at its pier: `deck` of ARCH, in tools/art/land.py
+const PIER = 28; // how far that pier, and the fallen one on the other side, stand from the middle
+const OPENS = 11, OPEN = 0.72; // that pier can be seen through, this much, for whoever is this near to being behind it
+const AURA = 17; // how far from the flame of a sheltered Torch the drops go out
+
+/** An arch in pieces, so that whoever is under it is drawn between its far side and its near one. */
+const ARCH = { far: sprite('archFar'), near: sprite('archNear'), stump: sprite('archStump') };
 
 const SHADES: Record<ShadeKind, { frames: Sprite[]; stride: number; tall: number; wide: number }> = {
   prowler: { frames: frames('prowler'), stride: 13, tall: 19, wide: 13 },
@@ -67,6 +79,8 @@ const STRIKE = frames('bearerStrike');
 
 const wave = (t: number, seed: number): number =>
   0.5 * Math.sin(t * 11.3 + seed) + 0.3 * Math.sin(t * 17.7 + seed * 2.3) + 0.2 * Math.sin(t * 29.1 + seed * 5.1);
+/** A number in 0..1 that looks like chance, but is always the same for the same two. */
+const scatter = (a: number, b: number): number => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
 const chance = (perSecond: number, dt: number): boolean => Math.random() < perSecond * dt;
 
 /** Draws a Journey. Reads the simulation, never changes it. */
@@ -95,6 +109,11 @@ export class Scene {
   private hurt = 0;
   private feeding = 0; // 0..1, how strongly the Torch is drinking from the Cart's fire
   private hungry = false; // it has drunk enough to be worth a flash once it is full
+  private spared = 0; // 0..1, how much the light shelters the Torch from a Rain that is falling
+  private exposed = 1; // 0..1, how much of the Rain reaches the Cart: none under a Shelter
+  private opened = new Map<number, number>(); // where a Shelter stands -> 0..1, how far its near pier can be seen through
+  private soaked = 0; // 0..1, how much that Rain is burning the Torch down
+  private aura: Point = { x: 0, y: 0 }; // the middle of the shelter, on screen
   private cartFire: Point = { x: 0, y: 0 }; // the heart of the Cart's fire, on screen
   private relit = 0; // seconds since the Village was relit
   private particles: Particle[] = [];
@@ -122,7 +141,8 @@ export class Scene {
     this.camY = heightAt(j.road, j.bearer.x);
     this.lastCartX = j.cart.x;
     this.lastBearerX = j.bearer.x;
-    this.relit = this.strikeTime = this.burstTime = this.hurt = this.feeding = 0;
+    this.relit = this.strikeTime = this.burstTime = this.hurt = this.feeding = this.spared = this.soaked = 0;
+    this.exposed = isSheltered(j.road, j.cart.x) ? 0 : 1;
     this.hungry = false;
     this.particles = [];
     this.floating = [];
@@ -131,6 +151,7 @@ export class Scene {
     this.pebbles = [];
     this.hitTimes.clear();
     this.stances.clear();
+    this.opened.clear();
   }
 
   setTouch(touch: boolean): void {
@@ -205,14 +226,20 @@ export class Scene {
     const r = Math.random;
     for (let i = 0; i < count; i++) {
       this.particles.push({
-        smoke: false, x: x + (r() - 0.5) * 5, y: y + (r() - 0.5) * 4, vx: (r() - 0.5) * 22 * power + drift * (0.5 + r()), vy: -(12 + r() * 26) * power,
+        kind: 'spark', x: x + (r() - 0.5) * 5, y: y + (r() - 0.5) * 4, vx: (r() - 0.5) * 22 * power + drift * (0.5 + r()), vy: -(12 + r() * 26) * power,
         wobble: 7, seed: r() * 9, life: 0, max: 0.35 + r() * 0.8 * Math.max(0.6, power),
       });
     }
   }
   private smoke(x: number, y: number): void {
     const r = Math.random;
-    this.particles.push({ smoke: true, x, y, vx: (r() - 0.5) * 3, vy: -(4 + r() * 5), wobble: 3, seed: r() * 9, life: 0, max: 0.8 + r() * 1.2 });
+    this.particles.push({ kind: 'smoke', x, y, vx: (r() - 0.5) * 3, vy: -(4 + r() * 5), wobble: 3, seed: r() * 9, life: 0, max: 0.8 + r() * 1.2 });
+  }
+
+  /** What a drop leaves when it falls into a fire. */
+  private steam(x: number, y: number, size = 1): void {
+    const r = Math.random;
+    this.particles.push({ kind: 'steam', x, y, vx: (r() - 0.5) * 16, vy: -(16 + r() * 20), wobble: 6, seed: r() * 9, life: 0, max: 0.7 + r() * 0.9, size });
   }
 
   // ---------------------------------------------------------------- one frame
@@ -220,7 +247,8 @@ export class Scene {
   draw(j: Journey, forecast: Forecast, dt: number): void {
     this.time += dt;
     this.advance(j, dt);
-    const { sprites, overlay, fires, view } = this, look = lookOf(j);
+    const { sprites, overlay, fires, view } = this, look = lookOf(j), drops = dropsOf(j);
+    const gust = windOf(j) * (0.55 + 0.3 * Math.sin(this.time * 1.9) + 0.15 * Math.sin(this.time * 4.3 + 1)); // it comes and goes
     view.camX = this.camX;
     view.camY = this.camY;
     sprites.clear();
@@ -232,21 +260,26 @@ export class Scene {
     }
     this.backdrop.drawBehind(sprites, view);
     this.drawVillage(j);
+    this.drawShelters('far');
     this.backdrop.drawGround(sprites, view);
     this.drawThings(j, dt);
     this.drawCamp(j);
-    this.drawCart(j, dt);
+    const hiss = drops ** 3 * this.exposed; // it begins and ends little by little
+    this.drawCart(j, hiss, dt);
     this.drawShades(j, dt);
     this.drawFollowers(j); // in front of the Shades, so that their blows can be seen
     this.drawBearer(j, dt);
     this.drawThrown(j);
     this.drawEmbers(j);
+    this.drawShelters('near');
     this.backdrop.drawFront(sprites, view);
     this.drawSigns(j, forecast);
-    this.drawParticles();
+    this.drawParticles(look);
+    if (drops > 0) this.drawRain(drops, gust, look);
+    const [power, place] = boltOf(j);
     // the moon crosses its part of the sky once per Journey
     const { moon: m, fog } = placeOf(j.village), moon = [view.w * (m.x + m.way * clamp(j.cart.x / j.road.length, 0, 1)), m.y, m.radius] as const, [east, up] = sunAt(j);
-    this.gpu.draw(sprites, overlay, fires, view, { time: this.time, hurt: this.hurt * 0.8, fog: 0.5 * fog * look.mist[0] ** 1.5, smoke: j.load > 0 ? 0.35 + 0.65 * clamp(j.load / 30, 0, 1) : 0, look, moon, sun: [view.w * east, view.horizon * up, 6.5] });
+    this.gpu.draw(sprites, overlay, fires, view, { time: this.time, hurt: this.hurt * 0.8, fog: 0.5 * fog * look.mist[0] ** 1.5, smoke: j.load > 0 ? (0.35 + 0.65 * clamp(j.load / 30, 0, 1)) * (1 + 0.9 * hiss) : 0, drops, wet: wetOf(j), gust, far: farOf(j), bolt: [power, view.w * place], look, moon, sun: [view.w * east, view.horizon * up, 6.5] });
   }
 
   private sx(x: number): number { return x - this.camX + this.view.w / 2; }
@@ -287,6 +320,14 @@ export class Scene {
     // the same conditions as in updateBearer
     const missing = torchSize(j) - b.torch, drinks = b.fallen <= 0 && j.outcome === 'travelling' && j.load > 1 && missing > 0.02 && Math.abs(b.x - j.cart.x) < CFG.TORCH_REFILL_RANGE;
     this.feeding = clamp(this.feeding + (drinks ? dt / 0.2 : -dt / 0.3), 0, 1);
+    this.exposed = clamp(this.exposed + (isSheltered(j.road, j.cart.x) ? -dt : dt) / 0.5, 0, 1);
+    const rained = rainsOn(j, b.x) && b.fallen <= 0 && j.outcome === 'travelling', safe = inLight(j, b.x) || Math.abs(b.x - j.cart.x) < CFG.TORCH_REFILL_RANGE;
+    this.spared = clamp(this.spared + (rained && safe ? dt : -dt) / 0.35, 0, 1);
+    this.soaked = clamp(this.soaked + (rained && !safe ? dt : -dt) / 0.35, 0, 1);
+    for (const { x, side } of this.shelters()) {
+      const pier = x + side * PIER, behind = [b, ...j.shades, ...j.followers, ...j.things.filter((t) => t.kind === 'wanderer')].some((who) => Math.abs(who.x - pier) < OPENS);
+      this.opened.set(x, clamp((this.opened.get(x) ?? 0) + (behind ? dt : -dt) / 0.25, 0, 1));
+    }
     if (drinks && missing > 0.8) this.hungry = true;
     if (this.hungry && missing <= 0.02) {
       this.hungry = false;
@@ -345,6 +386,21 @@ export class Scene {
     }
   }
 
+  /** The Shelters in sight: the middle of each, and the side on which its near pier still stands, which changes from one to the next. */
+  private shelters(): { x: number; side: Side }[] {
+    return this.road.shelters.map((x, i) => ({ x, side: (i % 2 ? -1 : 1) as Side })).filter(({ x }) => this.inView(x));
+  }
+
+  /** The far side goes behind the ground, which hides its feet; the near one in front of whoever passes under the arch. */
+  private drawShelters(part: 'far' | 'near'): void {
+    for (const { x, side } of this.shelters()) {
+      const flip = side < 0, level = groundY(this.road, x) - groundY(this.road, x + side * PIER); // the whole arch stands as high as its pier
+      if (part === 'far') { this.place(ARCH.far, x, { flip, haze: 0.05, mist: 0.1, block: 0.1, seed: 1 }, level); continue; }
+      this.place(ARCH.stump, x - side * PIER, { flip });
+      this.place(ARCH.near, x, { flip, shade: 0.8, open: OPEN * ease(this.opened.get(x) ?? 0) }, level);
+    }
+  }
+
   private drawThings(j: Journey, dt: number): void {
     const wood = sprite('wood'), lantern = sprite('lantern'), bush = sprite('bush0');
     for (const t of j.things) {
@@ -395,7 +451,8 @@ export class Scene {
     drawGlyph(this.overlay, 'dot', this.sx(x), this.sy(groundY(this.road, x) - raise), size, size * 0.6, r, g, b, alpha, 0);
   }
 
-  private drawCart(j: Journey, dt: number): void {
+  /** `hiss` is how much the Rain troubles its fire, 0..1. */
+  private drawCart(j: Journey, hiss: number, dt: number): void {
     const load = clamp(j.load / CFG.HEAVY_AT, 0, 1), rolling = isTravelling(j) && j.outcome === 'travelling';
     const cart = sprite('cart'), wheel = sprite('wheel'), x = j.cart.x, slope = slopeAt(j.road, x);
     const jolt = rolling ? 0.22 * Math.sin(x * 1.1) * Math.sin(x * 0.37) : 0, near = cart.points.near.y, far = cart.points.far.y;
@@ -411,13 +468,14 @@ export class Scene {
     axle(11.5, near);
     if (j.load <= 0) return;
     const stoked = j.cart.stoke > 0 && rolling ? 1 : 0;
-    const height = (15 + 34 * Math.sqrt(load)) * (1 + 0.06 * wave(this.time * 0.6, 1)) * (1 + 0.3 * stoked), wide = 5 + 8 * Math.sqrt(load) + stoked;
+    const height = (15 + 34 * Math.sqrt(load)) * (1 + 0.06 * wave(this.time * 0.6, 1)) * (1 + 0.3 * stoked) * (1 + 0.1 * hiss * wave(this.time * 1.7, 6)), wide = 5 + 8 * Math.sqrt(load) + stoked;
     this.fires.setFlame(0, fire.x, fire.y + 1.5, height, wide);
     this.cartFire = { x: fire.x, y: fire.y - height * 0.3 };
     const f = (0.75 + 0.75 * load) * (1 + 0.09 * wave(this.time, 0)) * (1 + 0.25 * stoked), radius = lightRadius(j) * LIGHT_SPREAD * (1 + 0.025 * wave(this.time, 5));
     this.fires.setLight(0, fire.x + wave(this.time, 9), fire.y - height * 0.3, radius, 4.1 * f, 1.95 * f, 0.72 * f);
     const y = fire.y - this.view.horizon - this.camY;
     if (chance(7 + 22 * load + 40 * stoked, dt)) this.sparks(x + (Math.random() - 0.5) * wide * 1.4, y - height * 0.35, 1, 0.8 + load * 0.9, -cartSpeed(j) * stoked);
+    if (hiss > 0 && chance((14 + 16 * load) * hiss, dt)) this.steam(x + (Math.random() - 0.5) * wide * 2.6, y - Math.random() * height * 0.3);
     // the edge of the light, where the Torch starts to burn down
     for (const side of [-1, 1]) {
       const edge = x + side * lightRadius(j);
@@ -505,15 +563,29 @@ export class Scene {
     // The flame is as long as the life that is left; near the end it also sputters and smokes.
     // Measured against the ordinary Torch: a larger one goes past 1, and is seen to burn higher.
     const full = b.torch / CFG.TORCH_MAX, dying = clamp(1 - b.torch / LOW_TORCH, 0, 1), burst = this.burstTime / 0.45;
-    const f = 1 + (0.1 + 0.3 * dying) * wave(this.time, 3.7), swing = striking ? Math.sin(Math.PI * (this.strikeTime / STRIKE_TIME)) : 0;
-    this.fires.flame(torch.x, torch.y + 1.2, (2 + 18 * full) * (1 + 0.25 * dying * wave(this.time, 1.3)) + 5 * swing * full, 0.8 + 1.5 * full + 1.5 * swing * full);
+    const f = 1 + (0.1 + 0.3 * dying + 0.25 * this.soaked) * wave(this.time, 3.7), swing = striking ? Math.sin(Math.PI * (this.strikeTime / STRIKE_TIME)) : 0;
+    this.fires.flame(torch.x, torch.y + 1.2, (2 + 18 * full) * (1 + (0.25 * dying + 0.3 * this.soaked) * wave(this.time, 1.3)) + 5 * swing * full, 0.8 + 1.5 * full + 1.5 * swing * full);
     drawGlyph(this.overlay, 'dot', torch.x, torch.y, 7, 7, 1, 0.42, 0.1, 0.5 * f, 0); // embers: still alive, however short the flame
     if (chance(5 * dying * (1 - this.feeding), dt)) this.smoke(b.x + b.face * 4, groundY(this.road, b.x) - 31);
+    if (this.soaked > 0 && chance(16 * this.soaked, dt)) this.steam(b.x + b.face * 4 + (Math.random() - 0.5) * 5, groundY(this.road, b.x) - 30 - Math.random() * 8 * full, 0.5);
+    this.aura = { x: torch.x, y: torch.y - 6 };
+    if (this.spared > 0) this.drawAura();
     if (this.feeding > 0 && j.load > 0) this.drawFeeding({ x: torch.x, y: torch.y - 2 - 4 * full });
     if (burst > 0) this.fires.flame(this.sx(b.x), this.sy(groundY(this.road, b.x) + NEAR), 30 + 40 * (1 - burst), 14 + 30 * (1 - burst) * burst * 2);
     const power = (0.3 + 1.0 * full) * f * (1 + 0.5 * swing);
     this.fires.setLight(1, torch.x, torch.y - 4, (34 + 72 * full) * (1 + 0.04 * wave(this.time, 2)), 2.4 * power, 1.15 * power, 0.42 * power);
     if (chance(1.5 + 3 * full, dt)) this.sparks(b.x + b.face * 4, groundY(this.road, b.x) - 28, 1, 0.5);
+  }
+
+  /** A dome of warm air over a Torch that the light shelters from the Rain. The drops go out against it: see drawRain. */
+  private drawAura(): void {
+    const { x, y } = this.aura, count = 60, k = ease(this.spared), r = AURA * (0.7 + 0.3 * k);
+    drawGlyph(this.overlay, 'dot', x, y, r * 3, r * 3, 1, 0.55, 0.2, 0.26 * k, 0);
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2, up = Math.max(0, 0.35 - 0.65 * Math.cos(a)); // only above, where the drops come from
+      const show = k * 0.17 * up * (0.8 + 0.2 * Math.sin(a * 5 + this.time * 3));
+      drawGlyph(this.overlay, 'dot', x + Math.sin(a) * r, y + Math.cos(a) * r, 11, 11, 1, 0.68, 0.32, show, 0.1);
+    }
   }
 
   /** Two tongues of fire leave the Cart, twist around each other and are sucked into the Torch. */
@@ -589,11 +661,55 @@ export class Scene {
     }
   }
 
-  private drawParticles(): void {
+  /**
+   * Streaks between the viewer and the Road, and where they land. Each one catches the light of the flames around it.
+   * Where each one is depends only on the time, so nothing has to be kept from one frame to the next.
+   */
+  private drawRain(thick: number, gust: number, look: Look): void {
+    const { overlay, view: { w, h } } = this, share = (thick * w) / DROPS_WIDE, wide = w + h * (DROP_LEAN + BLOWN), lean = DROP_LEAN + BLOWN * gust, sky = 0.36 + 0.26 * look.day[0];
+    const lit = (x: number, y: number): [number, number, number] => {
+      const [r, g, b] = this.fires.reaching(x, y), glow = (v: number): number => 1 - Math.exp(-v * 0.9); // never brighter than a flame
+      return [sky + (1 - sky) * glow(r), sky * 1.05 + (1 - sky) * glow(g), sky * 1.12 + (1 - sky) * glow(b)];
+    };
+    const roofs = this.shelters().map(({ x, side }) => ({ x: this.sx(x), y: this.sy(groundY(this.road, x + side * PIER)) - ROOF }));
+    const under = (x: number, y: number): { x: number; y: number } | undefined => roofs.find((roof) => Math.abs(x - roof.x) < CFG.RAIN.SHELTER && y > roof.y);
+    for (let i = 0; i < Math.round((share * DROPS * wide) / w); i++) {
+      const own = scatter(i, 1), near = 0.4 + 0.6 * scatter(i, 2), long = 16 * near; // a near one is longer, wider, faster and brighter
+      const fallen = this.time * (1.5 + 1.5 * near) + own * 7, turn = Math.floor(fallen), y = (fallen - turn) * (h + long) - long;
+      const x = ((scatter(i, turn + 3) * wide - this.camX * near) % wide + wide) % wide - y * lean;
+      const roof = under(x - long * lean, y + long) ?? under(x, y);
+      if (roof) { // it ends on the arch
+        if (y < roof.y) drawGlyph(overlay, 'dot', x - long * lean, roof.y + 1, 4, 1.6, ...lit(x, roof.y), 0.5 * near, 0.4);
+        continue;
+      }
+      if (this.spared > 0) {
+        const { aura } = this, r = AURA * this.spared, tip = Math.hypot(x - long * lean - aura.x, y + long - aura.y);
+        if (tip < r) { // it goes out against the shelter of the Torch, with a glint
+          const top = Math.hypot(x - aura.x, y - aura.y), over = Math.max(0.1, top);
+          if (top >= r) drawGlyph(overlay, 'dot', aura.x + ((x - aura.x) / over) * r, aura.y + ((y - aura.y) / over) * r, 5, 5, 1, 0.85, 0.55, 0.9, 0);
+          continue;
+        }
+      }
+      dropGlyph(overlay, x, y, long, lean, 1 + 0.9 * near, ...lit(x, y + long / 2), 0.85 * near);
+    }
+    for (let i = 0; i < Math.round(share * SPLASHES); i++) {
+      const landed = this.time * (2.6 + scatter(i, 5)) + scatter(i, 6) * 7, turn = Math.floor(landed), age = landed - turn;
+      const x = ((scatter(i, turn + 9) * w - this.camX) % w + w) % w, y = this.sy(groundY(this.road, x + this.camX - w / 2)) + 34 * scatter(i, turn + 21) ** 2;
+      if (under(x, y)) continue;
+      const [r, g, b] = lit(x, y), fade = 0.6 * (1 - age);
+      drawGlyph(overlay, 'dot', x, y, 2 + 5 * age, 1 + 0.8 * age, r, g, b, fade, 0.4);
+      drawGlyph(overlay, 'dot', x + 1.5 * age, y - 5 * age * (1.3 - age), 1.1, 1.6, r, g, b, fade, 0.4);
+    }
+  }
+
+  private drawParticles(look: Look): void {
     for (const p of this.particles) {
       if (!this.inView(p.x, 10)) continue;
       const x = this.sx(p.x), y = this.sy(p.y), age = p.life / p.max;
-      if (p.smoke) {
+      if (p.kind === 'steam') {
+        const size = (6 + 17 * age) * (p.size ?? 1), [r, g, b] = this.fires.reaching(x, y), pale = 0.3 + 0.3 * look.day[0], fade = 0.5 * Math.sin(Math.PI * Math.min(1, age * 0.9 + 0.1));
+        drawGlyph(this.overlay, 'puff', x, y, size, size, pale + 0.12 * Math.min(r, 3), pale + 0.12 * Math.min(g, 3), pale + 0.12 * Math.min(b, 3), fade, 0.75);
+      } else if (p.kind === 'smoke') {
         const size = 5 + 9 * age;
         drawGlyph(this.overlay, 'puff', x, y, size, size, 0.012, 0.011, 0.014, 0.5 * Math.sin(Math.PI * Math.min(1, age * 1.1 + 0.08)), 1);
       } else {

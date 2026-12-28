@@ -3,6 +3,7 @@ import { cartSpeed, isTravelling } from './cart.ts';
 import { CFG, DT } from './config.ts';
 import { addFollower, availableKinds, FIRST_COMPANION, removeDeadFollowers, updateFollowers } from './followers.ts';
 import { hasCompanion, torchSize, type ImprovementId } from './improvements.ts';
+import { rainsOf, updateRain } from './rain.ts';
 import { burnShades, random, updateLoneShades, updateShades, updateWaves, wakeLurkers } from './shades.ts';
 import type { FollowerKind, Input, Journey, Thing } from './types.ts';
 import { VILLAGES, type Village } from './villages.ts';
@@ -14,6 +15,7 @@ export function createJourney(
   const torch = torchSize({ improvements });
   const j: Journey = {
     village, road: village.road, improvements: [...improvements], startSeed: seed, seed, nextId: 1, time: 0, outcome: 'travelling', day: 1, phase: 'day', clock: 0, waveIn: 0,
+    rains: rainsOf(village, seed),
     load: village.startLoad,
     cart: { x: 56, stoke: 0, camped: false },
     bearer: {
@@ -24,7 +26,7 @@ export function createJourney(
     target: null, work: { target: null, time: 0, spent: false },
     events: [],
     gathered: village.startLoad + torch,
-    losses: { hired: 0, built: 0, stoked: 0, moves: 0, struck: 0, dark: 0, falls: 0, stolen: 0 },
+    losses: { hired: 0, built: 0, stoked: 0, moves: 0, struck: 0, dark: 0, rain: 0, falls: 0, stolen: 0 },
     tally: { shades: 0, falls: 0, followersLost: 0 },
   };
   placeThings(j);
@@ -66,6 +68,7 @@ export function step(j: Journey, input: Input): void {
       return;
     }
   }
+  updateRain(j, DT);
   updateBearer(j, input, DT);
   updateThrown(j, DT);
   wakeLurkers(j);

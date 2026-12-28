@@ -3,7 +3,7 @@ import { CFG } from '../../src/sim/config.ts';
 import { VILLAGES } from '../../src/sim/villages.ts';
 import { Speakers } from '../../src/sound/instruments.ts';
 import { Score, silence, type ContinuousSound, type Heard, type ShortSound } from '../../src/sound/score.ts';
-import { hear, LARGEST, SOUNDS, usualSetting, type Setting } from './stage.ts';
+import { hear, LARGEST, RAINY, SOUNDS, usualSetting, type Setting } from './stage.ts';
 
 // The sound test page: every sound of the game with a button, and controls for what
 // a sound depends on, to judge each one by ear without playing up to it.
@@ -36,6 +36,7 @@ const STYLE = `
 const words = (name: string): string => name.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`).replace(/^./, (letter) => letter.toUpperCase());
 
 const BURNS_FOR = 20; // seconds the Torch takes to burn down here
+const DRY = 12; // seconds after a Rain in which the wind settles
 
 type Child = Node | string;
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, set: Partial<HTMLElementTagNameMap[K]> = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
@@ -51,6 +52,7 @@ export function openSoundTest(): void {
   let music = false; // whether the Music is switched on
   let waiting: { sound: ShortSound; until: number } | null = null; // a short sound asked for before the browser let any sound start
   let burning: number | null = null; // when the Torch was last seen burning down, since its button was pressed
+  let raining: number | null = null; // when the Rain that comes and goes was last seen, since its button was pressed
   let last: { sound: ShortSound; heard: Heard } | null = null; // the last short sound started, and what the Score said of it
   let pressedAt: number | null = null; // when the page was first pressed
 
@@ -110,6 +112,9 @@ export function openSoundTest(): void {
   const burn = make('button', { type: 'button', textContent: 'Burn the Torch down' });
   burn.onclick = () => { on.add('torch'); setting.torch = LARGEST.torch; burning = performance.now(); show(); };
 
+  const pass = make('button', { type: 'button', textContent: 'Let a Rain come and go' });
+  pass.onclick = () => { on.add('wind').add('rain'); setting.village = 'hollowmere'; setting.rain = -CFG.RAIN.WARNING; raining = performance.now(); show(); };
+
   const page = make('div', { id: 'sound-test' },
     make('style', {}, STYLE),
     make('header', {}, make('h1', {}, 'Sound test'), state),
@@ -130,11 +135,19 @@ export function openSoundTest(): void {
       ...choice('Village', VILLAGE_IDS, (id) => VILLAGES[id].name, () => setting.village, (id) => { setting.village = id; }),
       ...choice('Day or Night', [false, true], (night) => (night ? 'Night' : 'Day'), () => setting.night, (night) => { setting.night = night; setting.clock = undefined; }),
       timeOfDay(),
+      ...choice('The sky', ['dry', 'warning', 'falling'] as const, (sky) => ({ dry: 'Dry', warning: 'Rain is coming', falling: 'Rain' })[sky], skyNow, (sky) => { setting.rain = sky === 'dry' ? undefined : RAINY[sky]; raining = null; }),
+      pass,
       ...choice('The Cart', [false, true], (stoked) => (stoked ? 'Stoked' : 'Not Stoked'), () => setting.stoked, (stoked) => { setting.stoked = stoked; }),
       ...choice('The Journey', ['travelling', 'arrived', 'lost'] as const, (outcome) => words(outcome), () => setting.outcome, (outcome) => { setting.outcome = outcome; }),
       make('h2', {}, 'The Score says'), told,
     ),
   );
+
+  /** What the sky does now. */
+  function skyNow(): 'dry' | 'warning' | 'falling' {
+    if (setting.rain === undefined || setting.rain >= CFG.RAIN.LASTS) return 'dry';
+    return setting.rain < 0 ? 'warning' : 'falling';
+  }
 
   /** Starts the short sound that is waiting, as soon as the browser lets sound start; one asked for too long ago is dropped. */
   function play(): void {
@@ -175,10 +188,21 @@ export function openSoundTest(): void {
     show();
   }
 
+  /** Lets a Rain come and go, as fast as in a Journey, from the start of its warning until the wind has settled. */
+  function letItRain(): void {
+    if (raining === null || setting.rain === undefined) return;
+    const now = performance.now();
+    setting.rain += (now - raining) / 1000;
+    raining = now;
+    if (setting.rain > CFG.RAIN.LASTS + DRY) { setting.rain = undefined; raining = null; }
+    show();
+  }
+
   /** The continuous sounds follow the setting at every frame, as they follow the Journey in the game. */
   function frame(): void {
     requestAnimationFrame(frame);
     burnDown();
+    letItRain();
     play();
     speakers.play(hear(score, setting, { on: [...on], music }));
     const slow = pressedAt !== null && performance.now() > pressedAt + 1000; // a browser takes a moment to start its sound

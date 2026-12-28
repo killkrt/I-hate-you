@@ -25,8 +25,9 @@ This covers ambience and effects only. Where the music comes from is not decided
 After the first listen, the author chose the option rejected above: **continuous sounds are made by code, short ones are CC0 recordings from the start.** The wind made by code convinced, on a PC and on a phone; the blows did not, twice. The reason for the rejection, not knowing which sounds need a recording, no longer holds.
 
 - The Fire still follows the Load and the Torch, because its sound is continuous.
-- Three kinds of continuous sound are recordings played over and over: the Cart's wheels, the Shades and the two fires. Shades made by code annoyed the author as they moved; of three versions heard, the one from recordings was chosen (2026-12-27). They still follow how many Shades there are and how near.
+- Four kinds of continuous sound are recordings played over and over: the Cart's wheels, the Shades, the two fires and the Rain. Shades made by code annoyed the author as they moved; of three versions heard, the one from recordings was chosen (2026-12-27). They still follow how many Shades there are and how near.
 - The wheels are a creaking wooden wagon played over and over. The author heard wheels made by code, rejected them, and chose the wagon over a second version made by code and other wagons (2026-12-27). It still follows the Cart, by going faster and slower with it.
+- The Rain is a recording played over and over too (2026-12-28), and its wind is the one made by code, blowing harder.
 - The two fires were made by code until the author rejected them on the sound test page (2026-12-27): one did not sound like a hearth nor the other like a torch, and the crackles were missing. As recordings they still follow the Load and the Torch, by their level and by how deep or dull they are.
 - Short sounds are no longer exceptions to be decided one by one, but each file is still listed with its source and licence in `src/sound/recordings/CC0.txt`.
 - The cost is accepted: two ways of working, and a larger download. Keep recordings short, in one channel and at 24000 samples per second.

@@ -49,6 +49,13 @@ export function burnTorch(j: Journey, fire: number, cause: LossCause): void {
   if (j.bearer.torch < 1e-6) j.bearer.torch = 0;
 }
 
+/** What the Rain takes from the Cart. Never the last Fire, so it cannot end a Journey by itself. */
+export function rainOnLoad(j: Journey, fire: number): void {
+  const taken = Math.max(0, Math.min(fire, j.load - 1));
+  j.load -= taken;
+  j.losses.rain += taken;
+}
+
 export function refillTorch(j: Journey, wanted: number): void {
   const moved = Math.max(0, Math.min(wanted, j.load - 1)); // the last Fire stays on the Cart
   j.load -= moved;

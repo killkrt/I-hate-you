@@ -1,8 +1,9 @@
-import { forecast, isTravelling, lightRadius } from '../src/sim/cart.ts';
+import { cartSpeed, forecast, isTravelling, lightRadius } from '../src/sim/cart.ts';
 import { CFG } from '../src/sim/config.ts';
 import { throwTarget } from '../src/sim/bearer.ts';
 import { inLamplight } from '../src/sim/light.ts';
-import { groundAt, prominenceAt } from '../src/sim/road.ts';
+import { isRaining, rainLeft } from '../src/sim/rain.ts';
+import { groundAt, isSheltered, prominenceAt } from '../src/sim/road.ts';
 import type { FollowerKind, Input, Journey, Shade } from '../src/sim/types.ts';
 
 // A scripted player, used to measure the balance and to demo the game. It sees
@@ -13,16 +14,28 @@ export interface Style {
   builds: boolean;
   fights: boolean;
   picksCamp: boolean; // makes Camp early on High ground
+  shelters: boolean; // waits for the end of a Rain that finds the Cart under a Shelter, unless that spoils the next Night
   scouts: boolean; // leaves the Cart by Day to gather
   reaction: number; // seconds between decisions
 }
 export const STYLES: Record<string, Style> = {
-  skilled: { hires: true, builds: true, fights: true, picksCamp: true, scouts: true, reaction: 0.15 },
-  average: { hires: true, builds: true, fights: true, picksCamp: false, scouts: true, reaction: 0.3 },
-  'never spends': { hires: false, builds: false, fights: true, picksCamp: false, scouts: true, reaction: 0.3 },
-  'never fights': { hires: true, builds: true, fights: false, picksCamp: true, scouts: true, reaction: 0.3 },
-  'does nothing': { hires: false, builds: false, fights: false, picksCamp: false, scouts: false, reaction: 1 },
+  skilled: { hires: true, builds: true, fights: true, picksCamp: true, shelters: true, scouts: true, reaction: 0.15 },
+  average: { hires: true, builds: true, fights: true, picksCamp: false, shelters: false, scouts: true, reaction: 0.3 },
+  'never spends': { hires: false, builds: false, fights: true, picksCamp: false, shelters: false, scouts: true, reaction: 0.3 },
+  'never fights': { hires: true, builds: true, fights: false, picksCamp: true, shelters: false, scouts: true, reaction: 0.3 },
+  'does nothing': { hires: false, builds: false, fights: false, picksCamp: false, shelters: false, scouts: false, reaction: 1 },
 };
+
+const LAST_CALL = 3; // seconds before the Cart leaves a Shelter in which there is still time to reach it and make Camp
+
+/** Whether waiting here for so many seconds leaves the next Night in a place no worse, and does not add one. */
+function worthWaiting(j: Journey, seconds: number): boolean {
+  const now = forecast(j), later = forecast({ ...j, clock: j.clock + seconds });
+  const dusk = j.clock + seconds >= CFG.DAY ? j.cart.x : later.duskX;
+  if (later.nights > now.nights) return false;
+  if (dusk === null || now.duskX === null) return dusk === now.duskX;
+  return prominenceAt(j.road, dusk) >= prominenceAt(j.road, now.duskX) - 6;
+}
 
 export function createBot(style: Style): (j: Journey) => Input {
   let wait = 0, held: Input = decide();
@@ -79,9 +92,23 @@ export function createBot(style: Style): (j: Journey) => Input {
       }
     }
 
-    // 4. spend and gather
+    // 4. under a Shelter wait for the end of a Rain, then go on
+    const left = rainLeft(j), waiting = style.shelters && j.phase === 'day' && j.cart.camped && isSheltered(j.road, cart);
+    if (waiting && left === 0) {
+      if (goTo(cart, 6)) input.action = pressed < CFG.CAMP_HOLD + 0.2;
+      return input;
+    }
+    // no sooner than it must: until the Rain falls, every second of the Day is worth more on the Road
+    const lastMoment = isRaining(j) || !isSheltered(j.road, cart + LAST_CALL * cartSpeed(j));
+    if (style.shelters && isTravelling(j) && left > 0 && isSheltered(j.road, cart) && lastMoment && worthWaiting(j, left)) {
+      if (goTo(cart, 6)) input.action = pressed < CFG.CAMP_HOLD + 0.2;
+      return input;
+    }
+
+    // 5. spend and gather
     const barricade = [-1, 1].map((side) => cart + side * CFG.BARRICADE.distance);
-    if (!isTravelling(j) && style.builds) {
+    const forNight = !waiting || CFG.DAY - j.clock < left; // barricades are left behind when Camp is broken
+    if (!isTravelling(j) && style.builds && forNight) {
       for (const x of barricade) {
         const built = j.barricades.find((q) => q.x === x);
         if ((!built && spare > 14) || (built && built.hp < 30 && spare > 8)) {
@@ -90,8 +117,8 @@ export function createBot(style: Style): (j: Journey) => Input {
         }
       }
     }
-    if (isTravelling(j) && style.scouts) {
-      const range = lightRadius(j) + (b.torch > 5 ? 60 : 0);
+    if ((isTravelling(j) || waiting) && style.scouts) {
+      const range = lightRadius(j) + (b.torch > 5 && !waiting ? 60 : 0);
       const wanted = j.things
         .filter((t) => Math.abs(t.x - cart) < range && t.kind !== 'lurker')
         .filter((t) => t.kind !== 'wanderer' || worthHiring(t.follower))
