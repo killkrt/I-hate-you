@@ -10,6 +10,12 @@ import { placeOf, type HillPlan } from './places.ts';
 export const groundY = (road: Road, x: number): number =>
   -(heightAt(road, x) + 1.2 * Math.sin(x * 0.117 + 0.4) + 0.9 * Math.sin(x * 0.043 + 1.1));
 
+/** How a thing this wide lies on the drawn ground: its lean, and how deep it must sink so that neither end hangs in the air. */
+export function lieOn(road: Road, x: number, width: number): { slope: number; sink: number } {
+  const half = width / 2, left = groundY(road, x - half), right = groundY(road, x + half);
+  return { slope: (left - right) / width, sink: Math.max(0, (left + right) / 2 - groundY(road, x)) };
+}
+
 interface Hills { picture: Sprite; plan: HillPlan }
 interface Standing { picture: Sprite; x: number; parallax: number; sink: number; look: DrawOptions }
 
@@ -44,7 +50,8 @@ export class Backdrop {
     });
     row(-170, road.length + 330, 16, 40, (x) => {
       const what = x > road.length + 20 ? 0 : random(), picture = what < 0.55 ? pick(['tuft0', 'tuft1', 'tuft2']) : what < 0.8 ? pick(['bush0', 'bush1']) : pick(['rock0', 'rock1', 'rock2']);
-      this.props.push({ picture, x, parallax: 1, sink: -1.2, look: { flip: random() < 0.5, scale: 0.7 + random() * 0.45 } });
+      const flip = random() < 0.5, scale = 0.7 + random() * 0.45, { slope, sink } = lieOn(road, x, picture.w * scale);
+      this.props.push({ picture, x, parallax: 1, sink: sink - 1.2, look: { flip, scale, slope } });
     });
     row(-300, road.length * 1.25 + 420, 26, 62, (x) => {
       const what = random(), picture = what < 0.62 ? pick(['tuft0', 'tuft1', 'tuft2']) : what < 0.8 ? pick(['bush0', 'bush1']) : pick(['rock0', 'rock1']);
