@@ -65,7 +65,7 @@ const STAGES: Record<ImprovementId, () => [Journey, Frame]> = {
     j.bearer.x = x - 60;
     addShade(j, 'hurler', x + 14, -1);
     j.thrown.push({ id: j.nextId++, from: j.bearer.x, x: x - 14, target: j.shades[0].id, to: x + 14 });
-    return [j, { x, wide: 90 }];
+    return [j, { x, wide: 100 }];
   },
 };
 

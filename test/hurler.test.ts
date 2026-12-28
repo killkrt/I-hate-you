@@ -1,4 +1,6 @@
+import atlas from '../src/art/atlas.json' with { type: 'json' };
 import assert from 'node:assert/strict';
+import { test } from 'node:test';
 import { throwTarget } from '../src/sim/bearer.ts';
 import { CFG, DT } from '../src/sim/config.ts';
 import { addFollower } from '../src/sim/followers.ts';
@@ -196,4 +198,13 @@ testEachVillage('all Fire is accounted for with Hurlers too', (village) => {
     struck += j.losses.struck;
   }
   assert.ok(struck > 0);
+});
+
+test('a Hurler standing is taller than any other Shade and thinner than a Brute, and its arm goes up behind it', () => {
+  const { hurlerRaise0: standing, hurlerRaise8: raised, brute0, prowler0 } = atlas.sprites;
+  const [, , wide, tall] = standing.rect;
+  assert.ok(tall > brute0.rect[3] * 1.2 && tall > prowler0.rect[3] * 2);
+  assert.ok(wide / tall < (brute0.rect[2] / brute0.rect[3]) * 0.75);
+  const [x, y] = raised.points.hand;
+  assert.ok(x < -10 && -y > tall * 1.2, `the hand is at ${x}, ${-y}`);
 });

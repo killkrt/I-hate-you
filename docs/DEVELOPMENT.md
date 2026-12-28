@@ -148,7 +148,9 @@ Small screens load the pictures at half size. If the game stays under 48 fps, it
 - `npm test` checks that every Village's Day is bright and has no moon.
 - The lettering is Cinzel for titles and buttons and EB Garamond for everything else, numbers in the scene included. The two files are in `src/ui/fonts/`, each beside its licence (SIL Open Font License), and hold Latin letters only. They are named once, at the top of `src/ui/style.css`.
 - Movements are functions of time in `people.py`, listed with `cycle` (repeats) or `action` (runs once) and a number of frames. The game plays however many frames it finds; when lowering a number, delete the frames left over in `node_modules/.cache/art`.
-- The Hurler is a stand-in: the pictures of the Prowler made taller, and an arm made of dots (`drawArm`, in `src/render/scene.ts`).
+- The Hurler has three movements: `hurler` (it walks), `hurlerRaise` (its arm goes back) and `hurlerThrow`. The first picture of `hurlerRaise` is also the Hurler standing, and the end of `hurlerThrow`, there and back, is how it steals. How long they last is in `HURLER`, in `src/render/scene.ts`: `raiseTime` must stay below `HURL.windup`, so that the arm is seen waiting before the stone leaves.
+- The stone is a picture of its own, `stone0`. While the Hurler holds it, it is drawn on the point `hand` of the picture. The Hurler gets paler as its arm goes back (`paleness`), or it could not be seen in the dark.
+- All the pictures are packed into one, 4096 wide, and it should stay below 4096 in height too, the most that some devices can load: `npm run art` prints its size. It is now 3688 tall.
 - How long the Followers' blows last is in `FIGHT`, in `src/render/scene.ts`. A kind that does not fight, such as the Lamplighter, is not there.
 
 ## Tuning
