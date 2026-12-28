@@ -35,6 +35,10 @@ test('in Hollowmere it rains from none to three times, each as often as the othe
   for (const n of times) assert.ok(Math.abs(n / SEEDS.length - 1 / (MOST + 1)) < 0.04, String(times));
 });
 
+test('in Cairnwick it rains when it would in Hollowmere', () => {
+  for (const seed of SEEDS) assert.deepEqual(createJourney(seed, VILLAGES.cairnwick).rains, createJourney(seed, VILLAGES.hollowmere).rains);
+});
+
 test('no warning comes in the first seconds, a Rain ends before the warning of the next, and all fall within the usual length of a Journey', () => {
   const thirds = [0, 0, 0];
   for (const seed of SEEDS) {

@@ -80,9 +80,9 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 ## The Dark
 
 - **Shades** come for the Fire. What they are is never explained.
-- Kinds so far: **Prowler** (walks in and steals), **Thief** (grabs Fire and flees — it can be caught), **Brute** (large, slow, hard-hitting), **Lurker** (hides along the Road by Day), and from Cairnwick on **Hurler** (stays in the dark and hurls stones; its rules are built, its look and its sound are not).
+- Kinds so far: **Prowler** (walks in and steals), **Thief** (grabs Fire and flees — it can be caught), **Brute** (large, slow, hard-hitting), **Lurker** (hides along the Road by Day), and from Cairnwick on **Hurler** (stays in the dark and hurls stones; its rules are built, its final look and its sound are not).
 - Ashford has Prowlers, Thieves, Lurkers and a single Brute, on the third Night. From Hollowmere on, Brutes are a regular part of the Night. Each later Village introduces one new kind.
-- **Hurler** (agreed on 2026-12-28; the rules are built, and it waits for Cairnwick to appear in play). It stops beyond the reach of the Slingers and hurls stones at whatever stands first between it and the Cart: a barricade, a Follower or the Bearer. Its arm goes back before each stone, and the stone flies slowly to the place it was aimed at: the Bearer avoids it by moving, or by standing behind a barricade. With nothing left to hit it walks in and steals. The answers are a Throw, or leaving the light to reach it.
+- **Hurler** (agreed on 2026-12-28; the rules are built). In Cairnwick one comes alone on the first Night, and from the second on they are part of the waves. It stops beyond the reach of the Slingers and hurls stones at whatever stands first between it and the Cart: a barricade, a Follower or the Bearer. Its arm goes back before each stone, and the stone flies slowly to the place it was aimed at: the Bearer avoids it by moving, or by standing behind a barricade. With nothing left to hit it walks in and steals. The answers are a Throw, or leaving the light to reach it.
 
 ## The Road
 
@@ -105,7 +105,7 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 - Six Villages in a fixed order, then one longer and harder final Journey.
 - The first three Villages are **Ashford**, **Hollowmere** and **Cairnwick**. A Village opens when the one before it is relit.
 - Hollowmere takes as long as Ashford but its Road is harsher: long climbs, deep Hollows and little High ground.
-- Cairnwick (agreed on 2026-12-28, not built yet) lies beyond a long mountain pass, much higher than any Road before it. On a slope the two sides differ: Shades rush down from above and climb slowly from below. Two or three terraces break the climb, and the top of the pass is the only High ground. It takes as long as the others.
+- Cairnwick (agreed on 2026-12-28; its Road and its Nights are built, with a provisional difficulty and the look and sounds of Ashford) lies beyond a long mountain pass, much higher than any Road before it. On a slope the two sides differ: Shades rush down from above and climb slowly from below. Two terraces break the climb, a ledge breaks the descent, and the top of the pass is the only High ground. A Shelter stands on each terrace and on the ledge. It takes as long as the others.
 - After Cairnwick the Campaign screen says that the Road beyond is still dark, and names no other Village until one can be reached.
 - Delivered Fire buys **Improvements** in four areas: the Cart, the Bearer, new kinds of Wanderers on the Road, and the Companion. The first four:
 

@@ -32,11 +32,14 @@ test('a Village relit with less than one whole Fire is relit all the same', () =
   assert.deepEqual(openVillages(c), ['Ashford', 'Hollowmere']);
 });
 
-test('Cairnwick stays closed when every other Village is relit', () => {
+test('relighting Hollowmere opens Cairnwick, the last of the chain', () => {
   const c = createCampaign();
   end(c, 'ashford', 'arrived', 16);
   end(c, 'hollowmere', 'arrived', 9);
-  assert.deepEqual(openVillages(c), ['Ashford', 'Hollowmere']);
+  assert.deepEqual(openVillages(c), ['Ashford', 'Hollowmere', 'Cairnwick']);
+  end(c, 'cairnwick', 'arrived', 7);
+  assert.ok(villagesOf(c).every((v) => v.open && v.lit), 'no closed Village is left');
+  assert.equal(villagesOf(c).length, VILLAGE_IDS.length);
 });
 
 testEachVillage('only a better result replaces the previous one', (village) => {

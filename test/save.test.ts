@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CampaignSave, SoundSave } from '../src/save.ts';
 import { usualSettings, type SoundSettings } from '../src/sound/settings.ts';
-import { createCampaign, type Campaign } from '../src/sim/campaign.ts';
+import { createCampaign, villagesOf, type Campaign } from '../src/sim/campaign.ts';
 import { FakeShelf } from './helpers.ts';
 
 const KEY = 'i-hate-you.campaign'; // must never change, or players lose their Campaign
@@ -23,6 +23,13 @@ test('best results are still there after closing the page', () => {
   const save = new CampaignSave(() => shelf);
   assert.deepEqual(save.load(), lit(16));
   assert.equal(save.refused, false);
+});
+
+test('a Campaign saved before there was a Road to Cairnwick is kept, and finds it open', () => {
+  const saved = '{"best":{"ashford":16,"hollowmere":9},"improvements":["torch"],"companion":"guard"}';
+  const campaign = new CampaignSave(() => shelfWith(saved)).load();
+  assert.deepEqual(campaign, JSON.parse(saved));
+  assert.deepEqual(villagesOf(campaign).map((v) => v.open), [true, true, true]);
 });
 
 test('Improvements are still there after closing the page', () => {

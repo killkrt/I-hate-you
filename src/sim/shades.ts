@@ -56,7 +56,8 @@ export function updateWaves(j: Journey, dt: number): void {
   const size = Math.round(lerp(night.from, night.to, j.clock / lastWave)) + Math.max(0, j.day - listed) * CFG.LATE_NIGHT_EXTRA;
   for (const side of [-1, 1]) {
     for (let i = 0; i < size; i++) {
-      const r = random(j), kind = r < night.brute ? 'brute' : r < night.brute + night.thief ? 'thief' : 'prowler';
+      const r = random(j), { brute, thief, hurler } = night;
+      const kind = r < brute ? 'brute' : r < brute + thief ? 'thief' : r < brute + thief + hurler ? 'hurler' : 'prowler';
       spawnFromDark(j, kind, side);
     }
   }

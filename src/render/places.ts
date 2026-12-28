@@ -95,7 +95,8 @@ const hollowmere: Place = {
   pineShare: 0.3,
 };
 
-const PLACES: Record<VillageId, Place> = { ashford, hollowmere };
+// Cairnwick borrows the land of Ashford until it has one of its own: .scratch/cairnwick/issues/05-the-land-of-cairnwick.md
+const PLACES: Record<VillageId, Place> = { ashford, hollowmere, cairnwick: ashford };
 const byName = new Map(VILLAGE_IDS.map((id) => [VILLAGES[id].name, PLACES[id]]));
 
 export const placeOf = (village: Village): Place => byName.get(village.name)!;

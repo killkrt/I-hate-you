@@ -39,7 +39,8 @@ const hollowmere: PlaceSound = {
   byChance: { creak: { every: 11, loudness: 0.9, pitch: 0.85 }, crow: { every: 45, loudness: 0.8, pitch: 0.93 } },
 };
 
-const PLACES: Record<VillageId, PlaceSound> = { ashford, hollowmere };
+// Cairnwick borrows the sounds of Ashford until it has its own: .scratch/cairnwick/issues/07-the-sounds-of-cairnwick.md
+const PLACES: Record<VillageId, PlaceSound> = { ashford, hollowmere, cairnwick: ashford };
 const byName = new Map(VILLAGE_IDS.map((id) => [VILLAGES[id].name, PLACES[id]]));
 
 export const soundOf = (village: Village): PlaceSound => byName.get(village.name)!;

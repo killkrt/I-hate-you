@@ -21,6 +21,7 @@ interface Hills { picture: Sprite; plan: HillPlan }
 interface Standing { picture: Sprite; x: number; parallax: number; sink: number; look: DrawOptions }
 
 const STEP = 8; // the ground is bent along the Road in pieces this wide
+const SEAM = 5; // how much a picture and its continuation upside down overlap: the lower edge of a picture is not straight
 const DRIES = 8; // this far from the edge of a Shelter the ground is as wet as in the open
 
 /** Everything that never changes during a Journey: hills, trees, the ground and what grows on it. */
@@ -72,7 +73,13 @@ export class Backdrop {
       const width = picture.w * h.scale, middle = h.shift - v.camX * h.parallax + v.w / 2;
       const y = v.horizon + h.foot + v.camY * h.parallax * 0.5;
       for (let x = middle - Math.ceil((middle + width / 2) / width) * width; x - width / 2 < v.w; x += width) {
-        if (x + width / 2 > 0) out.sprite(picture, x, y, { flip: h.flip, scale: h.scale, squash: h.squash, haze: h.haze, mist: h.mist, seed: h.parallax });
+        if (x + width / 2 <= 0) continue;
+        const look: DrawOptions = { flip: h.flip, scale: h.scale, squash: h.squash ?? 1, haze: h.haze, mist: h.mist, seed: h.parallax };
+        out.sprite(picture, x, y, look);
+        if (i < this.hills.length - 1) continue;
+        // on a climb the Road falls away below the foot of the nearest hills: there they go on, upside down, so that the mist of the foot does too
+        const foot = (picture.y + picture.h) * h.scale * look.squash!;
+        out.sprite(picture, x, y + 2 * foot - SEAM, { ...look, squash: -look.squash! });
       }
       if (i === 0) this.stand(out, v, this.landmark, v.horizon + v.camY * this.landmark.parallax * 0.5);
     });
@@ -91,7 +98,10 @@ export class Backdrop {
         const along = (((x % g.w) + g.w) % g.w) / g.w, top = v.camY + v.horizon + g.y;
         const wet = clamp(this.outside(x + step / 2) / DRIES, 0, 1) ** 2.5;
         // a hair wider than it should be, so that no gap shows between the pieces
-        out.quad(x - left, y0 + top, step + 0.02, y1 - y0, 0, g.h, g.u + along * g.uw, g.v, (step / g.w) * g.uw, g.vh, [0, 0, 1, wet, 0, 0, 0, 0]);
+        const piece = (y: number, high: number): void => out.quad(x - left, y, step + 0.02, y1 - y0, 0, high, g.u + along * g.uw, g.v, (step / g.w) * g.uw, g.vh, [0, 0, 1, wet, 0, 0, 0, 0]);
+        // on a steep descent the picture ends above the bottom of the screen: there it goes on, upside down
+        if (Math.min(y0, y1) + top + g.h - SEAM < v.h) piece(y0 + top + 2 * g.h - SEAM, -g.h);
+        piece(y0 + top, g.h);
       }
     }
     for (const p of this.props) this.stand(out, v, p, groundY(this.road, p.x) + v.camY + v.horizon);
