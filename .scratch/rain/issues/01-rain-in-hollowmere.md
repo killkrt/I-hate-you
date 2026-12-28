@@ -1,6 +1,6 @@
 # 01 — Rain falls in Hollowmere
 
-Status: ready-for-human
+Status: resolved
 Blocked by: none
 Spec: `.scratch/rain/spec.md`
 
@@ -33,3 +33,7 @@ Hollowmere is harder than it should be until ticket 06.
 - For ticket 02: the drops are streaks of one colour over the whole picture, not lit by the flames. At Night the moon is dimmed behind the clouds, not hidden.
 - For ticket 03: `dropsOf`, in `src/render/look.ts`, says how thick the drops fall. The Score cannot read it from there without depending on the pictures: move it if both need it.
 - Checked in a windowless Chrome at 1280 x 720 and at 812 x 375 with touch. Not tried on a real phone.
+
+### 2026-12-28 — accepted
+
+The author asked to close the ticket, without further remarks.
