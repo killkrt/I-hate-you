@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { CONTINUOUS_SOUNDS, Score, SCREEN_SOUNDS, SHORT_SOUNDS, type Cue, type Heard, type Listener } from '../src/sound/score.ts';
 import type { GameEvent, Journey } from '../src/sim/types.ts';
 import { VILLAGES } from '../src/sim/villages.ts';
-import { hear, musicMoments, THIRSTY, toMeasure, usualSetting, type Setting } from '../tools/sound/stage.ts';
+import { hear, musicMoments, RAINY, THIRSTY, toMeasure, usualSetting, type Setting } from '../tools/sound/stage.ts';
 
 test('every short sound of the Score can be started on its own', () => {
   for (const sound of SHORT_SOUNDS) {
@@ -15,7 +15,7 @@ test('every short sound of the Score can be started on its own', () => {
 
 test('every continuous sound of the Score can be switched on alone, and off', () => {
   for (const sound of CONTINUOUS_SOUNDS) {
-    const heard = hear(new Score(), { ...usualSetting(), torch: THIRSTY }, { on: [sound] });
+    const heard = hear(new Score(), { ...usualSetting(), torch: THIRSTY, rain: RAINY.falling }, { on: [sound] });
     assert.ok(heard.tones[sound].level > 0, `${sound} is heard`);
     for (const other of CONTINUOUS_SOUNDS) if (other !== sound) assert.equal(heard.tones[other].level, 0, `${other} is not`);
     assert.deepEqual(heard.cues, []);
@@ -134,10 +134,11 @@ test('a sound the Score gives no side to is measured once, with no left or right
   assert.deepEqual(sides('thiefRight'), [false, true]);
 });
 
-test('Village and Day or Night change the wind, and it is measured as it is in each', () => {
+test('Village, Day or Night and the Rain change the wind, and it is measured as it is in each', () => {
   const wind = (setting: Partial<Setting>): string => JSON.stringify(hear(new Score(), { ...usualSetting(), ...setting }, { on: ['wind'] }).tones.wind);
   const all = (['ashford', 'hollowmere'] as const).flatMap((village) => [false, true].map((night) => wind({ village, night })));
-  assert.equal(new Set(all).size, 4);
+  all.push(...Object.values(RAINY).map((rain) => wind({ village: 'hollowmere', rain })));
+  assert.equal(new Set(all).size, 6);
   const measured = toMeasure().find((sound) => sound.name === 'wind')!;
   assert.deepEqual(new Set([measured.centre, ...measured.elsewhere].map((heard) => JSON.stringify(heard.tones.wind))), new Set(all));
 });

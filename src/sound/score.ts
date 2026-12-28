@@ -39,7 +39,7 @@ export type EventlessSound = (typeof WITHOUT_EVENT)[number];
 
 /** Every sound that goes on for as long as its level is above zero. */
 export const CONTINUOUS_SOUNDS = [
-  'wind', 'cartFire', 'torch', 'refill', 'wheels',
+  'wind', 'rain', 'cartFire', 'torch', 'refill', 'wheels',
   'prowlerLeft', 'prowlerRight', 'thiefLeft', 'thiefRight', 'bruteLeft', 'bruteRight', 'lurkerLeft', 'lurkerRight', // never one voice per Shade: one per kind and per side of the screen
 ] as const;
 export type ContinuousSound = (typeof CONTINUOUS_SOUNDS)[number];
@@ -74,7 +74,7 @@ const CONTINUOUS: Record<ContinuousSound, Rank> = {
   torch: 1,
   prowlerLeft: 3, prowlerRight: 3, thiefLeft: 3, thiefRight: 3, bruteLeft: 3, bruteRight: 3, lurkerLeft: 3, lurkerRight: 3,
   refill: 4,
-  wind: 5, cartFire: 5, wheels: 5,
+  wind: 5, rain: 5, cartFire: 5, wheels: 5,
 };
 
 export const rankOf = (sound: ShortSound | ContinuousSound): Rank => (sound in SHORT ? SHORT[sound as ShortSound].rank : CONTINUOUS[sound as ContinuousSound]);
@@ -129,6 +129,9 @@ const DUSK = 26, DAWN = 9; // seconds before nightfall in which the wind begins 
 const NIGHTFALL = 4; // seconds the wind takes to be wholly that of the Night, once Night has fallen
 const HUSH = { level: 0.25, after: 4, until: 14 }; // at nightfall the wind drops to this share of itself, then comes back
 const SWELL = { level: 1.25, after: 6, until: 18 }; // at dawn it rises to this much of itself, then settles
+const RAIN = { comesIn: 3, goesOut: 5 }; // seconds the Rain takes to be heard in full once it falls, and to fade once it has ended
+/** The wind of a Rain: what it is at its hardest, and how it gets there. A share of it comes in the first seconds of the warning, to be noticed, and the rest until the Rain falls; then it gives way to the Rain, and settles after it. */
+const GALE = { level: 1, body: 0.45, broken: 0.6, atOnce: 0.6, within: 4, underRain: 0.5, givesWay: 4, settles: 10 };
 const LEAST_WAIT = 0.4; // what comes by itself waits between this share of its usual time and as much above it as this is below
 const AROUND = { nearest: 0.35, farthest: 0.7 }; // screens from the centre at which what comes by itself happens: never in the middle, where it would seem to come from the Cart, nor too far to be noticed
 const WHEELS = { least: 0.5, most: 0.8 }; // how loud the wheels are under next to no Load and under a full one
@@ -246,7 +249,7 @@ export class Score {
       for (const sound of BY_CHANCE) cues.push(...this.wait(sound, passed, j, listener));
     }
     const tones: Heard['tones'] = {
-      wind: wind(j), cartFire: cartFire(j, listener), torch: torch(j, listener), refill: refill(j, listener), wheels: wheels(j, listener),
+      wind: wind(j), rain: rain(j), cartFire: cartFire(j, listener), torch: torch(j, listener), refill: refill(j, listener), wheels: wheels(j, listener),
       prowlerLeft: shades(j, 'prowler', -1, listener), prowlerRight: shades(j, 'prowler', 1, listener),
       thiefLeft: shades(j, 'thief', -1, listener), thiefRight: shades(j, 'thief', 1, listener),
       bruteLeft: shades(j, 'brute', -1, listener), bruteRight: shades(j, 'brute', 1, listener),
@@ -400,12 +403,26 @@ function oncePerSide(cues: readonly Cue[]): Cue[] {
   return cues.filter((cue) => !TO_MANY.includes(cue.sound) || loudest.get(group(cue)) === cue);
 }
 
-/** All around, so it has no side. Each Village has its own by Day and at Night. Nightfall is heard as it drops and darkens, dawn as it opens up again. */
+/** All around, so it has no side. Each Village has its own by Day and at Night. Nightfall is heard as it drops and darkens, dawn as it opens up again. A Rain that is coming makes it rise, whatever the time of day. */
 function wind(j: Journey): Tone {
   const { day, night } = soundOf(j.village), dark = darkness(j), now = (part: keyof Wind): number => lerp(day[part], night[part], dark);
   const change = j.phase === 'night' ? HUSH : j.day > 1 ? SWELL : null; // no dawn comes before the first Day
   const share = change ? lerp(1, change.level, Math.min(ramp(j.clock, 0, change.after), 1 - ramp(j.clock, change.after, change.until))) : 1;
-  return { level: Math.min(1, now('level') * share), side: 0, body: now('body'), broken: now('broken'), pace: 1, near: 1 };
+  const hard = gale(j);
+  return { level: lerp(Math.min(1, now('level') * share), GALE.level, hard), side: 0, body: lerp(now('body'), GALE.body, hard), broken: lerp(now('broken'), GALE.broken, hard), pace: 1, near: 1 };
+}
+
+/** How hard the wind of a Rain blows, from 0, not at all, to 1, just before the Rain falls. */
+const gale = (j: Journey): number => Math.max(0, ...j.rains.map((from) => {
+  const { WARNING, LASTS } = CFG.RAIN, since = j.time - from, noticed = GALE.within - WARNING;
+  const risen = GALE.atOnce * ramp(since, -WARNING, noticed) + (1 - GALE.atOnce) * ramp(since, noticed, 0);
+  return risen * lerp(1, GALE.underRain, ramp(since, 0, GALE.givesWay)) * ramp(since, LASTS + GALE.settles, LASTS);
+}));
+
+/** All around, as the wind. Silent in the warning, as no drop is seen then: to hear it means that it takes Fire. */
+function rain(j: Journey): Tone {
+  const { LASTS } = CFG.RAIN, level = Math.max(0, ...j.rains.map((from) => ramp(j.time - from, 0, RAIN.comesIn) * ramp(j.time - from, LASTS + RAIN.goesOut, LASTS)));
+  return level > 0 ? { ...SILENT, level } : SILENT;
 }
 
 /** From 0 by Day to 1 at Night, and half way at nightfall and at dawn. */

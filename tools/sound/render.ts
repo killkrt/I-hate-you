@@ -34,14 +34,14 @@ export async function measureMusic(): Promise<Verdict[]> {
 }
 const MUSIC_LASTS = 12; // seconds of it: more than a phrase, so that it is heard changing chord
 
-/** What must be heard in the most crowded Night of each Village: one verdict for each sound there. */
+/** What must be heard in the most crowded Night of each Village, under every sky it can have: one verdict for each sound there. */
 export async function measureCrowdedNights(): Promise<Verdict[]> {
-  return (await Promise.all(VILLAGE_IDS.map(async (village) => {
-    const { heard, seconds } = mostCrowded(village), together = make(heard, seconds);
+  return (await Promise.all(VILLAGE_IDS.flatMap(mostCrowded).map(async ({ name, heard, seconds }) => {
+    const together = make(heard, seconds);
     return Promise.all(MUST_BE_HEARD.map(async ({ sound, over }) => {
       const moments = heard.flatMap(({ cues }, i) => (cues.some((cue) => cue.sound === sound) ? [{ at: i * DT, lasts: Math.min(HEARD_WITHIN, lastsFor(sound)) }] : [])).filter(({ at, lasts }) => at + lasts < seconds);
       const [alone, others] = await Promise.all([make(heard.map((now) => part(now, true, sound, over)), seconds), make(heard.map((now) => part(now, false, sound, over)), seconds)]);
-      return judgeCrowd(`${sound}, ${village}`, { alone, others, together: await together, moments, unbent: UNBENT });
+      return judgeCrowd(`${sound}, ${name}`, { alone, others, together: await together, moments, unbent: UNBENT });
     }));
   }))).flat();
 }

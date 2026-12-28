@@ -89,7 +89,7 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 - **Camp sites.** On **High ground** Shades climb slowly and the light reaches far; in a **Hollow** they rush downhill and the light is short. The player sees where night will fall and can Stoke, lighten the Load or Camp early to change it.
 - **Sites.** Special places that offer a reward at a cost in time and Torch — for example ruins with guarded Fire, a bridge where a Camp is exposed on one side only, a shrine that trades Fire for a temporary advantage. No written choices.
 - **Weather.** Wind, rain and fog come and go during a Journey, with a short warning visible in the sky, and change how Fire and light behave. Only the Rain is decided so far.
-- **Rain** (agreed on 2026-12-28; the rules and the look are built, the sound is not). It falls from Hollowmere on, by Day and by Night, at moments that change on every attempt. The numbers are starting values, to be measured.
+- **Rain** (agreed on 2026-12-28; the rules, the look and the sound are built). It falls from Hollowmere on, by Day and by Night, at moments that change on every attempt. The numbers are starting values, to be measured.
   - None to three times in a Journey, about 40 seconds each.
   - About 20 seconds of warning: the sky closes, the wind rises, the Rain comes nearer from the horizon and lightning strikes every 5 seconds. A sign on the screen marks its first 3 seconds. No drop falls until the Rain takes Fire, so that the player knows when it begins. It can be read with the sound off.
   - The Cart loses about 3 Fire in a whole Rain, never the last one.
@@ -261,5 +261,5 @@ The average player in Hollowmere, 400 Journeys each. Where there is a Companion,
 4. **Mini-campaign** — built: Ashford, Hollowmere and the first four Improvements. Cairnwick is shown but closed. No Sites, Weather or sound. Played by a person on a PC and on a real phone on 2026-12-27.
 5. **Sound** — built: ambience and effects as described under *Look and sound*, with a sound test page to judge them by ear. No music. Every sound that was in doubt was chosen by the author, by ear, on 2026-12-27. Branch `milestone-sound`.
 6. **Music** — specified in `.scratch/music/spec.md`, chosen by ear on a prototype. Branch `milestone-music`, after step 5.
-7. **Rain** — in progress, specified in `.scratch/rain/spec.md`: Rain and Shelters as described under *The Road*. The rules of the Rain and its look are built; its sound, the Shelters and the balance are not. Branch `milestone-rain`.
+7. **Rain** — in progress, specified in `.scratch/rain/spec.md`: Rain and Shelters as described under *The Road*. The rules of the Rain, its look and its sound are built; the Shelters and the balance are not. Branch `milestone-rain`.
 8. Everything after that is to be planned.

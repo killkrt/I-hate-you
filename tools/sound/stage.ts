@@ -26,6 +26,7 @@ export interface Setting {
   village: VillageId;
   night: boolean;
   clock?: number; // seconds into the Day or the Night: half way through, unless it is set
+  rain?: number; // seconds since a Rain began to fall, less than 0 in its warning: no Rain unless it is set
   load: number;
   torch: number; // Fire in the Torch
   side: Side; // of the screen, where what is heard happens
@@ -39,7 +40,10 @@ export interface Setting {
 /** The most each of them can be set to on the sound test page. */
 export const LARGEST = { load: CFG.HEAVY_AT, torch: CFG.TORCH_MAX, defence: 1, shades: 12, distance: 2 };
 
-/** The start of a Journey, heard from where it happens. */
+/** The end of the warning of a Rain, when the wind is at its hardest, and the middle of the Rain. */
+export const RAINY = { warning: -1, falling: CFG.RAIN.LASTS / 2 };
+
+/** The start of a Journey, under a dry sky, heard from where it happens. */
 export function usualSetting(village: VillageId = 'ashford'): Setting {
   const { load, bearer } = createJourney(1, VILLAGES[village]);
   return { village, night: false, load, torch: bearer.torch, stoked: false, defence: 1, shades: 1, outcome: 'travelling', side: 1, distance: 0 };
@@ -58,6 +62,7 @@ function stage(setting: Setting): { journey: Journey; listener: Listener; there:
   journey.bearer.torch = setting.torch;
   journey.phase = setting.night ? 'night' : 'day';
   journey.clock = setting.clock ?? (setting.night ? CFG.NIGHT : CFG.DAY) / 2; // far from dusk and dawn
+  journey.rains = setting.rain === undefined ? [] : [journey.time - setting.rain]; // in Ashford too, where the game has none
   return { journey, listener: { x: journey.bearer.x, width: SCREEN }, there };
 }
 
@@ -129,7 +134,7 @@ const SMALL_LOAD = 4; // the end is close
 export const THIRSTY = 4; // Fire in a Torch that has room for more: a refill is heard only then
 
 /** A sound alone, as the Score describes it at the centre of the screen and, when the Score gives it a side, at the left edge and at the right edge.
- * One that follows the Load comes with a small one and with a large one too, and one that changes with the Village, the Night or the number of Shades comes as it is in each of them. */
+ * One that follows the Load comes with a small one and with a large one too, and one that changes with the Village, the Night, the Rain or the number of Shades comes as it is in each of them. */
 export type Measured = Sound & { centre: Heard; left?: Heard; right?: Heard; small?: Heard; large?: Heard; elsewhere: Heard[] };
 
 /** What the measuring command makes: every sound alone, at the start of a Journey to Ashford. */
@@ -137,10 +142,11 @@ export function toMeasure(): Measured[] {
   const score = new Score(() => 0.5); // the usual pitch, and the same at every run
   return SOUNDS.map((sound) => {
     const isHeard = (heard: Heard): boolean => (sound.lasts !== undefined ? heard.cues.length : heard.tones[sound.name].level) > 0; // some are silent on purpose, as the wheels and the crows are at Night
-    const as = (setting: Partial<Setting>): Heard => hear(score, { ...usualSetting(), ...(sound.name === 'refill' ? { torch: THIRSTY } : {}), ...setting }, sound.lasts === undefined ? { on: [sound.name] } : { start: sound.name });
+    const as = (setting: Partial<Setting>): Heard => hear(score, { ...usualSetting(), ...(sound.name === 'refill' ? { torch: THIRSTY } : sound.name === 'rain' ? { rain: RAINY.falling } : {}), ...setting }, sound.lasts === undefined ? { on: [sound.name] } : { start: sound.name });
     const left = as({ side: -1, distance: EDGE }), right = as({ side: 1, distance: EDGE }), small = as({ load: SMALL_LOAD }), large = as({ load: LARGEST.load });
     const same = (a: Heard, b: Heard): boolean => JSON.stringify(a) === JSON.stringify(b);
-    const centre = as({}), elsewhere = VILLAGE_IDS.flatMap((village) => [false, true].map((night) => as({ village, night }))).filter((heard) => !same(heard, centre) && isHeard(heard));
+    const places = VILLAGE_IDS.flatMap((village) => [false, true].map((night) => ({ village, night }))), rains = Object.values(RAINY).map((rain) => ({ village: 'hollowmere' as const, rain }));
+    const centre = as({}), elsewhere = [...places, ...rains].map(as).filter((heard) => !same(heard, centre) && isHeard(heard));
     const crowded = as({ shades: LARGEST.shades });
     if (!same(crowded, centre)) elsewhere.push(crowded);
     if (sound.name.endsWith('Left')) return { ...sound, centre, elsewhere, left }; // only ever heard on its own side
