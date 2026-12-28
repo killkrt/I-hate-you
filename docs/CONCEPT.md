@@ -50,6 +50,7 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 **Ending a Journey.**
 - *Success:* the Cart arrives with any Fire at all. The Village is relit, and all the **Delivered Fire** becomes what the player can spend on **Improvements**.
 - *Failure:* the Fire goes out. The player retries the same Village; nothing permanent is lost.
+- *Either way* the last screen shows the **Chronicle** (added on 2026-12-28): the Load through Days and Nights, with Falls, Followers lost and Rains; a few numbers; and all the Fire gathered, split into delivered, spent by the player and taken by the dark.
 
 ## Fire
 

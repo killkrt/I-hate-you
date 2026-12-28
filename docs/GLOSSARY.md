@@ -34,6 +34,10 @@ _Avoid_: Hilltop, peak, crest
 A stretch of Road that lies below its surroundings.
 _Avoid_: Valley, dip, pit
 
+**Chronicle**:
+What a Journey remembers of itself, shown in pictures when it ends: the Load over time, what happened on the way and where all the Fire went.
+_Avoid_: Statistics, stats, summary, report
+
 ### The Caravan
 
 **Caravan**:
