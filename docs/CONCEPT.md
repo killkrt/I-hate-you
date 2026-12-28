@@ -28,7 +28,7 @@ Inspirations: side-scrolling kingdom defence (one resource, no menus, followers 
 ## Pillars
 
 1. **Fire is everything.** One resource is currency, the Caravan's life, the Bearer's life and the Journey's result. There is no second bar anywhere.
-2. **Every spend is a sacrifice.** Nothing is free, not even a Strike. Fire never drains by itself: every loss has a cause the player can name.
+2. **Every spend is a sacrifice.** Nothing is free, not even a Strike. Fire never drains by itself, except under the Rain: every loss has a cause the player can name.
 3. **You are one, the fronts are two.** At Night the Shades come from both sides and the Bearer can only stand on one.
 4. **Where night finds you matters.** The shape of the Road, the Load and the Camp site decide how hard the Night will be.
 5. **Few buttons.** The whole game fits in two directions, three Moves and one action button, identical on PC and phone.
@@ -54,13 +54,13 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 ## Fire
 
 - Fire lives in two places: the Load on the Cart, and the Bearer's **Torch**.
-- Fire enters the Load by gathering along the Road; it leaves by spending, by Shades stealing it, and by refilling the Torch.
-- Fire never drains over time.
+- Fire enters the Load by gathering along the Road; it leaves by spending, by Shades stealing it, by refilling the Torch, and under the **Rain**.
+- Fire never drains over time, except under the Rain (changed on 2026-12-28: there used to be no exception). The Rain never takes the last Fire on the Cart, so it cannot end a Journey by itself.
 - More Fire on the Cart means a wider light, but also a heavier, slower Cart.
 
 ## The Bearer
 
-- **No health.** The Torch is the Bearer's life, strength and reach at once: its flame is as long as the life that is left, and it sputters and smokes when it is about to go out. Near the Cart it visibly drinks from the Cart's fire until it is full. It burns down when the Bearer strikes, is struck, or stays outside the Cart's light.
+- **No health.** The Torch is the Bearer's life, strength and reach at once: its flame is as long as the life that is left, and it sputters and smokes when it is about to go out. Near the Cart it visibly drinks from the Cart's fire until it is full. It burns down when the Bearer strikes, is struck, or stays outside the Cart's light, faster still under the Rain.
 - Near the Cart the Torch refills by itself, taking Fire from the Load.
 - When the Torch goes out the Bearer **Falls** and rises again at the Cart, at a cost in Fire. A Fall never takes more than half of the Load, so it cannot end a Journey by itself.
 - **Three Moves, all paid from the Torch:**
@@ -88,7 +88,16 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 - **Hills.** Every Village has its own fixed profile of climbs and descents, so a Road can be learned. Gatherables, Wanderers and Lurkers are placed differently on every attempt.
 - **Camp sites.** On **High ground** Shades climb slowly and the light reaches far; in a **Hollow** they rush downhill and the light is short. The player sees where night will fall and can Stoke, lighten the Load or Camp early to change it.
 - **Sites.** Special places that offer a reward at a cost in time and Torch — for example ruins with guarded Fire, a bridge where a Camp is exposed on one side only, a shrine that trades Fire for a temporary advantage. No written choices.
-- **Weather.** Wind, rain and fog come and go during a Journey, with a short warning visible in the sky, and change how Fire and light behave.
+- **Weather.** Wind, rain and fog come and go during a Journey, with a short warning visible in the sky, and change how Fire and light behave. Only the Rain is decided so far.
+- **Rain** (agreed on 2026-12-28, not built yet). It falls from Hollowmere on, by Day and by Night, at moments that change on every attempt. The numbers are starting values, to be measured.
+  - None to three times in a Journey, about 40 seconds each.
+  - About 20 seconds of warning: the sky closes, the wind rises, the first drops fall. It can be read with the sound off.
+  - The Cart loses about 3 Fire in a whole Rain, never the last one.
+  - Outside the light the Torch burns down three times as fast. The light of the Cart and of the Lamplighters spares it as usual.
+  - Shades, Followers, the cost of the Moves and the reach of the light do not change.
+  - When it falls is settled as the Journey starts: resuming from a dawn brings back the same Rain.
+  - What it took is named among the losses at the end of the Journey.
+- **Shelters** (agreed on 2026-12-28, not built yet). Under a Shelter it does not rain, on the Cart or on the Bearer. To stay there the player makes Camp and breaks it afterwards: the price is time. Each Road where it rains has three or four, always in the same places and never on High ground, so that a Night is spent either well placed or dry. In Hollowmere they are ruined arches of the viaduct.
 
 ## The Campaign
 
@@ -230,6 +239,8 @@ The average player in Hollowmere, 400 Journeys each. Where there is a Companion,
 - **The balance rests on scripted players.** They never miss and never panic, and a mistake in one of them had made both Villages too easy. Only people playing can say whether the new numbers are fair.
 - **Size.** Seven hand-shaped Roads, about eight kinds of Followers, eight to ten kinds of Shades, Weather, Sites, modelled art and shaders on two platforms is a lot for a personal project. Build in layers and expect to cut.
 - **Random Weather on a learnable Road.** Weather that changes without the player's doing can undo a plan; the warning must be early and readable.
+- **Shelters may not be worth a stop.** In a rough trial (2026-12-28, 600 Journeys in Hollowmere on a copy of the rules) the skilled scripted player, stopping at every Shelter it was under when it rained, lost by it when a Rain took 2 Fire and broke about even at 3 or 4. The average one gained as much from the same stops with no Rain at all, so its gain says nothing about Shelters. To be measured again with the real rules.
+- **Rain makes Hollowmere harder.** In the same trial, with 3 Fire lost in a Rain, the average player arrived 52% of the time instead of 59%. The starting Fire or the waves are to be adjusted, to bring it back to about the 56% measured before the Rain.
 - **Shaders on phones.** Full-resolution lighting must stay cheap enough for mobile browsers.
 - **Two sources of sound.** Recordings sit beside a wind made by code (decided on 2026-12-27, after blows and then fires made by code sounded false). They may not seem to belong to one place, and only the author's ear can judge that.
 
@@ -238,7 +249,8 @@ The average player in Hollowmere, 400 Journeys each. Where there is a Companion,
 - The kinds of Followers and Shades beyond those listed, and which Village introduces which.
 - The Improvements beyond the first four, and their prices.
 - The names of the Villages after Cairnwick.
-- The exact Sites and Weather effects.
+- The exact Sites, and the effects of wind and fog.
+- Exactly where the Shelters of Hollowmere stand.
 - What makes the final Journey different, beyond being longer and harder.
 
 ## Build order
@@ -249,4 +261,5 @@ The average player in Hollowmere, 400 Journeys each. Where there is a Companion,
 4. **Mini-campaign** — built: Ashford, Hollowmere and the first four Improvements. Cairnwick is shown but closed. No Sites, Weather or sound. Played by a person on a PC and on a real phone on 2026-12-27.
 5. **Sound** — built: ambience and effects as described under *Look and sound*, with a sound test page to judge them by ear. No music. Every sound that was in doubt was chosen by the author, by ear, on 2026-12-27. Branch `milestone-sound`.
 6. **Music** — specified in `.scratch/music/spec.md`, chosen by ear on a prototype. Branch `milestone-music`, after step 5.
-7. Everything after that is to be planned.
+7. **Rain** — agreed, not built: Rain and Shelters as described under *The Road*. Branch `milestone-rain`.
+8. Everything after that is to be planned.
