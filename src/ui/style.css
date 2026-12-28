@@ -126,9 +126,57 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: none; }
 #screen .improvements .owned em::before { content: '\2713\00a0'; }
 #screen .version { margin-bottom: 0; font-size: 15px; }
 #screen .warning { color: var(--danger); }
-#screen dl { display: grid; grid-template-columns: repeat(2, auto auto); gap: 4px 14px; justify-content: center; margin: 0 0 14px; }
-#screen dt { text-align: left; color: var(--dim); }
-#screen dd { margin: 0 14px 0 0; text-align: right; }
+/* The end of a Journey. The three colours were checked for colour blindness, side by side in this order on this ground: change them together */
+#screen .chronicle { --delivered: #d98a26; --spent: #a05a3a; --taken: #7388e8; --torch: #8d8794; --ground: #121015; display: grid; gap: 18px; width: min(860px, 100%); margin: 4px auto 10px; padding: 16px 24px 18px; text-align: left; background: rgb(18 16 21 / .88); border: 1px solid rgb(243 154 44 / .4); border-radius: 12px; }
+#screen .chronicle > * { min-width: 0; }
+#screen .chronicle :is(ul, h2, h3, p) { margin: 0; padding: 0; list-style: none; max-width: none; }
+#screen .chronicle h2 { font: 700 17px/1.2 var(--title); letter-spacing: .04em; white-space: nowrap; color: var(--pale); }
+#screen .chronicle h3 { font: 400 17px/1.3 var(--text); white-space: nowrap; }
+#screen .chronicle h3::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 3px; background: var(--fate); }
+#screen .chronicle .delivered { --fate: var(--delivered); }
+#screen .chronicle .spent { --fate: var(--spent); }
+#screen .chronicle .taken { --fate: var(--taken); }
+#screen .chronicle .torch { --fate: var(--torch); }
+#screen .plot { position: relative; height: 150px; margin: 26px 0 0 26px; /* room for the names of the Nights and the numbers of the scale */ border-bottom: 1px solid rgb(255 255 255 / .22); touch-action: pan-y; cursor: crosshair; }
+#screen .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; animation: unroll 1.8s ease-out backwards; }
+#screen .plot .wash { fill: var(--delivered); opacity: .16; }
+#screen .plot .line { fill: none; stroke: var(--delivered); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+#screen .plot > span, #screen .lane > span { position: absolute; pointer-events: none; }
+#screen .plot .night { top: -19px; bottom: 0; background: linear-gradient(rgb(159 176 255 / .16), rgb(159 176 255 / .07)); border-radius: 4px 4px 0 0; text-align: center; font-size: 14px; line-height: 19px; white-space: nowrap; color: var(--dim); }
+#screen .plot .grid { left: 0; right: 0; height: 0; border-bottom: 1px solid rgb(255 255 255 / .09); font-size: 14px; line-height: 0; text-indent: -26px; color: var(--dim); }
+#screen .plot .most { padding: 0 6px 2px; transform: translateX(-50%); font-size: 16px; line-height: 1.1; font-weight: 700; }
+#screen .plot .fall, #screen .key .fall { width: 12px; height: 12px; border-radius: 50%; background: var(--danger); border: 2px solid var(--ground); }
+#screen .plot .fall { transform: translate(-50%, 50%); }
+#screen .lane { position: relative; height: 14px; margin-left: 26px; }
+#screen .lane .rain, #screen .key .rain { height: 4px; border-radius: 2px; background: #5fa3b8; }
+#screen .lane .rain { top: 5px; }
+#screen .lane .lost, #screen .key .lost { width: 10px; height: 10px; background: linear-gradient(var(--pale) 0 0) center / 2px 100% no-repeat, linear-gradient(var(--pale) 0 0) center 30% / 7px 2px no-repeat; } /* a grave marker */
+#screen .lane .lost { top: 2px; transform: translateX(-50%); }
+#screen .course header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+#screen .key { display: flex; gap: 0 14px; font-size: 15px; line-height: 1.2; white-space: nowrap; color: var(--dim); }
+#screen .key i { display: inline-block; margin-right: 6px; }
+#screen .key .rain { width: 16px; vertical-align: 3px; }
+#screen .key .fall { vertical-align: -1px; }
+#screen .cursor { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid rgb(255 255 255 / .5); pointer-events: none; }
+#screen .cursor i { position: absolute; left: -7px; width: 13px; height: 13px; margin-bottom: -6px; border-radius: 50%; background: var(--delivered); border: 2px solid var(--ground); }
+#screen .cursor div { position: absolute; left: 0; bottom: calc(100% - 2px); padding: 2px 8px 3px; background: var(--ground); border: 1px solid rgb(255 255 255 / .22); border-radius: 6px; white-space: nowrap; font-size: 16px; line-height: 1.2; }
+#screen .cursor small { margin-left: 8px; color: var(--dim); }
+#screen .figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+#screen .told { display: grid; gap: 18px; }
+#screen .figures b { display: block; font-size: 32px; line-height: 1.05; font-variant-numeric: lining-nums proportional-nums; }
+#screen .figures span { display: block; font-size: 17px; line-height: 1.2; }
+#screen .figures small { display: block; font-size: 15px; line-height: 1.2; color: var(--dim); }
+#screen .figures small span { display: inline-block; margin-right: 8px; font-size: inherit; white-space: nowrap; }
+#screen .whole { display: flex; gap: 2px; height: 14px; margin: 10px 0; }
+#screen .whole i { flex-basis: 0; min-width: 3px; border-radius: 4px; background: var(--fate); }
+#screen .whole, #screen .columns i { transform-origin: left; animation: grow 1s .5s ease-out backwards; }
+#screen .ends { display: flex; gap: 28px; margin-bottom: 8px; }
+#screen .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+#screen .columns li { display: grid; grid-template-columns: 1fr auto; margin-top: 5px; font-size: 16px; line-height: 1.2; color: var(--dim); }
+#screen .columns li b { font-weight: 400; color: var(--pale); }
+#screen .columns li i { grid-column: 1 / -1; height: 4px; min-width: 2px; border-radius: 0 2px 2px 0; background: var(--fate); }
+@keyframes unroll { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes grow { from { transform: scaleX(0); } }
 #screen .keys { display: grid; grid-template-columns: auto auto; gap: 2px 18px; justify-content: center; text-align: left; margin: 0 0 16px; }
 #turn { position: fixed; inset: 0; display: none; place-items: center; background: #000; font-size: 22px; }
 @media (orientation: portrait) and (pointer: coarse) { #turn { display: grid; } }
@@ -162,8 +210,30 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: none; }
   #screen .improvements span { margin: 1px 0 4px; padding: 0 4px; font-size: 14px; line-height: 1.1; }
   #screen .improvements em { padding: 2px 10px; font-size: 15px; }
 }
+/* The same phone: what is told on the left, where the Fire went on the right, so that nothing has to be scrolled */
+@media (max-height: 540px) and (min-width: 640px) {
+  #screen .chronicle { grid-template-columns: 1.25fr 1fr; gap: 20px; width: min(1000px, 100%); margin: 0 auto 2px; padding: 7px 14px 8px; }
+  #screen .chronicle h2 { font-size: 14px; }
+  #screen .chronicle h3 { font-size: 13px; }
+  #screen .chronicle h3::before { width: 8px; height: 8px; margin-right: 5px; }
+  #screen .told { gap: 6px; align-content: space-between; }
+  #screen .plot { height: clamp(76px, 25vh, 150px); margin-top: 20px; }
+  #screen .key { gap: 0 10px; font-size: 12px; }
+  #screen .key i { margin-right: 4px; }
+  #screen .figures { gap: 8px; }
+  #screen .figures b { font-size: 21px; }
+  #screen .figures span { font-size: 13px; }
+  #screen .figures small { font-size: 12px; }
+  #screen .figures small span:nth-child(n + 3) { display: none; } /* only the two kinds that were the most */
+  #screen .whole { height: 10px; margin: 6px 0; }
+  #screen .ends { gap: 16px; margin-bottom: 4px; }
+  #screen .columns { gap: 14px; }
+  #screen .columns li { margin-top: 3px; font-size: 13px; line-height: 1.15; }
+  #screen .columns li i { height: 3px; }
+}
+@media (max-height: 540px) and (max-width: 739px) { #screen .course h2 { font-size: 12px; } #screen .key { gap: 0 7px; font-size: 11px; } }
 @media (max-height: 540px) and (min-width: 740px) {
   #screen .improvements:has(> :nth-child(5)) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   #screen .improvements:has(> :nth-child(5)) canvas { height: clamp(36px, 10vh, 90px); }
 }
-@media (prefers-reduced-motion: reduce) { #torch.burning { animation: none; outline: 1px solid var(--danger); outline-offset: 4px; } }
+@media (prefers-reduced-motion: reduce) { #screen .chronicle * { animation: none !important; } #torch.burning { animation: none; outline: 1px solid var(--danger); outline-offset: 4px; } }

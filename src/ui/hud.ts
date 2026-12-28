@@ -8,19 +8,16 @@ import { deliveredFire } from '../sim/journey.ts';
 import { inLight } from '../sim/light.ts';
 import { justWarned } from '../sim/rain.ts';
 import { groundAt, heightAt, isSheltered } from '../sim/road.ts';
-import type { ActionTarget, FollowerKind, GameEvent, Journey, LossCause } from '../sim/types.ts';
+import type { ActionTarget, FollowerKind, GameEvent, Journey } from '../sim/types.ts';
 import type { ScreenSound } from '../sound/score.ts';
 import { CHANNELS, VOLUME, type Channel, type SoundSettings } from '../sound/settings.ts';
+import { drawChronicle } from './chronicle.ts';
 import type { MenuCommand } from './controls.ts';
 
 declare const __VERSION__: string; // set in vite.config.ts
 
 const $ = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
 
-const LOSSES: Array<[LossCause, string]> = [
-  ['hired', 'Hiring'], ['built', 'Barricades'], ['stoked', 'Stoking'], ['moves', 'Your Moves'],
-  ['struck', 'Blows taken'], ['dark', 'Walking in the dark'], ['rain', 'The Rain'], ['falls', 'Falls'], ['stolen', 'Stolen by Shades'],
-];
 const FOLLOWER: Record<FollowerKind, string> = { guard: 'Guard', slinger: 'Slinger', lamplighter: 'Lamplighter' };
 const GROUND = { high: 'High ground', level: 'level ground', hollow: 'a Hollow' };
 const ROAD_HEIGHT = 60; // Roads up to this high are drawn on the same scale, so that they can be compared
@@ -361,13 +358,13 @@ export class Screens {
 
   end(j: Journey, again: () => void, campaign: () => void): void {
     const won = j.outcome === 'arrived';
-    const rows = LOSSES.filter(([cause]) => j.losses[cause] >= 0.5).map(([cause, label]) => `<dt>${label}</dt><dd>${Math.round(j.losses[cause])}</dd>`).join('');
     const nights = j.day - 1;
     const line = won
       ? `You delivered ${deliveredFire(j)} Fire after ${nights} Night${nights === 1 ? '' : 's'}.`
       : `The Fire went out on ${j.phase === 'day' ? 'Day' : 'Night'} ${j.day}, ${Math.round((100 * j.cart.x) / j.road.length)}% of the way.`;
-    this.show(`<h1>${won ? `${j.village.name} is lit` : 'Darkness'}</h1><p>${line}</p><p class="dim">You gathered ${Math.round(j.gathered)} Fire. This is where the rest went:</p><dl>${rows}</dl>`,
+    this.show(`<h1>${won ? `${j.village.name} is lit` : 'Darkness'}</h1><p>${line}</p>`,
       won ? [['Continue', campaign]] : [['Try again', again], ['The Campaign', campaign]]);
+    this.root.querySelector('.actions')!.before(drawChronicle(j));
   }
 }
 

@@ -116,6 +116,14 @@ export type GameEvent =
   | { type: 'arrived' }
   | { type: 'lost' };
 
+/** What a Journey remembers of itself, to be told when it ends. Times are on the clock of `time`. */
+export interface Chronicle {
+  load: number[]; // the Load at the start, then at every `EVERY` seconds
+  falls: number[]; // when
+  followersLost: number[]; // when
+  shades: Record<ShadeKind, number>; // put down by the Caravan; those that dawn burnt are not counted
+}
+
 export interface Journey {
   village: Village;
   road: Road; // the Village's
@@ -145,4 +153,5 @@ export interface Journey {
   gathered: number;
   losses: Record<LossCause, number>;
   tally: { shades: number; falls: number; followersLost: number };
+  chronicle: Chronicle;
 }

@@ -1,5 +1,6 @@
 import { checkFall, updateBearer, updateThrown } from './bearer.ts';
 import { cartSpeed, isTravelling } from './cart.ts';
+import { keepChronicle, newChronicle } from './chronicle.ts';
 import { CFG, DT } from './config.ts';
 import { addFollower, availableKinds, FIRST_COMPANION, removeDeadFollowers, updateFollowers } from './followers.ts';
 import { hasCompanion, torchSize, type ImprovementId } from './improvements.ts';
@@ -28,6 +29,7 @@ export function createJourney(
     gathered: village.startLoad + torch,
     losses: { hired: 0, built: 0, stoked: 0, moves: 0, struck: 0, dark: 0, rain: 0, falls: 0, stolen: 0 },
     tally: { shades: 0, falls: 0, followersLost: 0 },
+    chronicle: newChronicle(village.startLoad),
   };
   placeThings(j);
   if (hasCompanion(j)) addFollower(j, availableKinds(j).includes(companion) ? companion : FIRST_COMPANION);
@@ -55,6 +57,11 @@ function placeThings(j: Journey): void {
 export function step(j: Journey, input: Input): void {
   j.events = [];
   if (j.outcome !== 'travelling') return;
+  advance(j, input);
+  keepChronicle(j);
+}
+
+function advance(j: Journey, input: Input): void {
   j.time += DT;
   updateClock(j);
 
