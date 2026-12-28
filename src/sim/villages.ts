@@ -26,6 +26,7 @@ export interface Village {
   emberDrop: number; // chance that a dying Shade leaves an Ember
   nights: Night[]; // the last one repeats, larger each time (LATE_NIGHT_EXTRA)
   loneShades: LoneShade[];
+  rains: boolean; // whether it can rain there; how much is in config.ts
   road: Road;
 }
 
@@ -39,6 +40,7 @@ const ashford: Village = {
     { gap: 11, from: 3, to: 11, thief: 0.22, brute: 0 },
   ],
   loneShades: [{ kind: 'brute', night: 3, at: 40 }],
+  rains: false,
   road: {
     length: 2400,
     points: [
@@ -64,6 +66,7 @@ const hollowmere: Village = {
     { kind: 'brute', night: 2, at: 45 },
     { kind: 'brute', night: 3, at: 40 },
   ],
+  rains: true,
   road: {
     length: 2700,
     points: [

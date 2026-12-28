@@ -15,7 +15,7 @@ const $ = <T extends HTMLElement>(selector: string): T => document.querySelector
 
 const LOSSES: Array<[LossCause, string]> = [
   ['hired', 'Hiring'], ['built', 'Barricades'], ['stoked', 'Stoking'], ['moves', 'Your Moves'],
-  ['struck', 'Blows taken'], ['dark', 'Walking in the dark'], ['falls', 'Falls'], ['stolen', 'Stolen by Shades'],
+  ['struck', 'Blows taken'], ['dark', 'Walking in the dark'], ['rain', 'The Rain'], ['falls', 'Falls'], ['stolen', 'Stolen by Shades'],
 ];
 const FOLLOWER: Record<FollowerKind, string> = { guard: 'Guard', slinger: 'Slinger', lamplighter: 'Lamplighter' };
 const GROUND = { high: 'High ground', level: 'level ground', hollow: 'a Hollow' };

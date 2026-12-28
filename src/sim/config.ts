@@ -63,6 +63,17 @@ export const CFG = {
 
   LAMPLIGHT: { reach: 45, slow: 0.4 }, // of a Lamplighter, at Night; the speed of the Shades in it is multiplied by `slow`
 
+  // ---- Rain, in the Villages where it falls
+  RAIN: {
+    MOST: 3, // in one Journey: from none to this many, each number as likely as the others
+    LASTS: 40,
+    WARNING: 20, // seconds during which it is seen coming
+    FIRST_WARNING: 20, // none comes sooner than this into a Journey
+    SPREAD: 600, // about how long a Journey lasts: the Rains are spread over this time
+    LOAD: 3, // Fire taken from the Load by a whole Rain
+    TORCH: 3, // outside every light the Torch burns down this many times as fast
+  },
+
   // ---- Shades. burn = Fire the Bearer loses when struck; steal = Fire taken from the Cart
   SHADES: {
     prowler: { hp: 20, speed: 15, damage: 5, burn: 0.5, rate: 1.0, steal: 1, stealRate: 2.5, weight: 1 },

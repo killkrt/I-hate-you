@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lookOf, type Look } from '../src/render/look.ts';
+import { dropsOf, lookOf, type Look } from '../src/render/look.ts';
 import { placeOf } from '../src/render/places.ts';
 import { CFG } from '../src/sim/config.ts';
 import { random } from '../src/sim/shades.ts';
@@ -31,6 +31,46 @@ testEachVillage('the light never jumps when Night falls or ends', (village) => {
   };
   same(at(j, 1, 'day', CFG.DAY), at(j, 1, 'night', 0));
   same(at(j, 1, 'night', CFG.NIGHT), at(j, 2, 'day', 0));
+});
+
+/** The same Journey this many seconds after a Rain has started to fall. */
+const rained = (j: Journey, since: number): Journey => ({ ...j, rains: [1000], time: 1000 + since });
+
+testEachVillage('a rainy Day is still daylight, with no moon and no sun', (village) => {
+  const dry = emptyJourney(village), night = at(dry, 1, 'night', CFG.NIGHT / 2);
+  for (const day of DAYS) for (const since of [0, 1, CFG.RAIN.LASTS / 2, CFG.RAIN.LASTS]) {
+    const look = at(rained(dry, since), day, 'day', 40);
+    assert.equal(look.moon[0], 0);
+    assert.equal(look.disc[0], 0);
+    assert.ok(brightness(look.ambient) > 6 * brightness(night.ambient));
+    assert.ok(brightness(look.low) > 10 * brightness(night.low));
+    assert.ok(brightness(look.low) < 0.9 * brightness(at(dry, day, 'day', 40).low), 'the sky has closed');
+  }
+});
+
+testEachVillage('the sky closes and opens without a jump, and before and after a Rain it is as usual', (village) => {
+  const { WARNING, LASTS } = CFG.RAIN, dry = emptyJourney(village), step = 1 / 60;
+  for (const [day, phase, clock] of [[1, 'day', 40], [2, 'day', 40], [3, 'day', 40], [1, 'day', CFG.DAY - 5], [1, 'night', 50]] as const) {
+    const look = (since: number): Look => at(rained(dry, since), day, phase, clock), usual = at(dry, day, phase, clock);
+    assert.deepEqual(look(-WARNING - 1), usual);
+    assert.deepEqual(look(LASTS + 60), usual);
+    assert.ok(look(-WARNING / 2).top[0] < usual.top[0], 'the warning is seen in the sky');
+    let before = look(-WARNING - 1);
+    for (let since = -WARNING - 1; since < LASTS + 60; since += step) {
+      const now = look(since);
+      for (const k of Object.keys(now) as (keyof Look)[]) now[k].forEach((v, i) => assert.ok(Math.abs(v - before[k][i]) < 0.02, `${k} at ${since}`));
+      before = now;
+    }
+  }
+});
+
+test('a few drops fall through the whole warning, all of them only once the Rain takes Fire', () => {
+  const j = emptyJourney(VILLAGES.hollowmere), { WARNING, LASTS } = CFG.RAIN, drops = (since: number): number => dropsOf(rained(j, since));
+  assert.equal(dropsOf(j), 0);
+  assert.equal(drops(-WARNING - 1), 0);
+  for (let since = -WARNING + 2; since < 0; since++) assert.ok(drops(since) > 0.05 && drops(since) < 0.5, String(since));
+  for (let since = 1; since <= LASTS; since++) assert.equal(drops(since), 1);
+  assert.equal(drops(LASTS + 5), 0);
 });
 
 testEachVillage('the sky of a Day stays the same when the rules use chance', (village) => {

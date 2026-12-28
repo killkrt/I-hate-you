@@ -39,6 +39,7 @@ let endingTime = 0;
 let player: ((j: Journey) => Input) | null = null; // a scripted player, during development only
 let trial: ImprovementId[] | null = null; // Improvements to try without buying them, during development only
 let trialCompanion: FollowerKind | undefined; // the Companion of such a trial
+let trialRain: number | null = null; // the second at which it rains, in place of the Rains of the Journey, during development only
 let speed = 1;
 
 const score = new Score(), speakers = new Speakers(), soundSave = new SoundSave(() => localStorage), soundSettings = soundSave.load();
@@ -86,7 +87,9 @@ function newSeed(): number { return (Math.random() * 2 ** 31) | 0; }
 
 function begin(seed = newSeed()): void {
   campaign = save.latest(campaign); // another tab may have bought something
-  enter(createJourney(seed, VILLAGES[village], trial ?? campaign.improvements, trialCompanion ?? campaign.companion));
+  const next = createJourney(seed, VILLAGES[village], trial ?? campaign.improvements, trialCompanion ?? campaign.companion);
+  if (trialRain !== null) next.rains = [trialRain];
+  enter(next);
   journeySave.clear(); // if the new one cannot be saved, the one before must not come back
   keepJourney();
 }
@@ -262,7 +265,7 @@ showControls();
 requestAnimationFrame(frame);
 
 if (import.meta.env.DEV) {
-  // Development only: #village=hollowmere&seed=1&bot=skilled&skip=120&speed=4&improvements=torch,companion&companion=slinger
+  // Development only: #village=hollowmere&seed=1&bot=skilled&skip=120&speed=4&rain=130&improvements=torch,companion&companion=slinger
   const options = new URLSearchParams(location.hash.slice(1));
   const chosen = VILLAGE_IDS.find((id) => id === options.get('village'));
   if (chosen) village = chosen;
@@ -271,6 +274,7 @@ if (import.meta.env.DEV) {
   if (options.has('improvements')) trial = IMPROVEMENT_IDS.filter((id) => options.get('improvements')!.split(',').includes(id));
   trialCompanion = FOLLOWER_KINDS.find((kind) => kind === options.get('companion'));
   speed = Number(options.get('speed') ?? 1);
+  if (options.has('rain')) trialRain = Number(options.get('rain')) || 0;
   if (options.has('seed') || options.has('bot')) begin(Number(options.get('seed') ?? 1));
   else if (chosen) begin();
   for (let t = Number(options.get('skip') ?? 0); t > 0 && isPlaying(); t -= DT) advance(player ? player(journey) : NO_INPUT);

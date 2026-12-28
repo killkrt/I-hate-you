@@ -11,9 +11,9 @@ import type { Listener } from '../sound/score.ts';
 import { frames, glowOf, sprite, type Pictures, type Point, type Sprite } from './art.ts';
 import { Backdrop, groundY } from './backdrop.ts';
 import { Batch, type DrawOptions } from './batch.ts';
-import { drawGlyph, paintGlyphs } from './glyphs.ts';
+import { drawGlyph, dropGlyph, paintGlyphs } from './glyphs.ts';
 import { FireList, Gpu, type View } from './gpu.ts';
-import { lookOf, sunAt } from './look.ts';
+import { dropsOf, lookOf, sunAt, type Look } from './look.ts';
 import { placeOf } from './places.ts';
 
 interface Particle { smoke: boolean; x: number; y: number; vx: number; vy: number; wobble: number; seed: number; life: number; max: number }
@@ -28,6 +28,9 @@ const VIEW_HEIGHT = 200; // the screen is this many world units tall; a person i
 const MAX_PIXELS = 3.7e6; // more than this costs a lot and shows little
 const NEAR = 2.4; // people stand a little nearer to the viewer than the Cart
 const WHEEL = 8.5;
+const DROPS = 260; // of a whole Rain, on a view as wide as this:
+const DROPS_WIDE = 400;
+const DROP_LEAN = 0.16; // how far a drop drifts for every unit it falls
 
 const SHADES: Record<ShadeKind, { frames: Sprite[]; stride: number; tall: number; wide: number }> = {
   prowler: { frames: frames('prowler'), stride: 13, tall: 19, wide: 13 },
@@ -67,6 +70,8 @@ const STRIKE = frames('bearerStrike');
 
 const wave = (t: number, seed: number): number =>
   0.5 * Math.sin(t * 11.3 + seed) + 0.3 * Math.sin(t * 17.7 + seed * 2.3) + 0.2 * Math.sin(t * 29.1 + seed * 5.1);
+/** A number in 0..1 that looks like chance, but is always the same for the same two. */
+const scatter = (a: number, b: number): number => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
 const chance = (perSecond: number, dt: number): boolean => Math.random() < perSecond * dt;
 
 /** Draws a Journey. Reads the simulation, never changes it. */
@@ -244,6 +249,7 @@ export class Scene {
     this.backdrop.drawFront(sprites, view);
     this.drawSigns(j, forecast);
     this.drawParticles();
+    this.drawRain(dropsOf(j), look);
     // the moon crosses its part of the sky once per Journey
     const { moon: m, fog } = placeOf(j.village), moon = [view.w * (m.x + m.way * clamp(j.cart.x / j.road.length, 0, 1)), m.y, m.radius] as const, [east, up] = sunAt(j);
     this.gpu.draw(sprites, overlay, fires, view, { time: this.time, hurt: this.hurt * 0.8, fog: 0.5 * fog * look.mist[0] ** 1.5, smoke: j.load > 0 ? 0.35 + 0.65 * clamp(j.load / 30, 0, 1) : 0, look, moon, sun: [view.w * east, view.horizon * up, 6.5] });
@@ -586,6 +592,18 @@ export class Scene {
       sign('moon', x, 50, 9, 0.78, 0.82, 0.92, 0.9);
       for (let i = 2; i < 44; i += 5) this.glint(x, i, 1.6, 0.6, 0.66, 0.85, 0.45);
       this.fires.light(this.sx(x), this.sy(groundY(this.road, x) - 46), 46, 0.3, 0.36, 0.55);
+    }
+  }
+
+  /** Streaks between the viewer and the Road. Where each one is depends only on the time, so nothing has to be kept from one frame to the next. */
+  private drawRain(thick: number, look: Look): void {
+    const { w, h } = this.view, count = Math.round((thick * DROPS * w) / DROPS_WIDE), wide = w + h * DROP_LEAN;
+    const light = 0.42 + 0.23 * look.day[0];
+    for (let i = 0; i < count; i++) {
+      const own = scatter(i, 1), near = 0.5 + 0.5 * scatter(i, 2), long = 15 * near; // a near one is longer, faster and brighter
+      const fallen = this.time * (1.5 + 1.5 * near) + own * 7, turn = Math.floor(fallen), y = (fallen - turn) * (h + long) - long;
+      const x = ((scatter(i, turn + 3) * wide - this.camX * near) % wide + wide) % wide - y * DROP_LEAN;
+      dropGlyph(this.overlay, x, y, long, DROP_LEAN, light, light * 1.05, light * 1.12, 0.85 * near);
     }
   }
 

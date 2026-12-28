@@ -64,8 +64,8 @@ testEachVillage('the Road keeps its shape, what lies along it changes', (village
   assert.notDeepEqual(a.things, b.things);
 });
 
-testEachVillage('Fire never drains by itself', (village) => {
-  const j = emptyJourney(village);
+testEachVillage('Fire never drains by itself, except under the Rain', (village) => {
+  const j = emptyJourney(village); // where no Rain is due
   j.cart.camped = true; // so that the Bearer stays in the light
   hold(j, 60);
   assert.equal(j.load + j.bearer.torch, j.village.startLoad + CFG.TORCH_MAX);

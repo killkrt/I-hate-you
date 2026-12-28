@@ -11,10 +11,11 @@ export function testEachVillage(rule: string, check: (village: Village) => void)
   for (const village of Object.values(VILLAGES)) test(`${rule} (${village.name})`, () => check(village));
 }
 
-/** A Journey on an empty Road, to test one rule at a time. */
+/** A Journey on an empty Road and under a dry sky, to test one rule at a time. */
 export function emptyJourney(village: Village, seed = 1, improvements: ImprovementId[] = [], companion?: FollowerKind): Journey {
   const j = createJourney(seed, village, improvements, companion);
   j.things = [];
+  j.rains = [];
   return j;
 }
 

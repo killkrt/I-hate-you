@@ -35,7 +35,9 @@ interface NightCost { fire: number; followers: number; out: boolean }
 
 const CAMPS = 'camps'; // the job that compares Camp sites, beside one job per style
 const CAMPER = 'average'; // the style whose Nights are compared
-const CAUSES: LossCause[] = ['hired', 'built', 'stoked', 'moves', 'struck', 'dark', 'falls', 'stolen'];
+const CAUSES: LossCause[] = ['hired', 'built', 'stoked', 'moves', 'struck', 'dark', 'rain', 'falls', 'stolen'];
+/** The Rain has a column only where it can rain. */
+const causesIn = (village: Order['village']): LossCause[] => CAUSES.filter((cause) => cause !== 'rain' || VILLAGES[village].rains);
 const mean = (v: number[]): number => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0);
 const cell = (v: string | number, width = 9): string => String(typeof v === 'number' ? v.toFixed(1) : v).padStart(width);
 
@@ -98,7 +100,7 @@ function report(name: string, { village, improvements, companion, runs }: Order)
   const row = [
     name.padEnd(14), cell((100 * won.length) / runs), cell(mean(won.map((j) => j.time / 60))), cell(mean(won.map((j) => j.day - 1))),
     cell(mean(won.map(deliveredFire))), cell(mean(ends.map((j) => j.tally.falls))), cell(mean(ends.map((j) => j.gathered))),
-    ...CAUSES.map((c) => cell(mean(ends.map((j) => j.losses[c])))),
+    ...causesIn(village).map((c) => cell(mean(ends.map((j) => j.losses[c])))),
   ].join(' ');
   const where = Object.entries(camps).map(([ground, nights]) => `${ground} ${nights}`).join(', ');
   const survived = lamps.map(({ all, alive }, n) => `Night ${n} ${Math.round((100 * alive) / all)}% of ${all}`).filter(Boolean).join(', ') || 'none';
@@ -167,7 +169,7 @@ if (isMainThread) {
   await Promise.all(Array.from({ length: Math.max(1, Math.min(names.length, availableParallelism() - 2)) }, lane));
   const owned = [...new Set(order.improvements)].map((id) => IMPROVEMENTS[id].name + (id === 'companion' ? ` (${order.companion})` : ''));
   console.log(`${VILLAGES[order.village].name}, ${order.runs} Journeys per style, ${owned.length ? `with ${owned.join(' and ')}` : 'no Improvements'}`);
-  console.log(['style'.padEnd(14), ...['arrive %', 'minutes', 'nights', 'delivered', 'falls', 'gathered', ...CAUSES].map((h) => cell(h))].join(' '));
+  console.log(['style'.padEnd(14), ...['arrive %', 'minutes', 'nights', 'delivered', 'falls', 'gathered', ...causesIn(order.village)].map((h) => cell(h))].join(' '));
   console.log(rows.join('\n'));
 } else {
   applySettings(workerData.order.settings);
