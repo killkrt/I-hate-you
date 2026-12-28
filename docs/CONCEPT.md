@@ -97,7 +97,7 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
   - Shades, Followers, the cost of the Moves and the reach of the light do not change.
   - When it falls is settled as the Journey starts: resuming from a dawn brings back the same Rain.
   - What it took is named among the losses at the end of the Journey.
-- **Shelters** (agreed on 2026-12-28; the rules are built and accepted, with a stand-in for the arch). Under a Shelter it does not rain, on the Cart or on the Bearer. To stay there the player makes Camp and breaks it afterwards: the price is time. Each Road where it rains has three or four, always in the same places and never on High ground, so that a Night is spent either well placed or dry. In Hollowmere they are ruined arches of the viaduct: four, two at the bottom of a Hollow and two on level ground.
+- **Shelters** (agreed on 2026-12-28; built, rules accepted, the look of the arch still to be judged by the author). Under a Shelter it does not rain, on the Cart or on the Bearer. To stay there the player makes Camp and breaks it afterwards: the price is time. Each Road where it rains has three or four, always in the same places and never on High ground, so that a Night is spent either well placed or dry. In Hollowmere they are ruined arches of the viaduct: four, two at the bottom of a Hollow and two on level ground.
 
 ## The Campaign
 
@@ -273,5 +273,5 @@ The six pairs arrive 79% of the time on average, over every kind of Companion.
 4. **Mini-campaign** — built: Ashford, Hollowmere and the first four Improvements. Cairnwick is shown but closed. No Sites, Weather or sound. Played by a person on a PC and on a real phone on 2026-12-27.
 5. **Sound** — built: ambience and effects as described under *Look and sound*, with a sound test page to judge them by ear. No music. Every sound that was in doubt was chosen by the author, by ear, on 2026-12-27. Branch `milestone-sound`.
 6. **Music** — specified in `.scratch/music/spec.md`, chosen by ear on a prototype. Branch `milestone-music`, after step 5.
-7. **Rain** — in progress, specified in `.scratch/rain/spec.md`: Rain and Shelters as described under *The Road*. The Rain is built, with its look and its sound; the Shelters have their rules and a stand-in for the arch; Hollowmere is settled again under it. The arch and the trial by a person are missing. Branch `milestone-rain`.
+7. **Rain** — in progress, specified in `.scratch/rain/spec.md`: Rain and Shelters as described under *The Road*. The Rain is built, with its look and its sound; the Shelters have their rules and their arch; Hollowmere is settled again under it. The trial by a person is missing. Branch `milestone-rain`.
 8. Everything after that is to be planned.

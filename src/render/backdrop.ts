@@ -1,5 +1,6 @@
-import { randomFrom } from '../sim/math.ts';
-import { heightAt, isSheltered, type Road } from '../sim/road.ts';
+import { CFG } from '../sim/config.ts';
+import { clamp, randomFrom } from '../sim/math.ts';
+import { heightAt, type Road } from '../sim/road.ts';
 import type { Village } from '../sim/villages.ts';
 import { sprite, type Sprite } from './art.ts';
 import type { Batch, DrawOptions } from './batch.ts';
@@ -20,6 +21,7 @@ interface Hills { picture: Sprite; plan: HillPlan }
 interface Standing { picture: Sprite; x: number; parallax: number; sink: number; look: DrawOptions }
 
 const STEP = 8; // the ground is bent along the Road in pieces this wide
+const DRIES = 8; // this far from the edge of a Shelter the ground is as wet as in the open
 
 /** Everything that never changes during a Journey: hills, trees, the ground and what grows on it. */
 export class Backdrop {
@@ -77,14 +79,20 @@ export class Backdrop {
     for (const t of this.trees) this.stand(out, v, t, t.parallax === 1 ? groundY(this.road, t.x) + v.camY + v.horizon : v.horizon + v.camY * 0.3);
   }
 
+  /** How far x is from the nearest Shelter's edge: negative under it. */
+  private outside(x: number): number { return Math.min(...this.road.shelters.map((at) => Math.abs(x - at) - CFG.RAIN.SHELTER)); }
+
   drawGround(out: Batch, v: View): void {
-    const g = this.ground, left = v.camX - v.w / 2, open = [0, 0, 1, 1, 0, 0, 0, 0], edge = [0, 0, 1, 0.05, 0, 0, 0, 0], dry = [0, 0, 1, 0, 0, 0, 0, 0];
-    for (let x = Math.floor(left / STEP) * STEP; x < left + v.w; x += STEP) {
-      const y0 = groundY(this.road, x), y1 = groundY(this.road, x + STEP);
-      const along = (((x % g.w) + g.w) % g.w) / g.w, top = v.camY + v.horizon + g.y;
-      const under = [x, x + STEP].filter((end) => isSheltered(this.road, end)).length, look = under === 2 ? dry : under ? edge : open;
-      // a hair wider than it should be, so that no gap shows between the pieces
-      out.quad(x - left, y0 + top, STEP + 0.02, y1 - y0, 0, g.h, g.u + along * g.uw, g.v, (STEP / g.w) * g.uw, g.vh, look);
+    const g = this.ground, left = v.camX - v.w / 2;
+    for (let from = Math.floor(left / STEP) * STEP; from < left + v.w; from += STEP) {
+      const step = Math.abs(this.outside(from + STEP / 2)) < DRIES + STEP ? 1 : STEP; // finer where it turns from wet to dry
+      for (let x = from; x < from + STEP; x += step) {
+        const y0 = groundY(this.road, x), y1 = groundY(this.road, x + step);
+        const along = (((x % g.w) + g.w) % g.w) / g.w, top = v.camY + v.horizon + g.y;
+        const wet = clamp(this.outside(x + step / 2) / DRIES, 0, 1) ** 2.5;
+        // a hair wider than it should be, so that no gap shows between the pieces
+        out.quad(x - left, y0 + top, step + 0.02, y1 - y0, 0, g.h, g.u + along * g.uw, g.v, (step / g.w) * g.uw, g.vh, [0, 0, 1, wet, 0, 0, 0, 0]);
+      }
     }
     for (const p of this.props) this.stand(out, v, p, groundY(this.road, p.x) + v.camY + v.horizon);
   }

@@ -1,3 +1,4 @@
+import atlas from '../src/art/atlas.json' with { type: 'json' };
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { lightRadius } from '../src/sim/cart.ts';
@@ -158,6 +159,11 @@ testEachVillage('Shelters stand only where it rains, three or four of them, and 
     assert.ok(at - SHELTER > 0 && at + SHELTER < length);
     for (let x = at - SHELTER; x <= at + SHELTER; x++) assert.notEqual(groundAt(village.road, x), 'high', `${at}, at ${x}`);
   }
+});
+
+test('the arch is seen to end where the Rain begins to be felt', () => {
+  const [left, , width] = atlas.sprites.archFar.rect, { SHELTER } = CFG.RAIN;
+  for (const edge of [-left, left + width]) assert.ok(Math.abs(edge - SHELTER) < 2.5, `the arch ends at ${edge}, the Shelter at ${SHELTER}: change \`half\` of ARCH in tools/art/land.py too`);
 });
 
 /** The Road of a Village with one Shelter, far enough along to be out of the way of everything else. */

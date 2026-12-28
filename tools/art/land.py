@@ -1,12 +1,13 @@
-"""The strip of ground the Road runs on, the wooded hills behind it, the ruined castle and the broken viaduct.
+"""The strip of ground the Road runs on, the wooded hills behind it, the ruined castle and the broken viaduct,
+one arch of which stands across the Road.
 
 Strips repeat along x: whatever crosses one end is drawn again at the other.
 """
 import math
 
 import numpy as np
-from kit import blob, fbm, join, material, mesh, noise, plank, plank_geometry, rotation, sheet, triangles
-from props import blades, palette, stones
+from kit import blob, fbm, join, material, mesh, noise, plank, plank_geometry, rotation, sheet, sphere, triangles
+from props import blades, cut_ground, palette, stones
 
 GROUND_WIDTH = 480
 GROUND_TILT = math.radians(17)
@@ -239,6 +240,138 @@ def viaduct():
     return {}
 
 
+# ---------------------------------------------------------------- the arch across the Road
+
+# One bay of the viaduct, seen from close by. The Road runs through it lengthwise, between a far side
+# that is whole and a near one that has mostly fallen, so that what happens under it is seen.
+ARCH = {'half': 32.0, 'thick': 7.5, 'deck': 96.0, 'side': 17.0}  # half: as far as RAIN.SHELTER; deck: ROOF, in scene.ts
+COURSE, STONE = 1.9, 2.7  # how tall and how long its stones are
+
+
+def arch_opening(x, z, wider=0.0):
+    radius = ARCH['half'] - ARCH['thick'] + wider
+    spring = ARCH['deck'] - 5 - (ARCH['half'] - ARCH['thick'])
+    return abs(x) < radius and z < spring + math.sqrt(radius ** 2 - x ** 2)
+
+
+def arch_stone(centre, size, rng):
+    """A hewn stone with worn corners; size is its whole length, depth and height."""
+    q, f = sphere(2)
+    q = np.sign(q) * np.abs(q) ** 0.5 * np.asarray(size) / 2 * rng.uniform(0.94, 1.04, 3)
+    q = q + (noise(q * 0.9 + rng.uniform(0, 99, 3), 3)[:, None] - 0.5) * 0.55
+    return q + np.asarray(centre), f, q + rng.uniform(0, 80, 3)
+
+
+def arch_wall(standing, face, back, bottom, m, rng, out):
+    """Courses of stone wherever `standing(x, z)`; `face(x, z)` is how near its front is, `back` where it ends."""
+    half, thick, deck = ARCH['half'], ARCH['thick'], ARCH['deck']
+    spring = deck - 5 - (half - thick)
+    for row, z in enumerate(np.arange(bottom, deck + 7, COURSE)):
+        for start, end in [(-half, -half + thick), (half - thick, half)] if z < spring else [(-half, half)]:
+            joints = np.arange(start + (1 + row % 2) * STONE / 2, end - STONE * 0.45, STONE) + rng.uniform(-0.3, 0.3)
+            joints = np.r_[start, joints, end]
+            for x, long in zip((joints[1:] + joints[:-1]) / 2, np.diff(joints)):
+                if not standing(x, z):
+                    continue
+                y = face(x, z)
+                ledge = 0.9 if abs(z - deck + 1) < 1 or abs(z - spring) < 1 or z < 5 else 0  # as on the viaduct
+                out.append(arch_stone((x, y - ledge + rng.uniform(-0.25, 0.25), z), (long * 1.06, 2.2, COURSE * 1.08), rng))
+                if z < deck:
+                    out.append(plank_geometry((x, (y + back) / 2 + 0.7, z), (long + 0.05, back - y, COURSE + 0.2), row, None, 0))
+    radius = half - thick
+    for a in np.linspace(0.03, math.pi - 0.03, 33):  # the ring of wedge stones
+        c, s = math.cos(a), math.sin(a)
+        if standing(c * (radius + 3), spring + s * (radius + 3)):
+            x, z = c * (radius + 1.9), spring + s * (radius + 1.9)
+            p, f, r = plank_geometry((0, 0, 0), (4.0, 2.4, 2.25), int(a * 1000), rotation((0, 1, 0), -a), 0.35)
+            out.append((p + (x, face(x, z) - 1.1, z), f, r))
+
+
+def arch_deck(x0, x1, near, far, m, rng, out):
+    """What is left of the way on top, and the grass that grows there."""
+    top, roots = ARCH['deck'], []
+    for x in np.arange(x0, x1, 2.6):
+        for y in np.arange(near(x), far, 2.6):
+            stones([(x + rng.uniform(-0.3, 0.3), y, top + rng.uniform(-0.3, 0.2))], 2, 1.6, m, rng, out)
+            if noise(np.array([[x * 0.16, y * 0.2, 5.5]]), 3)[0] > 0.45:
+                roots.append(np.stack([x + rng.uniform(-1.3, 1.3, 16), y + rng.uniform(-1.3, 1.3, 16), np.full(16, top + 0.3)], 1))
+    if roots:
+        arch_grass(np.concatenate(roots), 2.6, m, rng)
+
+
+def arch_grass(roots, height, m, rng):
+    g = blades(roots, height * rng.uniform(0.5, 1.3, len(roots)), rng.uniform(0.08, 0.17, len(roots)), 0.5, rng)
+    triangles(g, m['weed'], np.repeat(g[:, :1] * 0.12 + rng.uniform(0, 5, (len(g), 1, 3)), 3, 1))
+
+
+def arch_join(out, m):
+    for sides in (3, 4):
+        join([p for p in out if p[1].shape[1] == sides], m['wall'])
+
+
+def arch_foot(x, y, wide, count, m, rng):
+    """Fallen stones and grass where the wall meets the ground."""
+    for k in range(count):
+        s = rng.uniform(0.7, 2.3)
+        blob((x + rng.normal(0, wide * 0.55), y - rng.uniform(1.5, 6), s * 0.3), (s * 1.25, s, s * 0.75), m['wall'], 4, s * 0.16, 1.5 / s, k + int(x) + 90, square=0.42, ridged=True)
+    n = 420
+    arch_grass(np.stack([rng.normal(x, wide * 0.7, n), y - rng.uniform(1, 7, n), np.zeros(n)], 1), 3.4, m, rng)
+
+
+def arch_far():
+    """The far side, whole, and as much of the vault as still hangs from it. It goes down below the ground that hides its feet."""
+    m, rng, out = palette(), np.random.default_rng(31), []
+    side, deck = ARCH['side'], ARCH['deck']
+    ragged = lambda x, z: noise(np.array([[x * 0.13, z * 0.17, 2.3]]), 12)[0]
+
+    def standing(x, z):
+        if z > deck:  # the parapet has lost pieces
+            return z < deck + 16 * (ragged(x * 1.6, 200) - 0.45)
+        return abs(x) < ARCH['half'] and not arch_opening(x, z, 0.3)
+
+    spring = deck - 5 - (ARCH['half'] - ARCH['thick'])
+    vault = lambda x, z: side - 16 * min(1, max(0, (z - spring - 5) / 14)) * (0.35 + 0.9 * ragged(x, z))
+    arch_wall(standing, vault, side + 6, -17, m, rng, out)
+    arch_deck(-ARCH['half'] + 1, ARCH['half'], lambda x: vault(x, deck), side + 6, m, rng, out)
+    arch_join(out, m)
+    return {}
+
+
+def arch_near():
+    """The one pier of the near side that still stands, with the first stones of its arch."""
+    m, rng, out = palette(), np.random.default_rng(47), []
+    half, thick, deck, side = (ARCH[k] for k in ('half', 'thick', 'deck', 'side'))
+    spring = deck - 5 - (half - thick)
+    ragged = lambda v, line: noise(np.array([[v * 0.19, line, 3.7]]), 6)[0]
+
+    def reach(z):
+        return thick + 17 * min(1, max(0, (z - spring) / (deck - spring))) ** 1.3 + 7 * (ragged(z, 10) - 0.5) * (z > spring)
+
+    def standing(x, z):
+        if x < half - reach(z) or z > deck + 10 * (ragged(x, 50) - 0.4):
+            return False
+        return x < half and not arch_opening(x, z, 0.3)
+
+    arch_wall(standing, lambda x, z: -side, -side + 6, -3, m, rng, out)
+    arch_deck(half - reach(deck) + 2, half, lambda x: -side, -side + 9, m, rng, out)
+    arch_join(out, m)
+    arch_foot(half - thick / 2, -side, 7, 9, m, rng)
+    cut_ground()
+    return {}
+
+
+def arch_stump():
+    """What is left of the other pier of the near side. It stands on (0, 0), as the ground there may be higher or lower."""
+    m, rng, out = palette(), np.random.default_rng(53), []
+    middle, side = -ARCH['half'] + ARCH['thick'] / 2, ARCH['side']
+    top = lambda x: 5 + 7 * noise(np.array([[x * 0.3, 1.7, 8.1]]), 5)[0]
+    arch_wall(lambda x, z: x < 0 and z < top(x), lambda x, z: -side, -side + 6, -3, m, rng, out)
+    arch_join([(p - (middle, 0, 0), f, r) for p, f, r in out], m)
+    arch_foot(0, -side, 8, 15, m, rng)
+    cut_ground()
+    return {}
+
+
 def strip(width, bottom, top):
     return (-width / 2, bottom, width / 2, top)
 
@@ -250,4 +383,7 @@ SPRITES = {
     'hillNear': (lambda: hill(560, 22, 50, 14, 1500, 17.0, wave(560, (0.24, 2, 1.2), (0.12, 5, 4.0))), 4.5, {'tilt': HILL_TILT, 'frame': strip(560, -6, 48), 'samples': 5}),
     'castle': (castle, 5, {'tilt': HILL_TILT}),
     'viaduct': (viaduct, 4, {'tilt': HILL_TILT, 'frame': (-170, -50, 170, 50)}),
+    'archFar': (arch_far, 5.5),
+    'archNear': (arch_near, 5.5),
+    'archStump': (arch_stump, 5.5),
 }

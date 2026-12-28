@@ -50,7 +50,8 @@ void main(){
     c.rgb = mix(c.rgb * smoothstep(0., .3, left), vec3(1., .5, .16) * c.a, edge);
     glow = max(glow, edge);
   }
-  if (B.x < 0.) {                                    // not there yet: see-through, in the colour of the Fire
+  if (B.x < -1.) c *= 1. + (B.x + 1.) * smoothstep(.45, .70, local.y); // someone is behind its lower part
+  else if (B.x < 0.) {                               // not there yet: see-through, in the colour of the Fire
     c.rgb = mix(c.rgb, vec3(1., .66, .30) * c.a, .6);
     c *= -B.x;
   }

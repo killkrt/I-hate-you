@@ -33,14 +33,13 @@ const DROPS = 340, SPLASHES = 80; // of a whole Rain, on a view as wide as this:
 const DROPS_WIDE = 400;
 const DROP_LEAN = 0.16, BLOWN = 0.5; // how far a drop drifts for every unit it falls, and how much farther in the strongest gust
 
-const ROOF = 84; // how high a Shelter stands above the Road
+const ROOF = 96; // how high the top of a Shelter stands above the ground at its pier: `deck` of ARCH, in tools/art/land.py
+const PIER = 28; // how far that pier, and the fallen one on the other side, stand from the middle
+const OPENS = 11, OPEN = 0.72; // that pier can be seen through, this much, for whoever is this near to being behind it
 const AURA = 17; // how far from the flame of a sheltered Torch the drops go out
 
-/** A stand-in until the arch is modelled: one bay of the viaduct on the horizon, cut out of its picture. */
-const SHELTER = ((): Sprite => {
-  const v = sprite('viaduct'), [left, top, right, bottom] = [759 / 1360, 24 / 400, 839 / 1360, 160 / 400], w = 2 * CFG.RAIN.SHELTER + 4;
-  return { name: 'shelter', u: v.u + left * v.uw, v: v.v + top * v.vh, uw: (right - left) * v.uw, vh: (bottom - top) * v.vh, x: -w / 2, y: -ROOF, w, h: ROOF + 5, points: {} };
-})();
+/** An arch in pieces, so that whoever is under it is drawn between its far side and its near one. */
+const ARCH = { far: sprite('archFar'), near: sprite('archNear'), stump: sprite('archStump') };
 
 const SHADES: Record<ShadeKind, { frames: Sprite[]; stride: number; tall: number; wide: number }> = {
   prowler: { frames: frames('prowler'), stride: 13, tall: 19, wide: 13 },
@@ -112,6 +111,7 @@ export class Scene {
   private hungry = false; // it has drunk enough to be worth a flash once it is full
   private spared = 0; // 0..1, how much the light shelters the Torch from a Rain that is falling
   private exposed = 1; // 0..1, how much of the Rain reaches the Cart: none under a Shelter
+  private opened = new Map<number, number>(); // where a Shelter stands -> 0..1, how far its near pier can be seen through
   private soaked = 0; // 0..1, how much that Rain is burning the Torch down
   private aura: Point = { x: 0, y: 0 }; // the middle of the shelter, on screen
   private cartFire: Point = { x: 0, y: 0 }; // the heart of the Cart's fire, on screen
@@ -151,6 +151,7 @@ export class Scene {
     this.pebbles = [];
     this.hitTimes.clear();
     this.stances.clear();
+    this.opened.clear();
   }
 
   setTouch(touch: boolean): void {
@@ -259,8 +260,8 @@ export class Scene {
     }
     this.backdrop.drawBehind(sprites, view);
     this.drawVillage(j);
+    this.drawShelters('far');
     this.backdrop.drawGround(sprites, view);
-    this.drawShelters(j);
     this.drawThings(j, dt);
     this.drawCamp(j);
     const hiss = drops ** 3 * this.exposed; // it begins and ends little by little
@@ -270,6 +271,7 @@ export class Scene {
     this.drawBearer(j, dt);
     this.drawThrown(j);
     this.drawEmbers(j);
+    this.drawShelters('near');
     this.backdrop.drawFront(sprites, view);
     this.drawSigns(j, forecast);
     this.drawParticles(look);
@@ -322,6 +324,10 @@ export class Scene {
     const rained = rainsOn(j, b.x) && b.fallen <= 0 && j.outcome === 'travelling', safe = inLight(j, b.x) || Math.abs(b.x - j.cart.x) < CFG.TORCH_REFILL_RANGE;
     this.spared = clamp(this.spared + (rained && safe ? dt : -dt) / 0.35, 0, 1);
     this.soaked = clamp(this.soaked + (rained && !safe ? dt : -dt) / 0.35, 0, 1);
+    for (const { x, side } of this.shelters()) {
+      const pier = x + side * PIER, behind = [b, ...j.shades, ...j.followers, ...j.things.filter((t) => t.kind === 'wanderer')].some((who) => Math.abs(who.x - pier) < OPENS);
+      this.opened.set(x, clamp((this.opened.get(x) ?? 0) + (behind ? dt : -dt) / 0.25, 0, 1));
+    }
     if (drinks && missing > 0.8) this.hungry = true;
     if (this.hungry && missing <= 0.02) {
       this.hungry = false;
@@ -380,8 +386,19 @@ export class Scene {
     }
   }
 
-  private drawShelters(j: Journey): void {
-    for (const x of j.road.shelters) if (this.inView(x, SHELTER.w)) this.place(SHELTER, x, { haze: 0.04, mist: 0.08, block: 0.1, seed: 1 });
+  /** The Shelters in sight: the middle of each, and the side on which its near pier still stands, which changes from one to the next. */
+  private shelters(): { x: number; side: Side }[] {
+    return this.road.shelters.map((x, i) => ({ x, side: (i % 2 ? -1 : 1) as Side })).filter(({ x }) => this.inView(x));
+  }
+
+  /** The far side goes behind the ground, which hides its feet; the near one in front of whoever passes under the arch. */
+  private drawShelters(part: 'far' | 'near'): void {
+    for (const { x, side } of this.shelters()) {
+      const flip = side < 0, level = groundY(this.road, x) - groundY(this.road, x + side * PIER); // the whole arch stands as high as its pier
+      if (part === 'far') { this.place(ARCH.far, x, { flip, haze: 0.05, mist: 0.1, block: 0.1, seed: 1 }, level); continue; }
+      this.place(ARCH.stump, x - side * PIER, { flip });
+      this.place(ARCH.near, x, { flip, shade: 0.8, open: OPEN * ease(this.opened.get(x) ?? 0) }, level);
+    }
   }
 
   private drawThings(j: Journey, dt: number): void {
@@ -654,7 +671,7 @@ export class Scene {
       const [r, g, b] = this.fires.reaching(x, y), glow = (v: number): number => 1 - Math.exp(-v * 0.9); // never brighter than a flame
       return [sky + (1 - sky) * glow(r), sky * 1.05 + (1 - sky) * glow(g), sky * 1.12 + (1 - sky) * glow(b)];
     };
-    const roofs = this.road.shelters.filter((at) => this.inView(at)).map((at) => ({ x: this.sx(at), y: this.sy(groundY(this.road, at)) - ROOF }));
+    const roofs = this.shelters().map(({ x, side }) => ({ x: this.sx(x), y: this.sy(groundY(this.road, x + side * PIER)) - ROOF }));
     const under = (x: number, y: number): { x: number; y: number } | undefined => roofs.find((roof) => Math.abs(x - roof.x) < CFG.RAIN.SHELTER && y > roof.y);
     for (let i = 0; i < Math.round((share * DROPS * wide) / w); i++) {
       const own = scatter(i, 1), near = 0.4 + 0.6 * scatter(i, 2), long = 16 * near; // a near one is longer, wider, faster and brighter
