@@ -13,10 +13,10 @@ import { Backdrop, groundY } from './backdrop.ts';
 import { Batch, type DrawOptions } from './batch.ts';
 import { drawGlyph, dropGlyph, paintGlyphs } from './glyphs.ts';
 import { FireList, Gpu, type View } from './gpu.ts';
-import { dropsOf, lookOf, sunAt, type Look } from './look.ts';
+import { dropsOf, lookOf, sunAt, wetOf, type Look } from './look.ts';
 import { placeOf } from './places.ts';
 
-interface Particle { smoke: boolean; x: number; y: number; vx: number; vy: number; wobble: number; seed: number; life: number; max: number }
+interface Particle { kind: 'spark' | 'smoke' | 'steam'; x: number; y: number; vx: number; vy: number; wobble: number; seed: number; life: number; max: number }
 interface Floating { text: string; x: number; y: number; life: number; colour: [number, number, number] }
 interface Flash { x: number; y: number; radius: number; life: number; max: number; power: number }
 interface Remains { sprite: Sprite; x: number; flip: boolean; life: number; seed: number }
@@ -28,7 +28,7 @@ const VIEW_HEIGHT = 200; // the screen is this many world units tall; a person i
 const MAX_PIXELS = 3.7e6; // more than this costs a lot and shows little
 const NEAR = 2.4; // people stand a little nearer to the viewer than the Cart
 const WHEEL = 8.5;
-const DROPS = 260; // of a whole Rain, on a view as wide as this:
+const DROPS = 340, SPLASHES = 80; // of a whole Rain, on a view as wide as this:
 const DROPS_WIDE = 400;
 const DROP_LEAN = 0.16; // how far a drop drifts for every unit it falls
 
@@ -210,14 +210,20 @@ export class Scene {
     const r = Math.random;
     for (let i = 0; i < count; i++) {
       this.particles.push({
-        smoke: false, x: x + (r() - 0.5) * 5, y: y + (r() - 0.5) * 4, vx: (r() - 0.5) * 22 * power + drift * (0.5 + r()), vy: -(12 + r() * 26) * power,
+        kind: 'spark', x: x + (r() - 0.5) * 5, y: y + (r() - 0.5) * 4, vx: (r() - 0.5) * 22 * power + drift * (0.5 + r()), vy: -(12 + r() * 26) * power,
         wobble: 7, seed: r() * 9, life: 0, max: 0.35 + r() * 0.8 * Math.max(0.6, power),
       });
     }
   }
   private smoke(x: number, y: number): void {
     const r = Math.random;
-    this.particles.push({ smoke: true, x, y, vx: (r() - 0.5) * 3, vy: -(4 + r() * 5), wobble: 3, seed: r() * 9, life: 0, max: 0.8 + r() * 1.2 });
+    this.particles.push({ kind: 'smoke', x, y, vx: (r() - 0.5) * 3, vy: -(4 + r() * 5), wobble: 3, seed: r() * 9, life: 0, max: 0.8 + r() * 1.2 });
+  }
+
+  /** What a drop leaves when it falls into a fire. */
+  private steam(x: number, y: number): void {
+    const r = Math.random;
+    this.particles.push({ kind: 'steam', x, y, vx: (r() - 0.5) * 16, vy: -(16 + r() * 20), wobble: 6, seed: r() * 9, life: 0, max: 0.7 + r() * 0.9 });
   }
 
   // ---------------------------------------------------------------- one frame
@@ -225,7 +231,7 @@ export class Scene {
   draw(j: Journey, forecast: Forecast, dt: number): void {
     this.time += dt;
     this.advance(j, dt);
-    const { sprites, overlay, fires, view } = this, look = lookOf(j);
+    const { sprites, overlay, fires, view } = this, look = lookOf(j), drops = dropsOf(j);
     view.camX = this.camX;
     view.camY = this.camY;
     sprites.clear();
@@ -240,7 +246,7 @@ export class Scene {
     this.backdrop.drawGround(sprites, view);
     this.drawThings(j, dt);
     this.drawCamp(j);
-    this.drawCart(j, dt);
+    this.drawCart(j, drops ** 3, dt); // the few drops of the warning hardly trouble it
     this.drawShades(j, dt);
     this.drawFollowers(j); // in front of the Shades, so that their blows can be seen
     this.drawBearer(j, dt);
@@ -248,11 +254,11 @@ export class Scene {
     this.drawEmbers(j);
     this.backdrop.drawFront(sprites, view);
     this.drawSigns(j, forecast);
-    this.drawParticles();
-    this.drawRain(dropsOf(j), look);
+    this.drawParticles(look);
+    if (drops > 0) this.drawRain(drops, look);
     // the moon crosses its part of the sky once per Journey
     const { moon: m, fog } = placeOf(j.village), moon = [view.w * (m.x + m.way * clamp(j.cart.x / j.road.length, 0, 1)), m.y, m.radius] as const, [east, up] = sunAt(j);
-    this.gpu.draw(sprites, overlay, fires, view, { time: this.time, hurt: this.hurt * 0.8, fog: 0.5 * fog * look.mist[0] ** 1.5, smoke: j.load > 0 ? 0.35 + 0.65 * clamp(j.load / 30, 0, 1) : 0, look, moon, sun: [view.w * east, view.horizon * up, 6.5] });
+    this.gpu.draw(sprites, overlay, fires, view, { time: this.time, hurt: this.hurt * 0.8, fog: 0.5 * fog * look.mist[0] ** 1.5, smoke: j.load > 0 ? (0.35 + 0.65 * clamp(j.load / 30, 0, 1)) * (1 + 0.9 * drops ** 3) : 0, drops, wet: wetOf(j), look, moon, sun: [view.w * east, view.horizon * up, 6.5] });
   }
 
   private sx(x: number): number { return x - this.camX + this.view.w / 2; }
@@ -401,7 +407,8 @@ export class Scene {
     drawGlyph(this.overlay, 'dot', this.sx(x), this.sy(groundY(this.road, x) - raise), size, size * 0.6, r, g, b, alpha, 0);
   }
 
-  private drawCart(j: Journey, dt: number): void {
+  /** `hiss` is how much the Rain troubles its fire, 0..1. */
+  private drawCart(j: Journey, hiss: number, dt: number): void {
     const load = clamp(j.load / CFG.HEAVY_AT, 0, 1), rolling = isTravelling(j) && j.outcome === 'travelling';
     const cart = sprite('cart'), wheel = sprite('wheel'), x = j.cart.x, slope = slopeAt(j.road, x);
     const jolt = rolling ? 0.22 * Math.sin(x * 1.1) * Math.sin(x * 0.37) : 0, near = cart.points.near.y, far = cart.points.far.y;
@@ -417,13 +424,14 @@ export class Scene {
     axle(11.5, near);
     if (j.load <= 0) return;
     const stoked = j.cart.stoke > 0 && rolling ? 1 : 0;
-    const height = (15 + 34 * Math.sqrt(load)) * (1 + 0.06 * wave(this.time * 0.6, 1)) * (1 + 0.3 * stoked), wide = 5 + 8 * Math.sqrt(load) + stoked;
+    const height = (15 + 34 * Math.sqrt(load)) * (1 + 0.06 * wave(this.time * 0.6, 1)) * (1 + 0.3 * stoked) * (1 + 0.1 * hiss * wave(this.time * 1.7, 6)), wide = 5 + 8 * Math.sqrt(load) + stoked;
     this.fires.setFlame(0, fire.x, fire.y + 1.5, height, wide);
     this.cartFire = { x: fire.x, y: fire.y - height * 0.3 };
     const f = (0.75 + 0.75 * load) * (1 + 0.09 * wave(this.time, 0)) * (1 + 0.25 * stoked), radius = lightRadius(j) * LIGHT_SPREAD * (1 + 0.025 * wave(this.time, 5));
     this.fires.setLight(0, fire.x + wave(this.time, 9), fire.y - height * 0.3, radius, 4.1 * f, 1.95 * f, 0.72 * f);
     const y = fire.y - this.view.horizon - this.camY;
     if (chance(7 + 22 * load + 40 * stoked, dt)) this.sparks(x + (Math.random() - 0.5) * wide * 1.4, y - height * 0.35, 1, 0.8 + load * 0.9, -cartSpeed(j) * stoked);
+    if (hiss > 0 && chance((14 + 16 * load) * hiss, dt)) this.steam(x + (Math.random() - 0.5) * wide * 2.6, y - Math.random() * height * 0.3);
     // the edge of the light, where the Torch starts to burn down
     for (const side of [-1, 1]) {
       const edge = x + side * lightRadius(j);
@@ -595,23 +603,39 @@ export class Scene {
     }
   }
 
-  /** Streaks between the viewer and the Road. Where each one is depends only on the time, so nothing has to be kept from one frame to the next. */
+  /**
+   * Streaks between the viewer and the Road, and where they land. Each one catches the light of the flames around it.
+   * Where each one is depends only on the time, so nothing has to be kept from one frame to the next.
+   */
   private drawRain(thick: number, look: Look): void {
-    const { w, h } = this.view, count = Math.round((thick * DROPS * w) / DROPS_WIDE), wide = w + h * DROP_LEAN;
-    const light = 0.42 + 0.23 * look.day[0];
-    for (let i = 0; i < count; i++) {
-      const own = scatter(i, 1), near = 0.5 + 0.5 * scatter(i, 2), long = 15 * near; // a near one is longer, faster and brighter
+    const { overlay, view: { w, h } } = this, share = (thick * w) / DROPS_WIDE, wide = w + h * DROP_LEAN, sky = 0.36 + 0.26 * look.day[0];
+    const lit = (x: number, y: number): [number, number, number] => {
+      const [r, g, b] = this.fires.reaching(x, y), glow = (v: number): number => 1 - Math.exp(-v * 0.9); // never brighter than a flame
+      return [sky + (1 - sky) * glow(r), sky * 1.05 + (1 - sky) * glow(g), sky * 1.12 + (1 - sky) * glow(b)];
+    };
+    for (let i = 0; i < Math.round(share * DROPS); i++) {
+      const own = scatter(i, 1), near = 0.4 + 0.6 * scatter(i, 2), long = 16 * near; // a near one is longer, wider, faster and brighter
       const fallen = this.time * (1.5 + 1.5 * near) + own * 7, turn = Math.floor(fallen), y = (fallen - turn) * (h + long) - long;
       const x = ((scatter(i, turn + 3) * wide - this.camX * near) % wide + wide) % wide - y * DROP_LEAN;
-      dropGlyph(this.overlay, x, y, long, DROP_LEAN, light, light * 1.05, light * 1.12, 0.85 * near);
+      dropGlyph(overlay, x, y, long, DROP_LEAN, 1 + 0.9 * near, ...lit(x, y + long / 2), 0.85 * near);
+    }
+    for (let i = 0; i < Math.round(share * SPLASHES); i++) {
+      const landed = this.time * (2.6 + scatter(i, 5)) + scatter(i, 6) * 7, turn = Math.floor(landed), age = landed - turn;
+      const x = ((scatter(i, turn + 9) * w - this.camX) % w + w) % w, y = this.sy(groundY(this.road, x + this.camX - w / 2)) + 34 * scatter(i, turn + 21) ** 2;
+      const [r, g, b] = lit(x, y), fade = 0.6 * (1 - age);
+      drawGlyph(overlay, 'dot', x, y, 2 + 5 * age, 1 + 0.8 * age, r, g, b, fade, 0.4);
+      drawGlyph(overlay, 'dot', x + 1.5 * age, y - 5 * age * (1.3 - age), 1.1, 1.6, r, g, b, fade, 0.4);
     }
   }
 
-  private drawParticles(): void {
+  private drawParticles(look: Look): void {
     for (const p of this.particles) {
       if (!this.inView(p.x, 10)) continue;
       const x = this.sx(p.x), y = this.sy(p.y), age = p.life / p.max;
-      if (p.smoke) {
+      if (p.kind === 'steam') {
+        const size = 6 + 17 * age, [r, g, b] = this.fires.reaching(x, y), pale = 0.3 + 0.3 * look.day[0], fade = 0.5 * Math.sin(Math.PI * Math.min(1, age * 0.9 + 0.1));
+        drawGlyph(this.overlay, 'puff', x, y, size, size, pale + 0.12 * Math.min(r, 3), pale + 0.12 * Math.min(g, 3), pale + 0.12 * Math.min(b, 3), fade, 0.75);
+      } else if (p.kind === 'smoke') {
         const size = 5 + 9 * age;
         drawGlyph(this.overlay, 'puff', x, y, size, size, 0.012, 0.011, 0.014, 0.5 * Math.sin(Math.PI * Math.min(1, age * 1.1 + 0.08)), 1);
       } else {

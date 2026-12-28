@@ -113,7 +113,7 @@ export const LIGHT = `#version 300 es
 precision highp float;
 uniform sampler2D uColour, uRelief, uHaze, uSoft, uAir;
 uniform vec2 uRes, uView, uCam;
-uniform float uTime, uHorizon, uStars, uHurt, uSmoke, uDay, uClear, uMist;
+uniform float uTime, uHorizon, uStars, uHurt, uSmoke, uDay, uClear, uMist, uDrops, uWet;
 uniform vec4 uMoon, uSun;           // x, y, radius, strength
 uniform vec3 uSunlight;
 uniform int uLights, uFlames;
@@ -206,7 +206,7 @@ vec4 smoke(vec2 p, vec4 F){
   float n = texture(uAir, vec2((p.x - sway) * .011, p.y * .0068 + t * .085)).r * .6 + texture(uAir, vec2((p.x - sway) * .026 + .4, p.y * .017 + t * .16)).b * .4;
   float d = exp(-x * x * 1.4) * smoothstep(.30, .72, n) * smoothstep(0., .12, y) * (1. - smoothstep(.3, 1.15, y));
   vec3 warm = vec3(.30, .105, .042) * exp(-y * 3.4) + uFogColour * .9;
-  return vec4(warm, d * .78 * uSmoke);
+  return vec4(warm, min(d * .78 * uSmoke, .92));
 }
 
 void main(){
@@ -217,6 +217,10 @@ void main(){
 
   vec3 mist = uFogColour * (1. + 1.6 * skyGlow(p) * (1. - .7 * uDay));
   vec3 back = mix(cover > .998 ? vec3(0.) : sky(p), mist, smoothstep(uHorizon * .62, uHorizon, p.y) * .9 * uMist);
+  if (uDrops > 0.) {                                  // far away the Rain is a veil that sways
+    float veil = texture(uAir, vec2((p.x + uCam.x * .3 + p.y * .16) * .031, p.y * .0022 - uTime * .62)).b * .6 + texture(uAir, vec2((p.x + uCam.x * .15 + p.y * .16) * .013 - uTime * .02, p.y * .0016 - uTime * .36)).b * .4;
+    back = mix(back, mist * 1.25, uDrops * .30 * smoothstep(.36, .80, veil));
+  }
   vec3 air = vec3(0.), col = back;
   float seenCart = soft.r, seenTorch = soft.g;
 
@@ -230,6 +234,13 @@ void main(){
     N = normalize(N);
   }
   float wet = haze.b > .02 ? haze.b * smoothstep(.62, .92, texture(uAir, vec2(w.x * .021, w.y * .15)).b) * (.35 + .65 * smoothstep(.35, .75, texture(uAir, w * vec2(.05, .21)).r)) : 0.;
+  float soaked = 0., pool = 0.;
+  if (uWet > 0. && haze.b > .004) {                   // under the Rain the whole Road shines, more where water gathers
+    soaked = uWet * smoothstep(.004, .10, haze.b);
+    pool = smoothstep(.42, .66, texture(uAir, vec2(w.x * .009, w.y * .06)).r * .6 + texture(uAir, vec2(w.x * .03, w.y * .19)).b * .4);
+    float shiver = .75 + .5 * texture(uAir, vec2(w.x * .05, w.y * .42 - uTime * .5)).b;
+    wet = max(wet, soaked * shiver * (.12 + .5 * smoothstep(.05, .5, haze.b)) * (.35 + .9 * pool));
+  }
   for (int i = 0; i < ${MAX_LIGHTS}; i++) {
     if (i >= uLights) break;
     vec2 d = uLight[i].xy - p; float r = uLight[i].z, l = length(d);
@@ -251,6 +262,7 @@ void main(){
     float sunny = .75 * max(dot(N, normalize(vec3((uSun.xy - p) * vec2(.012, .012) - vec2(0., .5), .8))), 0.);
     vec3 c = alb * (uAmbient * open * (.75 + .5 * max(-N.y, 0.)) + MOONLIGHT * uMoon.w * rim * rim * open * .16 + uSunlight * sunColour() * sunny * open + lit * near * (.45 + .55 * open));
     c += shine * wet * near * .34 + MOONLIGHT * uMoon.w * wet * .035;
+    if (soaked > 0.) c = c * (1. - .26 * soaked) + mix(uSkyLow, uSkyTop, .7) * wet * pool * .15; // wet earth is darker, and its pools mirror the sky
     c = mix(c, mist, haze.r);
     c += alb * haze.g * 3.2;
     col = mix(back, c, cover);

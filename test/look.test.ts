@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dropsOf, lookOf, type Look } from '../src/render/look.ts';
+import { dropsOf, lookOf, wetOf, type Look } from '../src/render/look.ts';
 import { placeOf } from '../src/render/places.ts';
 import { CFG } from '../src/sim/config.ts';
 import { random } from '../src/sim/shades.ts';
@@ -71,6 +71,16 @@ test('a few drops fall through the whole warning, all of them only once the Rain
   for (let since = -WARNING + 2; since < 0; since++) assert.ok(drops(since) > 0.05 && drops(since) < 0.5, String(since));
   for (let since = 1; since <= LASTS; since++) assert.equal(drops(since), 1);
   assert.equal(drops(LASTS + 5), 0);
+});
+
+test('the Road is dry without Rain, soaked under it, and dries little by little', () => {
+  const j = emptyJourney(VILLAGES.hollowmere), { WARNING, LASTS } = CFG.RAIN, wet = (since: number): number => wetOf(rained(j, since));
+  assert.equal(wetOf(j), 0);
+  assert.equal(wet(-WARNING - 1), 0);
+  assert.equal(wet(LASTS / 2), 1);
+  assert.ok(wet(LASTS + 10) > 0.5, 'still wet just after');
+  assert.equal(wet(LASTS + 60), 0);
+  for (let since = -WARNING - 1; since < LASTS + 60; since += 1 / 60) assert.ok(Math.abs(wet(since + 1 / 60) - wet(since)) < 0.02, String(since));
 });
 
 testEachVillage('the sky of a Day stays the same when the rules use chance', (village) => {

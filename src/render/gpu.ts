@@ -28,12 +28,23 @@ export class FireList {
     this.seeds[this.flameCount] = seed;
     this.setFlame(this.flameCount++, x, y, height, halfWidth);
   }
+  /** The light that reaches a small thing in the air, such as a drop. Shadows are left out. */
+  reaching(x: number, y: number): [r: number, g: number, b: number] {
+    const { lights, colours } = this, sum: [number, number, number] = [0, 0, 0];
+    for (let i = 0; i < this.lightCount; i++) {
+      const radius = lights[i * 4 + 2], away = Math.hypot(lights[i * 4] - x, lights[i * 4 + 1] - y);
+      if (away >= radius) continue;
+      const f = (1 - away / radius) ** 2;
+      for (let c = 0; c < 3; c++) sum[c] += colours[i * 3 + c] * f;
+    }
+    return sum;
+  }
   setFlame(i: number, x: number, y: number, height: number, halfWidth: number): void { this.flames.set([x, y, height, halfWidth], i * 4); }
 }
 
 /** What part of the world is on screen, in world units. */
 export interface View { w: number; h: number; horizon: number; camX: number; camY: number }
-export interface FrameSettings { time: number; hurt: number; fog: number; smoke: number; look: Look; moon: readonly [x: number, y: number, radius: number]; sun: readonly [x: number, y: number, radius: number] }
+export interface FrameSettings { time: number; hurt: number; fog: number; smoke: number; drops: number; wet: number; look: Look; moon: readonly [x: number, y: number, radius: number]; sun: readonly [x: number, y: number, radius: number] }
 
 interface Program { program: WebGLProgram; u: Record<string, WebGLUniformLocation | null> }
 interface Target { buffer: WebGLFramebuffer; textures: WebGLTexture[]; w: number; h: number }
@@ -227,6 +238,8 @@ export class Gpu {
     gl.uniform1f(u.uMist, look.mist[0]);
     gl.uniform1f(u.uHurt, f.hurt);
     gl.uniform1f(u.uSmoke, f.smoke);
+    gl.uniform1f(u.uDrops, f.drops);
+    gl.uniform1f(u.uWet, f.wet);
     gl.uniform4f(u.uMoon, f.moon[0], f.moon[1], f.moon[2], look.moon[0]);
     gl.uniform1i(u.uLights, fires.lightCount);
     gl.uniform4fv(u.uLight, fires.lights);

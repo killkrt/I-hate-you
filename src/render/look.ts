@@ -64,6 +64,15 @@ export const dropsOf = (j: Journey): number => Math.max(0, ...j.rains.map((from)
   return lerp(FIRST_DROPS, 1, ramp(since, 0, 1)) * ramp(since, LASTS + 2, LASTS);
 }));
 
+const SOAKS = 8, DRIES = 45; // seconds the Road takes to be wet through, and to dry after a Rain
+const DAMP = 0.2; // how wet the first drops leave it
+
+/** How wet the Road is, 0..1. It is only a picture: no rule knows of it. */
+export const wetOf = (j: Journey): number => Math.max(0, ...j.rains.map((from) => {
+  const { WARNING, LASTS } = CFG.RAIN, since = j.time - from;
+  return since < 0 ? DAMP * ramp(since, -WARNING, 0) : lerp(DAMP, 1, ramp(since, 0, SOAKS)) * ramp(since, LASTS + DRIES, LASTS);
+}));
+
 /** Where the sun is, as shares of the view's width and of the sky's height: it rises on the right and sets on the left. */
 export function sunAt(j: Journey): [x: number, y: number] {
   const way = j.phase === 'day' ? j.clock / CFG.DAY : j.clock < CFG.NIGHT / 2 ? 1 : 0;

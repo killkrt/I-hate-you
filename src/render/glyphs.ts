@@ -56,7 +56,6 @@ export function drawGlyph(out: Batch, glyph: Glyph, x: number, y: number, w: num
 }
 
 /** A drop of Rain, drawn as the streak it leaves: `long` tall, leaning back by `lean` for every unit it falls. */
-export function dropGlyph(out: Batch, x: number, y: number, long: number, lean: number, r: number, g: number, b: number, alpha: number): void {
-  const wide = 1.8;
+export function dropGlyph(out: Batch, x: number, y: number, long: number, lean: number, wide: number, r: number, g: number, b: number, alpha: number): void {
   out.quad(x - wide / 2, y, wide, 0, -long * lean, long, NAMES.indexOf('dot') / NAMES.length, 0, 1 / NAMES.length, 1, [r, g, b, alpha, 0.6, 0, 0, 0]);
 }

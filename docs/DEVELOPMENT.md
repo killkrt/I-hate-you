@@ -118,7 +118,7 @@ ok    wind         peak 0.18, holds its level: 0.022 to 0.044
 2. The graphics card draws them without light into three pictures: colour, relief (which way each pixel faces) and air (mist, glow, wetness).
 3. A small picture collects shadows and fog, which are soft anyway.
 4. One shader puts it all together at screen resolution: sky, moon, light, mist, flames and smoke.
-5. Sparks, smoke, numbers and signs go on top.
+5. Sparks, smoke, steam, the drops of the Rain, numbers and signs go on top.
 
 Small screens load the pictures at half size. If the game stays under 48 fps, it lowers its own resolution.
 
@@ -129,7 +129,8 @@ Small screens load the pictures at half size. If the game stays under 48 fps, it
 - Things face right and stand on (0, 0). One Blender unit is one unit of the game.
 - A material with `glow` becomes a separate picture, `nameGlow`, so that the game can light it up or put it out. Its `mid` colour is what is seen when it is out, black for none.
 - The Lamplighter carries its light in `lamplighter0` and `lamplighterWalk`: the glow is the glass of the lantern, and the point `flame` is where its light comes from.
-- What makes each Village's Road look different is in `src/render/places.ts`: the skies a Day can have and the order they come in, dusk and Night, fog, moon, hills, how many of the trees are pines, and the landmark, the one picture on the horizon that no other Village has. A new Village needs an entry there. `src/render/look.ts` only blends these colours through the Day and the Night, closes the sky for a Rain and says how thick its drops fall.
+- What makes each Village's Road look different is in `src/render/places.ts`: the skies a Day can have and the order they come in, dusk and Night, fog, moon, hills, how many of the trees are pines, and the landmark, the one picture on the horizon that no other Village has. A new Village needs an entry there. `src/render/look.ts` only blends these colours through the Day and the Night, closes the sky for a Rain and says how thick its drops fall (`dropsOf`) and how wet the Road is (`wetOf`).
+- No picture is made for the Rain: the drops, where they land and the steam of the Cart's fire are drawn by `src/render/scene.ts`, each in the light of the flames around it (`reaching`, in `src/render/gpu.ts`); the wet Road and the veil of Rain far away are in the `LIGHT` shader. With `dropsOf` and `wetOf` at 0 a frame comes out exactly as if there were no Rain, and it must stay so: Ashford depends on it.
 - `npm test` checks that every Village's Day is bright and has no moon.
 - The lettering is Cinzel for titles and buttons and EB Garamond for everything else, numbers in the scene included. The two files are in `src/ui/fonts/`, each beside its licence (SIL Open Font License), and hold Latin letters only. They are named once, at the top of `src/ui/style.css`.
 - Movements are functions of time in `people.py`, listed with `cycle` (repeats) or `action` (runs once) and a number of frames. The game plays however many frames it finds; when lowering a number, delete the frames left over in `node_modules/.cache/art`.
