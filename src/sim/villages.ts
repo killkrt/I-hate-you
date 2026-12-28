@@ -61,7 +61,7 @@ const hollowmere: Village = {
   nights: [
     { gap: 13, from: 1, to: 3, thief: 0.1, brute: 0.04 },
     { gap: 12, from: 2, to: 5, thief: 0.2, brute: 0.04 },
-    { gap: 11, from: 3, to: 8, thief: 0.22, brute: 0.08 },
+    { gap: 11, from: 3, to: 8, thief: 0.22, brute: 0.065 }, // 0.08 before the Rain, which takes about 4 Fire in a Journey
   ],
   loneShades: [
     { kind: 'brute', night: 1, at: 50 },

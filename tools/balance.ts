@@ -23,6 +23,7 @@ import { createBot, STYLES } from './bot.ts';
 // With Lamplighters, it also counts those with the Caravan at nightfall and says how
 // many of them are alive at dawn. A Night in which the Fire goes out has no dawn: the
 // Lamplighters who were there are counted apart.
+// Where it rains, it also says how often each style arrives with no Rain, with one, two and three.
 // Minutes, nights and delivered describe the Journeys that arrive; the other
 // columns are averages over all of them.
 // Where there are Shelters, it also says what stopping there in a Rain is worth to the
@@ -110,7 +111,11 @@ function report(name: string, { village, improvements, companion, runs }: Order)
   const where = Object.entries(camps).map(([ground, nights]) => `${ground} ${nights}`).join(', ');
   const survived = lamps.map(({ all, alive }, n) => `Night ${n} ${Math.round((100 * alive) / all)}% of ${all}`).filter(Boolean).join(', ') || 'none';
   const lampLine = `\n  Lamplighters alive at dawn: ${survived}${lampsOut ? `; ${lampsOut} were there when the Fire went out` : ''}`;
-  return `${row}\n  Nights by ground: ${where}; lost on day/night: ${JSON.stringify(lostOn)}${lamps.length || lampsOut ? lampLine : ''}`;
+  const byRains = Array.from({ length: CFG.RAIN.MOST + 1 }, (_, n) => ends.filter((j) => j.rains.length === n))
+    .map((some, n) => some.length && `${n || 'none'} ${Math.round((100 * some.filter((j) => j.outcome === 'arrived').length) / some.length)}% of ${some.length}`)
+    .filter(Boolean).join(', ');
+  const rainLine = VILLAGES[village].rains ? `\n  Arrives by number of Rains: ${byRains}` : '';
+  return `${row}\n  Nights by ground: ${where}; lost on day/night: ${JSON.stringify(lostOn)}${lamps.length || lampsOut ? lampLine : ''}${rainLine}`;
 }
 
 /** The Journey as it would be if this Night had found the Caravan at x instead. */

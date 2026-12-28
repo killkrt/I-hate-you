@@ -89,7 +89,7 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 - **Camp sites.** On **High ground** Shades climb slowly and the light reaches far; in a **Hollow** they rush downhill and the light is short. The player sees where night will fall and can Stoke, lighten the Load or Camp early to change it.
 - **Sites.** Special places that offer a reward at a cost in time and Torch — for example ruins with guarded Fire, a bridge where a Camp is exposed on one side only, a shrine that trades Fire for a temporary advantage. No written choices.
 - **Weather.** Wind, rain and fog come and go during a Journey, with a short warning visible in the sky, and change how Fire and light behave. Only the Rain is decided so far.
-- **Rain** (agreed on 2026-12-28; the rules, the look and the sound are built). It falls from Hollowmere on, by Day and by Night, at moments that change on every attempt. The numbers are starting values, to be measured.
+- **Rain** (agreed on 2026-12-28; the rules, the look and the sound are built). It falls from Hollowmere on, by Day and by Night, at moments that change on every attempt. The numbers are those it started with: Hollowmere was adjusted around them (see *What was measured for the first two Villages*).
   - None to three times in a Journey, about 40 seconds each.
   - About 20 seconds of warning: the sky closes, the wind rises, the Rain comes nearer from the horizon and lightning strikes every 5 seconds. A sign on the screen marks its first 3 seconds. No drop falls until the Rain takes Fire, so that the player knows when it begins. It can be read with the sound off.
   - The Cart loses about 3 Fire in a whole Rain, never the last one.
@@ -199,38 +199,51 @@ Hollowmere's three deep Hollows lie where Night finds a player who does not plan
 
 **These numbers turned out to be too kind.** On 2026-12-27 the average scripted player was found to walk back and forth in front of a barricade or a Wanderer without acting. Once that was corrected, it arrived 99% of the time in Ashford (81% without spending) and 82% in Hollowmere. Both Villages were made harder to get back to the targets: Ashford starts with 19 Fire instead of 20 and has larger waves on the second and third Night; Hollowmere has larger waves with a few more Brutes on the third.
 
-Measured on 2026-12-27 with 400 Journeys per scripted player, without Improvements:
+**Then the Rain came to Hollowmere** and brought the average player from 56% to 47% there. It takes about 4 or 5 Fire in a Journey. The Brutes of the third Night went from 8% of the Shades to 6.5% to make up for it (2026-12-28). Starting with 4 Fire more brought back the same arrivals, but a heavier Cart is slower and finds Night elsewhere: stopping under a Shelter was then worth almost nothing.
+
+Measured with 400 Journeys per scripted player, without Improvements: Ashford on 2026-12-27, Hollowmere on 2026-12-28 with Rain and Shelters.
 
 | Player | Ashford: arrives | delivers | Hollowmere: arrives | delivers |
 |---|---|---|---|---|
-| Skilled: picks the Camp site | 99% | 17 Fire | 97% | 15 Fire |
-| Average: camps wherever night falls | 96% | 15 Fire | 56% | 8 Fire |
-| Fights well but never spends | 53% | 15 Fire | 9% | 8 Fire |
+| Skilled: picks the Camp site | 99% | 17 Fire | 97% | 13 Fire |
+| Average: camps wherever night falls | 96% | 15 Fire | 56% | 7 Fire |
+| Fights well but never spends | 53% | 15 Fire | 5% | 12 Fire |
 
-A Journey that arrives lasts about 10 minutes and three Nights. In Hollowmere the same third Night, with the same Caravan, puts the Fire out 15 times in 100 on High ground and 55 in a Hollow, where it also costs three Followers instead of less than one.
+A Journey that arrives lasts about 10 minutes and three Nights. In Hollowmere the same third Night, with the same Caravan, puts the Fire out 18 times in 100 on High ground and 57 in a Hollow, where it also costs three Followers instead of less than one.
+
+How much luck decides, for the average player in Hollowmere without Improvements, over 1600 Journeys:
+
+| Rains in the Journey | None | One | Two | Three |
+|---|---|---|---|---|
+| Arrives | 62% | 61% | 54% | 54% |
+| Delivers | 9 Fire | 8 Fire | 7 Fire | 6 Fire |
+
+The skilled player arrives 95 to 98% of the time whatever the number, over 400 Journeys.
 
 ### Improvements and prices
 
-The average player in Hollowmere, 400 Journeys each. Where there is a Companion, the first number is with a Slinger and the second with a Guard.
+The average player in Hollowmere under the Rain, 400 Journeys each, measured on 2026-12-28. Where there is a Companion, the first number is with a Slinger and the second with a Guard.
 
 | Improvements | Price | Arrives | Delivers |
 |---|---|---|---|
-| None | | 56% | 8 |
-| Larger Torch | 4 | 63% | 7 |
-| Sturdier barricades | 6 | 74% | 11 |
-| Lamplighters | 6 | 75% | 2 |
-| Companion | 10 | 92% / 65% | 17 / 11 |
-| Barricades + Torch | 10 | 77% | 10 |
-| Torch + Lamplighters | 10 | 82% | 2 |
-| Barricades + Lamplighters | 12 | 83% | 3 |
-| Torch + Companion | 14 | 90% / 67% | 16 / 9 |
-| Barricades + Companion | 16 | 95% / 81% | 21 / 14 |
-| Lamplighters + Companion | 16 | 93% / 82% | 8 / 3 |
+| None | | 56% | 7 |
+| Larger Torch | 4 | 63% | 5 |
+| Sturdier barricades | 6 | 72% | 10 |
+| Lamplighters | 6 | 69% | 2 |
+| Companion | 10 | 93% / 65% | 15 / 9 |
+| Barricades + Torch | 10 | 72% | 9 |
+| Torch + Lamplighters | 10 | 78% | 2 |
+| Barricades + Lamplighters | 12 | 73% | 2 |
+| Torch + Companion | 14 | 94% / 69% | 14 / 8 |
+| Barricades + Companion | 16 | 94% / 79% | 19 / 12 |
+| Lamplighters + Companion | 16 | 93% / 74% | 6 / 3 |
 
-- **Prices.** The average player delivers 15 Fire from Ashford, half of the times 15 or more: enough for two Improvements, but not for the two strongest pairs, which cost 16.
-- **The Companion is the strongest Improvement** when it is a Slinger: alone it arrives more often, and with more Fire, than any pair without it. A higher price makes up for this only in part. It was chosen over making the Companion weaker (2026-12-27), so the target "no pair is clearly the best" is not fully met.
-- **Lamplighters save Journeys, not Fire.** They take the place of a third of the fighters, so the Bearer fights more. A Lamplighter as the Companion arrives 85% of the time and delivers 4 Fire.
-- **A Lamplighter survives.** Of those with the Caravan at nightfall, 99% are alive at dawn on the first Night, 98% on the second and 89% on the third; in Ashford almost all of them. Nights in which the Fire goes out are left out of this count.
+The six pairs arrive 79% of the time on average, over every kind of Companion.
+
+- **Prices.** The average player delivers 15 Fire from Ashford, half of the times 15 or more: enough for two Improvements, but not for the two pairs that cost 16. The Rain did not change the prices.
+- **The Companion is the strongest Improvement** when it is a Slinger: alone it arrives more often, and with more Fire, than any pair without it. The Rain hardly changes how often it arrives, but takes a third of what it delivers when it falls three times. A higher price makes up for this only in part. It was chosen over making the Companion weaker (2026-12-27), so the target "no pair is clearly the best" is not fully met.
+- **Lamplighters save Journeys, not Fire.** They take the place of a third of the fighters, so the Bearer fights more. A Lamplighter as the Companion arrives 81% of the time and delivers 3 Fire. So little Fire is left with them that the Rain weighs more: with Lamplighters alone the average player arrives 84% of the time when it never rains and 55% with three Rains.
+- **A Lamplighter survives.** Of those with the Caravan at nightfall, 98% are alive at dawn on the first Night, 98% on the second and 87% on the third; in Ashford almost all of them. Nights in which the Fire goes out are left out of this count.
 
 ## Open risks
 
@@ -239,8 +252,8 @@ The average player in Hollowmere, 400 Journeys each. Where there is a Companion,
 - **The balance rests on scripted players.** They never miss and never panic, and a mistake in one of them had made both Villages too easy. Only people playing can say whether the new numbers are fair.
 - **Size.** Seven hand-shaped Roads, about eight kinds of Followers, eight to ten kinds of Shades, Weather, Sites, modelled art and shaders on two platforms is a lot for a personal project. Build in layers and expect to cut.
 - **Random Weather on a learnable Road.** Weather that changes without the player's doing can undo a plan; the warning must be early and readable.
-- **Shelters are worth a stop only when it is well chosen.** Measured on 2026-12-28 over 400 Journeys to Hollowmere: the skilled scripted player gains 0.6 Fire on average by stopping when the wait does not spoil the next Night, and nothing from the same stops with a Rain that takes nothing. It happens in a quarter of the Journeys and gains about 2.6 Fire in those. Stopping in every Rain gained nothing, in a first try with other places. Whether a person sees when it pays is to be watched in play.
-- **Rain makes Hollowmere harder.** In the same trial, with 3 Fire lost in a Rain, the average player arrived 52% of the time instead of 59%. The starting Fire or the waves are to be adjusted, to bring it back to about the 56% measured before the Rain.
+- **Shelters are worth a stop only when it is well chosen, and not by much.** Measured on 2026-12-28 with Hollowmere settled: over 400 Journeys the skilled scripted player gains 0.8 Fire on average by stopping when the wait does not spoil the next Night, and nothing from the same stops with a Rain that takes nothing. It stops in a quarter of the Journeys and gains about 3 Fire in those. The places of the Shelters were chosen on those same Journeys; on others, with almost the same waves, the gain is about 0.4. With 5 Fire lost in a Rain instead of 3 it would be about 0.8. Whether a person sees when it pays is to be watched in play.
+- **Rain can weigh on who is already short of Fire.** Without Improvements it moves the arrivals of the average player by about 8 points, from none to three Rains; with Lamplighters by about 30.
 - **Shaders on phones.** Full-resolution lighting must stay cheap enough for mobile browsers.
 - **Two sources of sound.** Recordings sit beside a wind made by code (decided on 2026-12-27, after blows and then fires made by code sounded false). They may not seem to belong to one place, and only the author's ear can judge that.
 
@@ -260,5 +273,5 @@ The average player in Hollowmere, 400 Journeys each. Where there is a Companion,
 4. **Mini-campaign** — built: Ashford, Hollowmere and the first four Improvements. Cairnwick is shown but closed. No Sites, Weather or sound. Played by a person on a PC and on a real phone on 2026-12-27.
 5. **Sound** — built: ambience and effects as described under *Look and sound*, with a sound test page to judge them by ear. No music. Every sound that was in doubt was chosen by the author, by ear, on 2026-12-27. Branch `milestone-sound`.
 6. **Music** — specified in `.scratch/music/spec.md`, chosen by ear on a prototype. Branch `milestone-music`, after step 5.
-7. **Rain** — in progress, specified in `.scratch/rain/spec.md`: Rain and Shelters as described under *The Road*. The Rain is built, with its look and its sound; the Shelters have their rules and a stand-in for the arch; the balance is not done. Branch `milestone-rain`.
+7. **Rain** — in progress, specified in `.scratch/rain/spec.md`: Rain and Shelters as described under *The Road*. The Rain is built, with its look and its sound; the Shelters have their rules and a stand-in for the arch; Hollowmere is settled again under it. The arch and the trial by a person are missing. Branch `milestone-rain`.
 8. Everything after that is to be planned.
