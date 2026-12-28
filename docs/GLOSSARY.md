@@ -132,6 +132,10 @@ The large, slow, hard-hitting kind of Shade.
 **Lurker**:
 The kind of Shade that waits hidden along the Road by Day and ambushes the Cart.
 
+**Hurler**:
+The kind of Shade that stays in the dark and hurls stones at whatever stands first between it and the Cart: a barricade, a Follower or the Bearer.
+_Avoid_: Thrower, archer, sniper
+
 ### The Road
 
 **Site**:

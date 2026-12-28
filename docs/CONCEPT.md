@@ -66,7 +66,7 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 - **Three Moves, all paid from the Torch:**
   - **Strike** — cheapest; a close blow against the nearest Shades.
   - **Burst** — mid cost; burns every Shade around the Bearer.
-  - **Throw** — hurls fire at a distant Shade. A Thief running with loot is targeted first; with nothing to hit, no Fire is spent.
+  - **Throw** — hurls fire at a distant Shade. A Thief running with loot is targeted first, then a Hurler within range, then the nearest Shade (the Hurler was added on 2026-12-28, not built yet); with nothing to hit, no Fire is spent.
 - A Move the Torch cannot pay for is refused: the Bearer never Falls by using a Move.
 
 ## The Caravan
@@ -80,8 +80,9 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 ## The Dark
 
 - **Shades** come for the Fire. What they are is never explained.
-- Kinds so far: **Prowler** (walks in and steals), **Thief** (grabs Fire and flees — it can be caught), **Brute** (large, slow, hard-hitting), **Lurker** (hides along the Road by Day).
+- Kinds so far: **Prowler** (walks in and steals), **Thief** (grabs Fire and flees — it can be caught), **Brute** (large, slow, hard-hitting), **Lurker** (hides along the Road by Day), and from Cairnwick on **Hurler** (stays in the dark and hurls stones; not built yet).
 - Ashford has Prowlers, Thieves, Lurkers and a single Brute, on the third Night. From Hollowmere on, Brutes are a regular part of the Night. Each later Village introduces one new kind.
+- **Hurler** (agreed on 2026-12-28, not built yet). It stops beyond the reach of the Slingers and hurls stones at whatever stands first between it and the Cart: a barricade, a Follower or the Bearer. Its arm goes back before each stone, and the stone flies slowly to the place it was aimed at: the Bearer avoids it by moving, or by standing behind a barricade. With nothing left to hit it walks in and steals. The answers are a Throw, or leaving the light to reach it.
 
 ## The Road
 
@@ -97,13 +98,15 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
   - Shades, Followers, the cost of the Moves and the reach of the light do not change.
   - When it falls is settled as the Journey starts: resuming from a dawn brings back the same Rain.
   - What it took is named among the losses at the end of the Journey.
-- **Shelters** (agreed on 2026-12-28; built and accepted). Under a Shelter it does not rain, on the Cart or on the Bearer. To stay there the player makes Camp and breaks it afterwards: the price is time. Each Road where it rains has three or four, always in the same places and never on High ground, so that a Night is spent either well placed or dry. In Hollowmere they are ruined arches of the viaduct: four, two at the bottom of a Hollow and two on level ground.
+- **Shelters** (agreed on 2026-12-28; built and accepted). Under a Shelter it does not rain, on the Cart or on the Bearer. To stay there the player makes Camp and breaks it afterwards: the price is time. Each Road where it rains has three or four, always in the same places and never on High ground, so that a Night is spent either well placed or dry. In Hollowmere they are ruined arches of the viaduct: four, two at the bottom of a Hollow and two on level ground. In Cairnwick they will be overhanging rocks.
 
 ## The Campaign
 
 - Six Villages in a fixed order, then one longer and harder final Journey.
 - The first three Villages are **Ashford**, **Hollowmere** and **Cairnwick**. A Village opens when the one before it is relit.
 - Hollowmere takes as long as Ashford but its Road is harsher: long climbs, deep Hollows and little High ground.
+- Cairnwick (agreed on 2026-12-28, not built yet) lies beyond a long mountain pass, much higher than any Road before it. On a slope the two sides differ: Shades rush down from above and climb slowly from below. Two or three terraces break the climb, and the top of the pass is the only High ground. It takes as long as the others.
+- After Cairnwick the Campaign screen says that the Road beyond is still dark, and names no other Village until one can be reached.
 - Delivered Fire buys **Improvements** in four areas: the Cart, the Bearer, new kinds of Wanderers on the Road, and the Companion. The first four:
 
 | Area | Improvement |
@@ -113,6 +116,7 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 | Wanderers | Lamplighters can be met and hired along the Road |
 | Companion | One Follower of any available kind sets out with the Bearer, chosen before each Journey at no cost |
 
+- Two more are offered once Hollowmere is relit (agreed on 2026-12-28, not built yet), because by then the average player has earned about 22 Fire and the first four cost 26 in all: **Better wheels** (the Cart slows down less uphill) and **Stronger Throw** (a Throw does more damage at the same cost).
 - Improvements are bought for good, on a simple screen between Journeys, and also count when replaying a Village. After Ashford the player can afford about two of the four.
 - Improvements help but are never required: a Village can be relit without them.
 - A relit Village can be replayed. Only the best result counts: replaying pays just the difference when the player does better.
@@ -143,6 +147,7 @@ At the Cart, a press let go halfway between tap and hold does nothing, and walki
   - **The land:** wooded hills in layers of mist, a ruined castle, dead trees, heavy clouds; the moon shows only from dusk to dawn.
   - **Colour of the dark:** muted, almost grey, against the orange of the Fire. Day is clearly daylight, with no moon, and its sky changes from one Day to the next: half are sunny, the others half cloudy or overcast (changed on 2026-12-26: it used to be as dark as the reference). This is only a look; Weather that changes the rules is still to come. Night is dark, as in the reference, and slightly blue.
   - **Hollowmere** has the same land in another air: pale green mist that never quite clears, mostly dead trees, a larger moon, and a broken viaduct across a valley instead of the castle. Everything above about light and dark holds there too, but none of its Days is fully clear and its Night is slightly green instead of blue.
+  - **Cairnwick** (agreed on 2026-12-28, not built yet) is bare stone in cold, clear, bluish air, with hardly a tree and many stars. A great beacon, long gone out, stands on the pass among cairns.
   - **Scale:** the screen is 200 units tall; a person is about 24.
   - **Lettering:** Cinzel, capitals as if cut in stone, for titles and buttons; EB Garamond for texts and numbers (2026-12-26: they replaced a terminal font).
 - Sound is ambience first: wind, steps, and a fire whose crackle tells how much Load is left. Dark, modern electronic music follows what is happening rather than playing as a fixed soundtrack. Decided on 2026-12-27:
@@ -257,10 +262,12 @@ The six pairs arrive 79% of the time on average, over every kind of Companion.
 - **Shaders on phones.** Full-resolution lighting must stay cheap enough for mobile browsers.
 - **Two sources of sound.** Recordings sit beside a wind made by code (decided on 2026-12-27, after blows and then fires made by code sounded false). They may not seem to belong to one place, and only the author's ear can judge that.
 
+- **A stone out of the dark.** The Hurler is the first Shade that strikes from a distance. If its arm going back is not seen at Night on a phone, its blows will seem unfair. It is built and tried before anything else in Cairnwick.
+
 ## Not decided yet
 
 - The kinds of Followers and Shades beyond those listed, and which Village introduces which.
-- The Improvements beyond the first four, and their prices.
+- The Improvements beyond the first six, and the prices of the last two.
 - The names of the Villages after Cairnwick.
 - The exact Sites, and the effects of wind and fog.
 - What makes the final Journey different, beyond being longer and harder.
@@ -274,4 +281,5 @@ The six pairs arrive 79% of the time on average, over every kind of Companion.
 5. **Sound** — built: ambience and effects as described under *Look and sound*, with a sound test page to judge them by ear. No music. Every sound that was in doubt was chosen by the author, by ear, on 2026-12-27. Branch `milestone-sound`.
 6. **Music** — specified in `.scratch/music/spec.md`, chosen by ear on a prototype. Branch `milestone-music`, after step 5.
 7. **Rain** — done, specified in `.scratch/rain/spec.md`: Rain and Shelters as described under *The Road*. The Rain is built, with its look and its sound; the Shelters have their rules and their arch; Hollowmere is settled again under it. Closed by the author on 2026-12-28. Branch `milestone-rain`.
-8. Everything after that is to be planned.
+8. **Cairnwick** — planned on 2026-12-28, specified in `.scratch/cairnwick/spec.md`: the third Village, the Hurler and two more Improvements. Branch `milestone-cairnwick`.
+9. Everything after that is to be planned.
