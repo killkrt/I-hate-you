@@ -135,7 +135,13 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: none; }
 @media (max-height: 420px) { body { font-size: 16px; } #fire, #journey { top: 10px; } #pause, #hud [data-channel], #full { top: 4px; } #phase, #prompt { font-size: 17px; } #torch i { width: 10px; height: 16px; } #message { font-size: 21px; } #load b { font-size: 28px; } #load span { font-size: 19px; } }
 @media (max-height: 800px) { #screen .improvements canvas { aspect-ratio: 2.3; } }
 @media (max-width: 700px) { #screen .improvements { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* A phone held sideways, or any window as low: the Villages, the Companion and all four Improvements stay in sight together */
+/* More than four Improvements: all in one row where there is room for it, or else in even rows */
+@media (min-width: 701px) { #screen .improvements:has(> :nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1100px) {
+  #screen .shop:has(.improvements > :nth-child(5)) { width: min(1240px, 100%); }
+  #screen .improvements:has(> :nth-child(5)) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+/* A phone held sideways, or any window as low: the Villages, the Companion and the Improvements stay in sight together, except six of them on the narrowest phones */
 @media (max-height: 540px) {
   #screen { --gap: clamp(6px, 2vh, 14px); font-size: 16px; padding-top: 8px; padding-bottom: 8px; }
   #screen h1 { font-size: clamp(24px, 7.5vh, 40px); margin-bottom: 4px; }
@@ -149,10 +155,15 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: none; }
   #screen .shop p { display: inline; }
   #screen .purse { font-size: 1.2em; }
   #screen .improvements { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 5px 0 0; }
+  #screen .improvements:has(> :nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #screen .improvements button { min-height: 44px; padding-bottom: 6px; }
   #screen .improvements canvas { aspect-ratio: auto; height: clamp(44px, 14vh, 90px); margin-bottom: 4px; }
   #screen .improvements strong { padding: 0 2px; font-size: clamp(12px, 1.9vw, 15px); }
   #screen .improvements span { margin: 1px 0 4px; padding: 0 4px; font-size: 14px; line-height: 1.1; }
   #screen .improvements em { padding: 2px 10px; font-size: 15px; }
+}
+@media (max-height: 540px) and (min-width: 740px) {
+  #screen .improvements:has(> :nth-child(5)) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  #screen .improvements:has(> :nth-child(5)) canvas { height: clamp(36px, 10vh, 90px); }
 }
 @media (prefers-reduced-motion: reduce) { #torch.burning { animation: none; outline: 1px solid var(--danger); outline-offset: 4px; } }

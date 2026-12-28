@@ -15,6 +15,7 @@ export const CFG = {
   HEAVY_AT: 60, // Load at which the Cart is as slow as it gets
   UP_BASE: 0.8, // climbing: speed x (1 - slope * (UP_BASE + UP_LOAD * load))
   UP_LOAD: 2.0,
+  UP_BETTER: 0.6, // with Better wheels a climb takes this share of the speed it usually takes
   DOWN: 1.2,
   MIN_CLIMB: 0.3,
   STOKE_COST: 2,
@@ -41,7 +42,7 @@ export const CFG = {
 
   STRIKE: { cost: 0.15, damage: 10, cooldown: 0.4, range: 24, targets: 2 },
   BURST: { cost: 1.2, damage: 25, cooldown: 1.2, range: 48 },
-  THROW: { cost: 0.8, damage: 25, cooldown: 0.7, range: 170, speed: 190, splash: 10 },
+  THROW: { cost: 0.8, damage: 25, stronger: 40, cooldown: 0.7, range: 170, speed: 190, splash: 10 }, // stronger: the damage, once bought: enough for a Hurler
 
   // ---- the action button
   REACH: 16,
@@ -100,6 +101,7 @@ export const CFG = {
   LATE_NIGHT_EXTRA: 2, // Shades added per side for each Night past the last one the Village lists
 
   // ---- Improvements, in Delivered Fire. The average player brings about 15 from Ashford, enough
-  // for about two. A Slinger as the Companion is worth far more than the others, so it costs more
-  PRICES: { barricades: 6, torch: 4, lamplighters: 6, companion: 10 },
+  // for about two. A Slinger as the Companion is worth far more than the others, so it costs more.
+  // Those of the last two are provisional: see .scratch/cairnwick/issues/08-balance-and-prices.md
+  PRICES: { barricades: 6, torch: 4, lamplighters: 6, companion: 10, wheels: 6, throw: 6 },
 };

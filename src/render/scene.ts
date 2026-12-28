@@ -3,7 +3,7 @@ import { cartSpeed, isTravelling, lightRadius, type Forecast } from '../sim/cart
 import { CFG } from '../sim/config.ts';
 import { clamp, lerp } from '../sim/math.ts';
 import { canSpend, LOW_TORCH } from '../sim/fire.ts';
-import { barricadeHp, torchSize } from '../sim/improvements.ts';
+import { barricadeHp, throwsStronger, torchSize } from '../sim/improvements.ts';
 import { inLamplight, inLight } from '../sim/light.ts';
 import { rainsOn } from '../sim/rain.ts';
 import { heightAt, isSheltered, slopeAt } from '../sim/road.ts';
@@ -24,6 +24,10 @@ interface Remains { sprite: Sprite; scale?: number; stretch?: number; x: number;
 interface Pebble { from: number; to: number; life: number }
 /** What a photograph shows: the place on the Road in the middle of it, and how much of the Road, in world units. */
 export interface Frame { x: number; wide: number }
+
+/** A Throw in the air, and where it lands. */
+const THROWN = { usual: { tall: 12, wide: 3.2, light: 84, sparks: 1 }, stronger: { tall: 21, wide: 6, light: 120, sparks: 3 } };
+const LANDING = { usual: { sparks: 16, radius: 62, time: 0.35, power: 2.4 }, stronger: { sparks: 34, radius: 100, time: 0.5, power: 3.2 } };
 
 const HOUSES = [[92, 0], [152, 1], [214, 2], [284, 0]] as const; // distance past the end of the Road, kind
 const BEACON = 46;
@@ -234,7 +238,12 @@ export class Scene {
           this.flashes.push({ x: e.x, y: y(e.x) - 16, radius: 130, life: 0.5, max: 0.5, power: 3.2 });
           for (let i = 0; i < 44; i++) this.sparks(e.x, y(e.x) - 10, 1, 0.5, (i / 43 - 0.5) * 190);
           break;
-        case 'throwLands': this.sparks(e.x, y(e.x) - 10, 16, 1); this.flashes.push({ x: e.x, y: y(e.x) - 10, radius: 62, life: 0.35, max: 0.35, power: 2.4 }); break;
+        case 'throwLands': {
+          const { sparks, radius, time, power } = throwsStronger(j) ? LANDING.stronger : LANDING.usual;
+          this.sparks(e.x, y(e.x) - 10, sparks, 1);
+          this.flashes.push({ x: e.x, y: y(e.x) - 10, radius, life: time, max: time, power });
+          break;
+        }
         case 'struck': this.hurt = 1; this.sparks(e.x, y(e.x) - 18, 10, 0.8); break;
         case 'fall': this.hurt = 1; for (let i = 0; i < 12; i++) this.smoke(e.x + (Math.random() - 0.5) * 12, y(e.x) - 12); break;
         case 'rise': this.flashes.push({ x: e.x, y: y(e.x) - 16, radius: 90, life: 0.6, max: 0.6, power: 2 }); this.sparks(e.x, y(e.x) - 10, 14, 1); break;
@@ -680,12 +689,13 @@ export class Scene {
   }
 
   private drawThrown(j: Journey): void {
+    const { tall, wide, light, sparks } = throwsStronger(j) ? THROWN.stronger : THROWN.usual;
     for (const f of j.thrown) {
       const way = Math.abs(f.to - f.from) || 1, k = clamp(Math.abs(f.x - f.from) / way, 0, 1);
       const x = this.sx(f.x), y = this.sy(groundY(this.road, f.x) - 24 + 14 * k - Math.sin(k * Math.PI) * Math.min(26, way * 0.18));
-      this.fires.flame(x, y + 4, 12, 3.2);
-      this.fires.light(x, y, 84, 2.4, 1.05, 0.32);
-      this.sparks(f.x, y - this.view.horizon - this.camY, 1, 0.35);
+      this.fires.flame(x, y + tall / 3, tall, wide);
+      this.fires.light(x, y, light, 2.4, 1.05, 0.32);
+      this.sparks(f.x, y - this.view.horizon - this.camY, sparks, 0.35);
     }
   }
 

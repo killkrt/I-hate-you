@@ -126,6 +126,21 @@ test('the Fire to spend is never below zero, even if the prices have gone up sin
   assert.equal(fireToSpend(c), 0);
 });
 
+test('Better wheels and Stronger Throw are neither shown nor sold until Hollowmere is relit', () => {
+  const names = (c: Campaign) => improvementsOf(c).map((i) => i.name), first = ['Sturdier barricades', 'Larger Torch', 'Lamplighters', 'Companion'];
+  const c = createCampaign();
+  assert.deepEqual(names(c), first);
+  end(c, 'ashford', 'arrived', 100);
+  end(c, 'hollowmere', 'lost', 0);
+  assert.deepEqual(names(c), first);
+  for (const id of ['wheels', 'throw'] as const) assert.equal(buy(c, id), false);
+  assert.deepEqual([c.improvements, fireToSpend(c)], [[], 100]);
+  end(c, 'hollowmere', 'arrived', 0); // relit, however little Fire arrives
+  assert.deepEqual(names(c), [...first, 'Better wheels', 'Stronger Throw']);
+  for (const id of ['wheels', 'throw'] as const) assert.equal(buy(c, id), true);
+  assert.deepEqual(c.improvements, ['wheels', 'throw']);
+});
+
 /** What the screen offers: [kind, chosen]. */
 const companions = (c: Campaign) => companionsOf(c).map((o) => [o.kind, o.chosen]);
 

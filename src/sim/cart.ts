@@ -1,4 +1,5 @@
 import { CFG } from './config.ts';
+import { climbDrag } from './improvements.ts';
 import { clamp } from './math.ts';
 import { cartSpeedAt, prominenceAt } from './road.ts';
 import type { Journey } from './types.ts';
@@ -12,7 +13,7 @@ export function lightRadius(j: Journey): number {
 }
 
 export const cartSpeed = (j: Journey): number =>
-  cartSpeedAt(j.road, j.cart.x, j.load) + (j.cart.stoke > 0 ? CFG.STOKE_BOOST : 0);
+  cartSpeedAt(j.road, j.cart.x, j.load, climbDrag(j)) + (j.cart.stoke > 0 ? CFG.STOKE_BOOST : 0);
 
 export interface Forecast {
   duskX: number | null; // where today's Night will catch the Cart; null if it arrives before
@@ -29,7 +30,7 @@ export function forecast(j: Journey): Forecast {
     clock = 0;
   }
   for (let i = 0; i < 4000 && x < j.road.length; i++) {
-    x += cartSpeedAt(j.road, x, j.load) + (stoke > 0 ? CFG.STOKE_BOOST : 0);
+    x += cartSpeedAt(j.road, x, j.load, climbDrag(j)) + (stoke > 0 ? CFG.STOKE_BOOST : 0);
     stoke--;
     clock++;
     if (clock >= CFG.DAY && x < j.road.length) {

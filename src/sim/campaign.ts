@@ -62,10 +62,14 @@ export function fireToSpend(c: Campaign): number {
   return Math.max(0, earned - spent); // prices may have gone up since something was bought
 }
 
-/** Everything that can be bought, owned or not. */
+/** The Village that has to be relit before an Improvement is offered. The others are on sale from the start. */
+const SOLD_AFTER: Partial<Record<ImprovementId, VillageId>> = { wheels: 'hollowmere', throw: 'hollowmere' };
+
+/** Everything on sale, owned or not. What is not on sale yet is left out, unless it is somehow owned. */
 export function improvementsOf(c: Campaign): Offer[] {
   const fire = fireToSpend(c);
-  return IMPROVEMENT_IDS.map((id) => {
+  const onSale = (id: ImprovementId): boolean => { const after = SOLD_AFTER[id]; return !after || c.best[after] !== undefined || c.improvements.includes(id); };
+  return IMPROVEMENT_IDS.filter(onSale).map((id) => {
     const price = CFG.PRICES[id], owned = c.improvements.includes(id);
     return { id, ...IMPROVEMENTS[id], price, owned, buyable: !owned && price <= fire };
   });

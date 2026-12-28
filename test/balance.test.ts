@@ -19,6 +19,7 @@ test('the balance report plays Ashford unless another Village is chosen', () => 
 test('the balance report plays with the Improvements it is given', () => {
   assert.match(balance('2'), /Ashford, 2 Journeys per style, no Improvements/);
   assert.match(balance('torch', '2', 'hollowmere', 'barricades'), /Hollowmere, 2 Journeys per style, with Larger Torch and Sturdier barricades/);
+  assert.match(balance('wheels', '2', 'cairnwick', 'throw'), /Cairnwick, 2 Journeys per style, with Better wheels and Stronger Throw/);
   const gathered = (...words: string[]): number => Number(/^does nothing(?:\s+\S+){5}\s+(\S+)/m.exec(balance('2', ...words))![1]);
   assert.equal(gathered('torch') - gathered(), 3); // a fuller Torch at the start is all the difference to who does nothing
 });

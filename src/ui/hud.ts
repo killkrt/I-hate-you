@@ -305,7 +305,7 @@ export class Screens {
 
   /** Between Journeys: the Villages, what they hold, where to go next, with whom, and what the Fire can buy. */
   campaign(c: Campaign, refused: boolean, on: CampaignActions, pressed?: ImprovementId | FollowerKind): void {
-    const villages = villagesOf(c), last = villages.at(-1)!;
+    const villages = villagesOf(c), last = villages.at(-1)!, scrolled = this.root.scrollTop;
     const line = last.lit ? `The Road beyond ${last.name} is still dark.` : 'Choose the Village to bring the Fire to.';
     this.show(`<h1>The Campaign</h1>${refused ? '<p class="warning">This browser refuses to save: your progress will not be kept.</p>' : ''}
       <p>${line}</p><div class="villages"></div><div class="companions" role="group" aria-label="Companion"></div><section class="shop"><h2>Spend your Fire</h2><p>${purseLine(c)}</p><div class="improvements"></div></section>`,
@@ -337,6 +337,7 @@ export class Screens {
     // The furthest Village; after a purchase or a choice it stays there, so that a second press does nothing.
     const start = this.root.querySelector<HTMLButtonElement>('[data-pressed]') ?? [...row.querySelectorAll<HTMLButtonElement>('button:enabled')].at(-1);
     start?.focus({ preventScroll: true });
+    if (pressed) this.root.scrollTop = scrolled; // what was pressed stays where it was
   }
 
   title(touch: boolean, begin: () => void, sound: () => void): void {
@@ -378,7 +379,7 @@ function villageLine(v: Destination, before: Destination | undefined): string {
 
 /** What there is to spend, or where it comes from as long as there is none. */
 function purseLine(c: Campaign): string {
-  if (improvementsOf(c).every((o) => o.owned)) return 'Every Improvement is yours.';
+  if (improvementsOf(c).every((o) => o.owned)) return 'Every Improvement on sale is yours.';
   if (!villagesOf(c).some((v) => v.lit)) return 'The Fire you bring to a Village buys Improvements here, yours for good.';
   return `<b class="purse">${fireToSpend(c)}</b> Fire to spend. An Improvement is yours for good.`;
 }

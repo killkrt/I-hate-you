@@ -116,7 +116,7 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 | Wanderers | Lamplighters can be met and hired along the Road |
 | Companion | One Follower of any available kind sets out with the Bearer, chosen before each Journey at no cost |
 
-- Two more are offered once Hollowmere is relit (agreed on 2026-12-28, not built yet), because by then the average player has earned about 22 Fire and the first four cost 26 in all: **Better wheels** (the Cart slows down less uphill) and **Stronger Throw** (a Throw does more damage at the same cost).
+- Two more are offered once Hollowmere is relit (agreed on 2026-12-28; built, with provisional prices of 6 Fire each), because by then the average player has earned about 22 Fire and the first four cost 26 in all: **Better wheels** (the Cart slows down less uphill) and **Stronger Throw** (a Throw does more damage at the same cost).
 - Improvements are bought for good, on a simple screen between Journeys, and also count when replaying a Village. After Ashford the player can afford about two of the four.
 - Improvements help but are never required: a Village can be relit without them.
 - A relit Village can be replayed. Only the best result counts: replaying pays just the difference when the player does better.
