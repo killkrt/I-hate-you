@@ -113,7 +113,7 @@ export const LIGHT = `#version 300 es
 precision highp float;
 uniform sampler2D uColour, uRelief, uHaze, uSoft, uAir;
 uniform vec2 uRes, uView, uCam;
-uniform float uTime, uHorizon, uStars, uHurt, uSmoke, uDay, uClear, uMist, uDrops, uWet;
+uniform float uTime, uHorizon, uStars, uHurt, uSmoke, uDay, uClear, uMist, uDrops, uWet, uGust;
 uniform vec4 uMoon, uSun;           // x, y, radius, strength
 uniform vec3 uSunlight;
 uniform int uLights, uFlames;
@@ -176,9 +176,10 @@ vec3 sky(vec2 p){
 vec4 fire(vec2 p, vec4 F, float seed){
   float H = F.z, W = F.w;
   vec2 s = vec2(p.x - F.x, F.y - p.y);
-  if (s.y < -W * .5 || s.y > H * 1.75 || abs(s.x) > W * 1.5 + H * .3) return vec4(0.);
+  if (s.y < -W * .5 || s.y > H * 1.75 || abs(s.x) > W * 1.5 + H * (.3 + .5 * uGust)) return vec4(0.);
   float y = max(s.y, 0.) / H, t = uTime, k = 1. / (14. + H * .55);
   float sway = (texture(uAir, vec2(seed * .37, s.y * k * .10 - t * .16)).g - .5) * (.16 + .5 * y) * H * .55 * min(1., y * 2.2);
+  sway -= uGust * H * .34 * y * min(1., y * 2.);         // the wind of a Rain lays it down
   vec2 q = vec2(s.x - sway, s.y) * k;
   vec2 bend = vec2(texture(uAir, vec2(q.x * .21 + seed, q.y * .13 - t * .19)).g, texture(uAir, vec2(q.x * .23 - seed, q.y * .15 - t * .23)).g) - .5;
   q += bend * (.35 + 1.1 * y);
@@ -199,9 +200,9 @@ vec4 fire(vec2 p, vec4 F, float seed){
 // The smoke of the Cart, red where the fire still lights it.
 vec4 smoke(vec2 p, vec4 F){
   float up = (F.y - p.y) - F.z * .55, H = F.z;
-  if (up < 0. || up > H * 3.6 || abs(p.x - F.x) > H * 1.6 + F.w) return vec4(0.);
+  if (up < 0. || up > H * 3.6 || abs(p.x - F.x) > H * (1.6 + 2.4 * uGust) + F.w) return vec4(0.);
   float y = up / (H * 3.), t = uTime;
-  float sway = (texture(uAir, vec2(.13, up * .0035 - t * .035)).g - .5) * up * .75 - up * .06;
+  float sway = (texture(uAir, vec2(.13, up * .0035 - t * .035)).g - .5) * up * .75 - up * .06 - uGust * up * .55;
   float x = (p.x - F.x - sway) / (F.w * .75 + up * .26);
   float n = texture(uAir, vec2((p.x - sway) * .011, p.y * .0068 + t * .085)).r * .6 + texture(uAir, vec2((p.x - sway) * .026 + .4, p.y * .017 + t * .16)).b * .4;
   float d = exp(-x * x * 1.4) * smoothstep(.30, .72, n) * smoothstep(0., .12, y) * (1. - smoothstep(.3, 1.15, y));

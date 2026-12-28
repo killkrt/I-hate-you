@@ -4,7 +4,7 @@ import { lightRadius } from '../src/sim/cart.ts';
 import { CFG, DT } from '../src/sim/config.ts';
 import { addFollower } from '../src/sim/followers.ts';
 import { createJourney, step } from '../src/sim/journey.ts';
-import { isRaining } from '../src/sim/rain.ts';
+import { isRaining, justWarned } from '../src/sim/rain.ts';
 import type { Journey } from '../src/sim/types.ts';
 import { VILLAGES, type Village } from '../src/sim/villages.ts';
 import { createBot, STYLES } from '../tools/bot.ts';
@@ -143,4 +143,9 @@ testEachVillage('the warning changes no rule', (village) => {
     return { ...j, rains: [] };
   };
   assert.deepEqual(play([WARNING]), play([]));
+});
+
+test('the sign of a coming Rain is shown only in the first seconds of its warning', () => {
+  const j = { ...emptyJourney(VILLAGES.hollowmere), rains: [100] }, shown = (time: number): boolean => justWarned({ ...j, time }, 3);
+  assert.deepEqual([100 - WARNING - 0.1, 100 - WARNING, 100 - WARNING + 2.9, 100 - WARNING + 3, 100].map(shown), [false, true, true, false, false]);
 });

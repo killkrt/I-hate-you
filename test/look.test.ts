@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dropsOf, lookOf, wetOf, type Look } from '../src/render/look.ts';
+import { dropsOf, lookOf, wetOf, windOf, type Look } from '../src/render/look.ts';
 import { placeOf } from '../src/render/places.ts';
 import { CFG } from '../src/sim/config.ts';
 import { random } from '../src/sim/shades.ts';
@@ -71,6 +71,16 @@ test('a few drops fall through the whole warning, all of them only once the Rain
   for (let since = -WARNING + 2; since < 0; since++) assert.ok(drops(since) > 0.05 && drops(since) < 0.5, String(since));
   for (let since = 1; since <= LASTS; since++) assert.equal(drops(since), 1);
   assert.equal(drops(LASTS + 5), 0);
+});
+
+test('the wind rises at once in the warning, never jumps, and is gone after the Rain', () => {
+  const j = emptyJourney(VILLAGES.hollowmere), { WARNING, LASTS } = CFG.RAIN, wind = (since: number): number => windOf(rained(j, since));
+  assert.equal(windOf(j), 0);
+  assert.equal(wind(-WARNING - 1), 0);
+  for (let since = -WARNING + 4; since <= 0; since++) assert.equal(wind(since), 1);
+  assert.ok(wind(LASTS / 2) > 0 && wind(LASTS / 2) < 1);
+  assert.equal(wind(LASTS + 10), 0);
+  for (let since = -WARNING - 1; since < LASTS + 10; since += 1 / 60) assert.ok(Math.abs(wind(since + 1 / 60) - wind(since)) < 0.02, String(since));
 });
 
 test('the Road is dry without Rain, soaked under it, and dries little by little', () => {

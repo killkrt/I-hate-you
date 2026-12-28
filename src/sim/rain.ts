@@ -20,6 +20,10 @@ export function rainsOf(village: Village, seed: number): number[] {
 
 export const isRaining = (j: Journey): boolean => j.rains.some((from) => j.time >= from && j.time < from + CFG.RAIN.LASTS);
 
+/** Whether the warning of a Rain began less than this many seconds ago. */
+export const justWarned = (j: Journey, seconds: number): boolean =>
+  j.rains.some((from) => { const since = j.time - (from - CFG.RAIN.WARNING); return since >= 0 && since < seconds; });
+
 export function updateRain(j: Journey, dt: number): void {
   if (isRaining(j)) rainOnLoad(j, (CFG.RAIN.LOAD / CFG.RAIN.LASTS) * dt);
 }

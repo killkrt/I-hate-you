@@ -38,6 +38,9 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: none; }
 #hud .slash, #hud [aria-pressed=false] .wave { display: none; }
 #hud [aria-pressed=false] .slash { display: inline; }
 #hud [aria-pressed=false] svg { opacity: .45; }
+#rain { position: absolute; left: 50%; top: calc(25% + 38px); /* below #message */ transform: translateX(-50%); visibility: hidden; opacity: 0; transition: opacity .3s, visibility .3s; }
+#rain.on { visibility: visible; opacity: 1; }
+#hud #rain svg { width: 60px; height: 60px; opacity: 1; }
 #message { position: absolute; left: 50%; top: 25%; transform: translateX(-50%); font-size: 25px; text-align: center; white-space: nowrap; opacity: 0; transition: opacity .4s; }
 #message.on { opacity: 1; }
 #prompt { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); padding: 6px 12px; background: rgb(9 9 10 / .74); border-radius: 4px; font-size: 20px; white-space: nowrap; overflow: hidden; }

@@ -40,28 +40,36 @@ function skyOf(j: Journey): Look {
   return mix(dusk, night, 0.75 + 0.25 * ramp(j.clock, 0, 4));
 }
 
-const OPENS = 12; // seconds the sky takes to open again after a Rain
+const CLOSES = 7, OPENS = 12; // seconds the sky takes to close when the warning begins, and to open again after a Rain
 
-/** How far the sky has closed for a Rain, 0..1: little by little through the warning, and open again a little after the end. */
+/** How far the sky has closed for a Rain, 0..1: soon after the warning begins, so that it is noticed, and open again a little after the end. */
 const cloudsOf = (j: Journey): number =>
-  Math.max(0, ...j.rains.map((from) => ramp(j.time, from - CFG.RAIN.WARNING, from) * ramp(j.time, from + CFG.RAIN.LASTS + OPENS, from + CFG.RAIN.LASTS)));
+  Math.max(0, ...j.rains.map((from) => ramp(j.time, from - CFG.RAIN.WARNING, from - CFG.RAIN.WARNING + CLOSES) * ramp(j.time, from + CFG.RAIN.LASTS + OPENS, from + CFG.RAIN.LASTS)));
 
 /** The same moment under the clouds of a Rain. A Day stays daylight, only without sun. */
 function underClouds(sky: Look): Look {
   const times = (c: number[], by: number): number[] => c.map((v) => v * by);
   return {
-    top: times(sky.top, 0.7), low: times(sky.low, 0.76), ambient: times(sky.ambient, 0.86), fog: times(sky.fog, 0.8),
+    top: times(sky.top, 0.52), low: times(sky.low, 0.74), ambient: times(sky.ambient, 0.8), fog: times(sky.fog, 0.68),
     sunlight: times(sky.sunlight, 0.08), disc: [0], day: sky.day, clear: [0], mist: [Math.max(sky.mist[0], 0.9)], moon: times(sky.moon, 0.15), stars: [0],
   };
 }
 
-const FIRST_DROPS = 0.3; // how thick the drops of the warning get, against those of the Rain
+const FIRST_DROPS = 0.45; // how thick the drops of the warning get, against those of the Rain
 
 /** How thick the drops fall, 0..1. A few through the warning, then all at once: that is when the Rain begins to take Fire. */
 export const dropsOf = (j: Journey): number => Math.max(0, ...j.rains.map((from) => {
   const { WARNING, LASTS } = CFG.RAIN, since = j.time - from;
-  if (since < 0) return FIRST_DROPS * Math.sqrt(ramp(since, -WARNING, 0)); // enough of them early on: at Night they are all the warning there is
+  if (since < 0) return FIRST_DROPS * ramp(since, -WARNING, -WARNING + 4); // enough of them early on: at Night they are all the warning there is
   return lerp(FIRST_DROPS, 1, ramp(since, 0, 1)) * ramp(since, LASTS + 2, LASTS);
+}));
+
+const RISES = 3, SETTLES = 0.45; // seconds the wind takes to rise in the warning, and what is left of it once the Rain falls
+
+/** How hard the wind of a Rain blows, 0..1: hardest in the warning. It is only a picture: no rule knows of it. */
+export const windOf = (j: Journey): number => Math.max(0, ...j.rains.map((from) => {
+  const { WARNING, LASTS } = CFG.RAIN, since = j.time - from;
+  return ramp(since, -WARNING, -WARNING + RISES) * lerp(1, SETTLES, ramp(since, 0, 4)) * ramp(since, LASTS + 6, LASTS);
 }));
 
 const SOAKS = 8, DRIES = 45; // seconds the Road takes to be wet through, and to dry after a Rain

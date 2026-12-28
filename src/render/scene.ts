@@ -13,7 +13,7 @@ import { Backdrop, groundY } from './backdrop.ts';
 import { Batch, type DrawOptions } from './batch.ts';
 import { drawGlyph, dropGlyph, paintGlyphs } from './glyphs.ts';
 import { FireList, Gpu, type View } from './gpu.ts';
-import { dropsOf, lookOf, sunAt, wetOf, type Look } from './look.ts';
+import { dropsOf, lookOf, sunAt, wetOf, windOf, type Look } from './look.ts';
 import { placeOf } from './places.ts';
 
 interface Particle { kind: 'spark' | 'smoke' | 'steam'; x: number; y: number; vx: number; vy: number; wobble: number; seed: number; life: number; max: number }
@@ -30,7 +30,7 @@ const NEAR = 2.4; // people stand a little nearer to the viewer than the Cart
 const WHEEL = 8.5;
 const DROPS = 340, SPLASHES = 80; // of a whole Rain, on a view as wide as this:
 const DROPS_WIDE = 400;
-const DROP_LEAN = 0.16; // how far a drop drifts for every unit it falls
+const DROP_LEAN = 0.16, BLOWN = 0.5; // how far a drop drifts for every unit it falls, and how much farther in the strongest gust
 
 const SHADES: Record<ShadeKind, { frames: Sprite[]; stride: number; tall: number; wide: number }> = {
   prowler: { frames: frames('prowler'), stride: 13, tall: 19, wide: 13 },
@@ -232,6 +232,7 @@ export class Scene {
     this.time += dt;
     this.advance(j, dt);
     const { sprites, overlay, fires, view } = this, look = lookOf(j), drops = dropsOf(j);
+    const gust = windOf(j) * (0.55 + 0.3 * Math.sin(this.time * 1.9) + 0.15 * Math.sin(this.time * 4.3 + 1)); // it comes and goes
     view.camX = this.camX;
     view.camY = this.camY;
     sprites.clear();
@@ -255,10 +256,10 @@ export class Scene {
     this.backdrop.drawFront(sprites, view);
     this.drawSigns(j, forecast);
     this.drawParticles(look);
-    if (drops > 0) this.drawRain(drops, look);
+    if (drops > 0) this.drawRain(drops, gust, look);
     // the moon crosses its part of the sky once per Journey
     const { moon: m, fog } = placeOf(j.village), moon = [view.w * (m.x + m.way * clamp(j.cart.x / j.road.length, 0, 1)), m.y, m.radius] as const, [east, up] = sunAt(j);
-    this.gpu.draw(sprites, overlay, fires, view, { time: this.time, hurt: this.hurt * 0.8, fog: 0.5 * fog * look.mist[0] ** 1.5, smoke: j.load > 0 ? (0.35 + 0.65 * clamp(j.load / 30, 0, 1)) * (1 + 0.9 * drops ** 3) : 0, drops, wet: wetOf(j), look, moon, sun: [view.w * east, view.horizon * up, 6.5] });
+    this.gpu.draw(sprites, overlay, fires, view, { time: this.time, hurt: this.hurt * 0.8, fog: 0.5 * fog * look.mist[0] ** 1.5, smoke: j.load > 0 ? (0.35 + 0.65 * clamp(j.load / 30, 0, 1)) * (1 + 0.9 * drops ** 3) : 0, drops, wet: wetOf(j), gust, look, moon, sun: [view.w * east, view.horizon * up, 6.5] });
   }
 
   private sx(x: number): number { return x - this.camX + this.view.w / 2; }
@@ -607,17 +608,17 @@ export class Scene {
    * Streaks between the viewer and the Road, and where they land. Each one catches the light of the flames around it.
    * Where each one is depends only on the time, so nothing has to be kept from one frame to the next.
    */
-  private drawRain(thick: number, look: Look): void {
-    const { overlay, view: { w, h } } = this, share = (thick * w) / DROPS_WIDE, wide = w + h * DROP_LEAN, sky = 0.36 + 0.26 * look.day[0];
+  private drawRain(thick: number, gust: number, look: Look): void {
+    const { overlay, view: { w, h } } = this, share = (thick * w) / DROPS_WIDE, wide = w + h * (DROP_LEAN + BLOWN), lean = DROP_LEAN + BLOWN * gust, sky = 0.36 + 0.26 * look.day[0];
     const lit = (x: number, y: number): [number, number, number] => {
       const [r, g, b] = this.fires.reaching(x, y), glow = (v: number): number => 1 - Math.exp(-v * 0.9); // never brighter than a flame
       return [sky + (1 - sky) * glow(r), sky * 1.05 + (1 - sky) * glow(g), sky * 1.12 + (1 - sky) * glow(b)];
     };
-    for (let i = 0; i < Math.round(share * DROPS); i++) {
+    for (let i = 0; i < Math.round((share * DROPS * wide) / w); i++) {
       const own = scatter(i, 1), near = 0.4 + 0.6 * scatter(i, 2), long = 16 * near; // a near one is longer, wider, faster and brighter
       const fallen = this.time * (1.5 + 1.5 * near) + own * 7, turn = Math.floor(fallen), y = (fallen - turn) * (h + long) - long;
-      const x = ((scatter(i, turn + 3) * wide - this.camX * near) % wide + wide) % wide - y * DROP_LEAN;
-      dropGlyph(overlay, x, y, long, DROP_LEAN, 1 + 0.9 * near, ...lit(x, y + long / 2), 0.85 * near);
+      const x = ((scatter(i, turn + 3) * wide - this.camX * near) % wide + wide) % wide - y * lean;
+      dropGlyph(overlay, x, y, long, lean, 1 + 0.9 * near, ...lit(x, y + long / 2), 0.85 * near);
     }
     for (let i = 0; i < Math.round(share * SPLASHES); i++) {
       const landed = this.time * (2.6 + scatter(i, 5)) + scatter(i, 6) * 7, turn = Math.floor(landed), age = landed - turn;
