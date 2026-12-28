@@ -261,5 +261,5 @@ The average player in Hollowmere, 400 Journeys each. Where there is a Companion,
 4. **Mini-campaign** — built: Ashford, Hollowmere and the first four Improvements. Cairnwick is shown but closed. No Sites, Weather or sound. Played by a person on a PC and on a real phone on 2026-12-27.
 5. **Sound** — built: ambience and effects as described under *Look and sound*, with a sound test page to judge them by ear. No music. Every sound that was in doubt was chosen by the author, by ear, on 2026-12-27. Branch `milestone-sound`.
 6. **Music** — specified in `.scratch/music/spec.md`, chosen by ear on a prototype. Branch `milestone-music`, after step 5.
-7. **Rain** — agreed, not built: Rain and Shelters as described under *The Road*. Branch `milestone-rain`.
+7. **Rain** — specified in `.scratch/rain/spec.md`, not built: Rain and Shelters as described under *The Road*. Branch `milestone-rain`.
 8. Everything after that is to be planned.
