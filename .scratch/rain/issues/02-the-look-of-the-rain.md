@@ -1,6 +1,6 @@
 # 02 — The look of the Rain
 
-Status: ready-for-human
+Status: resolved
 Blocked by: 01
 Spec: `.scratch/rain/spec.md`
 
@@ -55,3 +55,7 @@ The Rain as it should look: drops that catch the light of the flames, a wet Road
 
 - The author asked whether the Rain spares the Torch in the light. It does, as the spec says, and the rule stays; but nothing showed it. Now the Torch steams and trembles where the Rain burns it down, and a dome of warm air stands over it where a light spares it.
 - For ticket 04: under a Shelter no drops fall, so neither the steam nor the dome belongs there.
+
+### 2026-12-28 — accepted
+
+The author asked to close the ticket, after trying it on this computer. A real phone is left to ticket 07.
