@@ -383,6 +383,13 @@ def tatters(points, count, length, mat, seed, width=0.5, sweep=-0.5):
     return triangles(s, mat)
 
 
+def claw(hand, size, direction, m):
+    d = unit(direction)
+    for j in (-1, 0, 1):
+        tip = hand + d * size + np.array([0, j * size * 0.35, -abs(j) * size * 0.1])
+        limb([hand, (hand + tip) / 2 + (0, 0, size * 0.18), tip], [size * 0.16, size * 0.12, 0.03], m, 6, 8, 0.1)
+
+
 def shade(kind, phase):
     m, eye = ash(), material('eye', '#000000', '#000000', '#000000', glow='#e8ecff')
     red = material('eyeRed', '#000000', '#000000', '#000000', glow='#ff7a45')
@@ -397,12 +404,6 @@ def shade(kind, phase):
         hock = foot * 0.72 + knee * 0.28 + (-tall * 0.13, 0, tall * 0.07)
         limb([hip, knee, hock, foot, foot + (thick * 1.7, 0, -0.25)], [thick * 1.25, thick, thick * 0.55, thick * 0.6, 0.12], m, 9, 20, 0.6, int(side + 3))
 
-    def claw(hand, size, direction):
-        d = unit(direction)
-        for j in (-1, 0, 1):
-            tip = hand + d * size + np.array([0, j * size * 0.35, -abs(j) * size * 0.1])
-            limb([hand, (hand + tip) / 2 + (0, 0, size * 0.18), tip], [size * 0.16, size * 0.12, 0.03], m, 6, 8, 0.1)
-
     if kind == 'prowler':
         hips, neck = np.array([-3.4, 0, 9.4 + bob]), np.array([3.3, 0, 15.2 + bob])
         limb([hips - (0.6, 0, 1), hips + (0.8, 0, 2.6), (0.4, 0, 14.6 + bob), neck, neck + (1.6, 0, -0.3)], [1.7, 2.2, 3.1, 2.0, 1.2], m, 14, 26, 0.8, 1)
@@ -415,7 +416,7 @@ def shade(kind, phase):
             shoulder = np.array([1.8, side * 2.5, 14.4 + bob])
             hand = np.array([5.6 + 2.0 * a, side * 3.2, 4.4 + 0.8 * k * side])
             limb([shoulder, (3.4 + a, side * 4.0, 9.8), hand], [1.3, 0.75, 0.5], m, 9, 18, 0.6, 7 + side)
-            claw(hand, 2.6, (0.6, 0, -0.8))
+            claw(hand, 2.6, (0.6, 0, -0.8), m)
         tatters([hips, (-1, 0, 13.5), (1.2, 0, 15.5), neck], 90, 7.5, m, 3)
         tatters([(2.5, -3.6, 12), (4.2, -3.8, 8)], 16, 4, m, 4, 0.3)
         eyes = [(head + (1.45, side * 0.62, 0.45), 0.21, eye) for side in (-1, 1)]
@@ -430,7 +431,7 @@ def shade(kind, phase):
             a = s * side
             hand = np.array([4.6 + 3.0 * a, side * 1.9, 0.9 + 1.3 * max(0, k * side)])
             limb([(1.8, side * 1.4, 8.4 + bob), (2.4 + a * 0.7, side * 2.5, 5.0), hand], [0.85, 0.5, 0.36], m, 8, 16, 0.5, 4 + side)
-            claw(hand, 1.8, (1, 0, -0.35))
+            claw(hand, 1.8, (1, 0, -0.35), m)
         tatters([hips, (-1, 0, 8.6), (1.2, 0, 9.4)], 60, 4.6, m, 5, 0.35, -1.1)
         eyes = [(head + (1.2, side * 0.5, 0.3), 0.17, eye) for side in (-1, 1)]
     else:
@@ -445,13 +446,80 @@ def shade(kind, phase):
             a = -s * side
             hand = np.array([5.8 + 2.4 * a, side * 6.6, 4.0 + 0.8 * k * side])
             limb([(1.6, side * 5.2, 22.4 + bob), (2.6, side * 7.2, 17), (3.8 + a, side * 7.4, 11.4), hand], [3.2, 2.7, 2.3, 1.7], m, 14, 26, 0.8, 9 + side)
-            claw(hand, 3.8, (0.5, 0, -0.8))
+            claw(hand, 3.8, (0.5, 0, -0.8), m)
         tatters([hips, (-4.4, 0, 19), (-2.6, 0, 25), (2, 0, 27)], 130, 9.5, m, 7, 0.7)
         tatters([(2, -8.4, 19), (4, -8.6, 9)], 40, 6, m, 8, 0.5)
         eyes = [(head + (1.55, side * 0.8, 0.45), 0.3, red) for side in (-1, 1)]
     for at, r, mat in eyes:
         blob(at, r, mat, 2)
     turn_all(TURN * 1.1)
+    return {}
+
+
+def joint(root, end, upper, lower, pole):
+    """Where a knee or an elbow is, between two bones of these lengths, on the side of `pole`. Returns it and where the end really gets."""
+    root, end = np.asarray(root, float), np.asarray(end, float)
+    way, d = min(np.linalg.norm(end - root), (upper + lower) * 0.998), unit(end - root)
+    along = (upper ** 2 - lower ** 2 + way ** 2) / (2 * way)
+    side = unit(np.asarray(pole, float) - d * np.dot(pole, d))
+    return root + d * along + side * math.sqrt(max(0, upper ** 2 - along ** 2)), root + d * way
+
+
+# The hurl of a Hurler, moment by moment: how high its hips are, how far it leans (radians, forwards),
+# then its near arm: the angle from hanging down, forwards, and how much the elbow bends; then the
+# angle of the far arm, and where the near and the far foot stand.
+AT_REST = (21.1, 0.10, -0.12, 0.36, 0.06, -1.6, 1.8)
+ARM_BACK = (20.0, -0.34, -2.30, -0.30, 1.35, -5.0, 4.6)
+ROUND = -2 * math.pi  # the arm goes over the head, all the way around
+RAISING = [(0, *AT_REST), (0.22, 18.0, 0.36, -0.28, 0.10, 0.25, -3.6, 3.4), (0.8, *ARM_BACK), (1, 19.6, -0.40, -2.42, -0.38, 1.45, -5.0, 4.6)]
+HURLING = [(0, *RAISING[-1][1:]), (0.14, 20.4, -0.05, -3.35, 0.35, 0.9, -4.6, 4.8), (0.30, 19.6, 0.42, -4.75, 0.25, -0.5, -4.0, 5.0),
+           (0.45, 18.8, 0.55, -5.45, -0.10, -0.9, -3.8, 5.0), (0.60, 19.2, 0.45, -5.75, 0.0, -0.7, -3.4, 4.4), (1, *AT_REST[:2], ROUND + AT_REST[2], *AT_REST[3:])]
+
+
+def hurler(phase=None, keys=None, t=0):
+    """Tall and thin, with arms that nearly reach the ground: it walks when it has a phase, or it is at moment t of `keys`."""
+    m, eye = ash(), material('eye', '#000000', '#000000', '#000000', glow='#e8ecff')
+    walks = phase is not None
+    if walks:
+        s, k = math.sin(phase), math.cos(phase)
+        hip, lean, bend = 20.4 + 0.5 * math.cos(phase * 2), 0.16 + 0.03 * math.sin(phase * 2), 0.42
+        swing = {-1: -0.10 + 0.24 * math.sin(phase + 0.5), 1: -0.10 - 0.24 * math.sin(phase + 0.5)}
+        feet = {-1: (-5.6 * s, max(0, -k) * 2.6), 1: (5.6 * s, max(0, k) * 2.6)}
+    else:
+        hip, lean, near, bend, far, near_foot, far_foot = (float(v) for v in pose(t, *keys))
+        swing, feet = {-1: near, 1: far}, {-1: (near_foot, 0), 1: (far_foot, 0)}
+    hips = np.array([-0.6 - 3.0 * lean, 0, hip])
+    c, n = math.cos(lean), math.sin(lean)
+    up = lambda x, y, z: hips + (x * c + z * n, y, z * c - x * n)  # a place on the body, which leans from the hips
+    limb([up(-0.5, 0, -1.2), up(0.2, 0, 1.6), up(-0.5, 0, 6.5), up(-0.9, 0, 11.5), up(0.1, 0, 15.2), up(1.9, 0, 17.6), up(3.3, 0, 19.0)],
+         [1.3, 1.75, 1.35, 2.15, 2.0, 0.85, 0.7], m, 14, 30, 0.7, 1)
+    limb([up(0.1, -3.1, 14.6), up(-0.5, 0, 15.6), up(0.1, 3.1, 14.6)], [0.9, 1.35, 0.9], m, 10, 12, 0.5, 2)
+    head = up(4.3, 0, 19.6)
+    blob(head, (1.75, 1.05, 1.35), m, 4, 0.5, 0.8, 5)
+    limb([head + (0.5, 0, -0.7), head + (1.6, 0, -1.9)], [0.6, 0.2], m, 8, 8, 0.3)
+    hands = {}
+    for side in (-1, 1):
+        x, lift = feet[side]
+        root, foot = hips + (0, side * 1.3, -0.4), np.array([hips[0] + x + 0.9, side * 1.7, 0.6 + lift])
+        knee, foot = joint(root, foot, 10.4, 10.2, (1, 0, 0.1))
+        limb([root, (root + knee) / 2, knee, (knee + foot) / 2 - (0.35, 0, 0), foot, foot + (2.6, 0, -0.3 - 0.25 * lift)], [1.3, 0.95, 0.72, 0.6, 0.48, 0.1], m, 9, 26, 0.5, side + 3)
+        shoulder, a = up(0.1, side * 3.2, 14.6), swing[side]
+        b = a + (bend if side < 0 or walks else 0.30)
+        elbow = shoulder + (15.2 * math.sin(a), side * 0.9, -15.2 * math.cos(a))
+        hand = elbow + (16.2 * math.sin(b), -side * 0.5, -16.2 * math.cos(b))
+        limb([shoulder, (shoulder + elbow) / 2, elbow, (elbow + hand) / 2, hand], [1.15, 0.85, 0.78, 0.66, 0.5], m, 9, 28, 0.5, 7 + side)
+        claw(hand, 3.0, (math.sin(b + 0.25), 0, -math.cos(b + 0.25)), m)
+        tatters([shoulder + (0, 0, -0.6), elbow, elbow * 0.4 + hand * 0.6], 14, 4.2, m, 5 + side, 0.32)
+        hands[side] = hand + 1.7 * np.array([math.sin(b), 0, -math.cos(b)])
+    tatters([hips, up(-1.2, 0, 7), up(-1.0, 0, 13), up(0.6, 0, 16)], 46, 6.5, m, 3, 0.4)
+    for side in (-1, 1):
+        blob(head + (1.25, side * 0.55, 0.35), 0.22, eye, 2)
+    return {'hand': project(turn_all(TURN * 1.1, [hands[-1]])[0])}
+
+
+def stone():
+    """What a Hurler hurls: pale, to be seen in the dark. It stands around (0, 0), so that it can spin."""
+    blob((0, 0, 0), (2.9, 2.5, 2.5), material('pale', '#4a4d52', '#7f838a', '#b4b8bd', scale=0.7, bump=0.8, bump_scale=2.5), 4, 0.35, 0.5, 4, square=0.35)
     return {}
 
 
@@ -487,4 +555,8 @@ SPRITES = {
     'lamplighter0': (lambda: lamplighter(), 7),
     **cycle('lamplighterWalk', 32, lambda a: lamplighter(a), 7),
     **{k: v for kind in ('prowler', 'thief', 'brute') for k, v in cycle(kind, 24, lambda a, kind=kind: shade(kind, a), 6.5).items()},
+    **cycle('hurler', 20, hurler, 6),
+    **action('hurlerRaise', 9, lambda t: hurler(keys=RAISING, t=t), 6),
+    **action('hurlerThrow', 10, lambda t: hurler(keys=HURLING, t=t), 6),
+    'stone0': (stone, 8),
 }

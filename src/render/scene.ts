@@ -1,29 +1,35 @@
 import { throwTarget } from '../sim/bearer.ts';
 import { cartSpeed, isTravelling, lightRadius, type Forecast } from '../sim/cart.ts';
 import { CFG } from '../sim/config.ts';
-import { clamp } from '../sim/math.ts';
+import { clamp, lerp } from '../sim/math.ts';
 import { canSpend, LOW_TORCH } from '../sim/fire.ts';
-import { barricadeHp, torchSize } from '../sim/improvements.ts';
+import { barricadeHp, throwsStronger, torchSize } from '../sim/improvements.ts';
 import { inLamplight, inLight } from '../sim/light.ts';
 import { rainsOn } from '../sim/rain.ts';
 import { heightAt, isSheltered, slopeAt } from '../sim/road.ts';
-import type { Follower, FollowerKind, GameEvent, Journey, ShadeKind, Side } from '../sim/types.ts';
+import type { Follower, FollowerKind, GameEvent, Journey, Shade, ShadeKind, Side, Stone } from '../sim/types.ts';
 import type { Listener } from '../sound/score.ts';
 import { frames, glowOf, sprite, type Pictures, type Point, type Sprite } from './art.ts';
-import { Backdrop, groundY } from './backdrop.ts';
+import { Backdrop, groundY, lieOn } from './backdrop.ts';
 import { Batch, type DrawOptions } from './batch.ts';
 import { drawGlyph, dropGlyph, paintGlyphs } from './glyphs.ts';
 import { FireList, Gpu, type View } from './gpu.ts';
 import { boltOf, dropsOf, farOf, lookOf, sunAt, wetOf, windOf, type Look } from './look.ts';
-import { placeOf } from './places.ts';
+import { placeOf, type ShelterPlan } from './places.ts';
 
 interface Particle { kind: 'spark' | 'smoke' | 'steam'; x: number; y: number; vx: number; vy: number; wobble: number; seed: number; life: number; max: number; size?: number }
 interface Floating { text: string; x: number; y: number; life: number; colour: [number, number, number] }
 interface Flash { x: number; y: number; radius: number; life: number; max: number; power: number }
 interface Remains { sprite: Sprite; x: number; flip: boolean; life: number; seed: number }
 interface Pebble { from: number; to: number; life: number }
+/** A piece of a stone that broke on the ground; `up` is how high it is. */
+interface Shard { x: number; up: number; vx: number; vy: number; size: number; life: number }
 /** What a photograph shows: the place on the Road in the middle of it, and how much of the Road, in world units. */
 export interface Frame { x: number; wide: number }
+
+/** A Throw in the air, and where it lands. */
+const THROWN = { usual: { tall: 12, wide: 3.2, light: 84, sparks: 1 }, stronger: { tall: 21, wide: 6, light: 120, sparks: 3 } };
+const LANDING = { usual: { sparks: 16, radius: 62, time: 0.35, power: 2.4 }, stronger: { sparks: 34, radius: 100, time: 0.5, power: 3.2 } };
 
 const HOUSES = [[92, 0], [152, 1], [214, 2], [284, 0]] as const; // distance past the end of the Road, kind
 const BEACON = 46;
@@ -36,20 +42,26 @@ const DROPS = 340, SPLASHES = 80; // of a whole Rain, on a view as wide as this:
 const DROPS_WIDE = 400;
 const DROP_LEAN = 0.16, BLOWN = 0.5; // how far a drop drifts for every unit it falls, and how much farther in the strongest gust
 
-const ROOF = 96; // how high the top of a Shelter stands above the ground at its pier: `deck` of ARCH, in tools/art/land.py
-const PIER = 28; // how far that pier, and the fallen one on the other side, stand from the middle
-const OPENS = 11, OPEN = 0.72; // that pier can be seen through, this much, for whoever is this near to being behind it
+const OPENS = 11, OPEN = 0.72; // the near pier of a Shelter can be seen through, this much, for whoever is this near to being behind it
 const AURA = 17; // how far from the flame of a sheltered Torch the drops go out
 
-/** An arch in pieces, so that whoever is under it is drawn between its far side and its near one. */
-const ARCH = { far: sprite('archFar'), near: sprite('archNear'), stump: sprite('archStump') };
+/** A Shelter in sight: its middle, the side on which its near pier stands, and the height of the ground its top is measured from. */
+interface Roof { x: number; side: Side; floor: number }
 
 const SHADES: Record<ShadeKind, { frames: Sprite[]; stride: number; tall: number; wide: number }> = {
   prowler: { frames: frames('prowler'), stride: 13, tall: 19, wide: 13 },
   lurker: { frames: frames('prowler'), stride: 13, tall: 19, wide: 13 },
   thief: { frames: frames('thief'), stride: 15, tall: 13, wide: 14 },
   brute: { frames: frames('brute'), stride: 13, tall: 34, wide: 20 },
+  hurler: { frames: frames('hurler'), stride: 20, tall: 42, wide: 13 },
 };
+/** How a Hurler uses its long arms. `raise` ends before the stone leaves, so that the arm is seen waiting, all the way back; its first picture is the Hurler standing. */
+const HURLER = {
+  raise: frames('hurlerRaise'), raiseTime: 0.65, holds: 0.15, // from this moment there is a stone in its hand
+  throw: frames('hurlerThrow'), throwTime: 0.5, lets: 0.1, // seconds into the throw when the stone leaves the hand
+  stealTime: 0.7,
+};
+const STONE = sprite('stone0'), SHARD_TIME = 0.8;
 const PEOPLE = {
   bearer: { still: sprite('bearer0'), walk: frames('bearerWalk'), stride: 23 },
   guard: { still: sprite('guard0'), walk: frames('guardWalk'), stride: 15.2 },
@@ -99,6 +111,7 @@ export class Scene {
   private readonly view: View = { w: 1, h: VIEW_HEIGHT, horizon: 0, camX: 0, camY: 0 };
   private backdrop: Backdrop;
   private road: Journey['road'];
+  private shelter?: ShelterPlan; // how the Shelters of this Road look
   private groundAt: number; // share of the screen above the ground
   private camX = 0;
   private camY = 0;
@@ -125,12 +138,15 @@ export class Scene {
   private flashes: Flash[] = [];
   private remains: Remains[] = [];
   private pebbles: Pebble[] = [];
+  private shards: Shard[] = [];
   private hitTimes = new Map<number, number>(); // Shade or Follower id -> flash time left
   private stances = new Map<number, Stance>(); // by Follower id
+  private hurlers = new Map<number, { x: number; still: number; picture: Sprite }>(); // by Shade id; still: seconds since it last moved
 
   constructor(canvas: HTMLCanvasElement, pictures: Pictures, j: Journey, touch: boolean) {
     this.canvas = canvas;
     this.road = j.road;
+    this.shelter = placeOf(j.village).shelter;
     this.groundAt = touch ? 0.7 : 0.76;
     this.backdrop = new Backdrop(j.village);
     this.gpu = new Gpu(canvas, pictures, paintGlyphs());
@@ -141,6 +157,7 @@ export class Scene {
   reset(j: Journey): void {
     if (this.road !== j.road) this.backdrop = new Backdrop(j.village);
     this.road = j.road;
+    this.shelter = placeOf(j.village).shelter;
     this.camX = j.bearer.x;
     this.camY = heightAt(j.road, j.bearer.x);
     this.lastCartX = j.cart.x;
@@ -153,8 +170,10 @@ export class Scene {
     this.flashes = [];
     this.remains = [];
     this.pebbles = [];
+    this.shards = [];
     this.hitTimes.clear();
     this.stances.clear();
+    this.hurlers.clear();
     this.opened.clear();
   }
 
@@ -231,17 +250,26 @@ export class Scene {
           this.flashes.push({ x: e.x, y: y(e.x) - 16, radius: 130, life: 0.5, max: 0.5, power: 3.2 });
           for (let i = 0; i < 44; i++) this.sparks(e.x, y(e.x) - 10, 1, 0.5, (i / 43 - 0.5) * 190);
           break;
-        case 'throwLands': this.sparks(e.x, y(e.x) - 10, 16, 1); this.flashes.push({ x: e.x, y: y(e.x) - 10, radius: 62, life: 0.35, max: 0.35, power: 2.4 }); break;
+        case 'throwLands': {
+          const { sparks, radius, time, power } = throwsStronger(j) ? LANDING.stronger : LANDING.usual;
+          this.sparks(e.x, y(e.x) - 10, sparks, 1);
+          this.flashes.push({ x: e.x, y: y(e.x) - 10, radius, life: time, max: time, power });
+          break;
+        }
         case 'struck': this.hurt = 1; this.sparks(e.x, y(e.x) - 18, 10, 0.8); break;
         case 'fall': this.hurt = 1; for (let i = 0; i < 12; i++) this.smoke(e.x + (Math.random() - 0.5) * 12, y(e.x) - 12); break;
         case 'rise': this.flashes.push({ x: e.x, y: y(e.x) - 16, radius: 90, life: 0.6, max: 0.6, power: 2 }); this.sparks(e.x, y(e.x) - 10, 14, 1); break;
         case 'shadeHit': this.hitTimes.set(e.id, 0.14); break;
         case 'shadeDies': case 'shadeBurns': {
-          this.remains.push({ sprite: this.shadeFrame(e.kind, e.x), x: e.x, flip: e.x > j.cart.x, life: 0, seed: (e.x * 0.37) % 1 });
+          this.remains.push({ sprite: this.lastSeen(e.kind, e.x), x: e.x, flip: e.x > j.cart.x, life: 0, seed: (e.x * 0.37) % 1 });
           this.sparks(e.x, y(e.x) - 8, e.type === 'shadeBurns' ? 8 : 5, 0.7);
           break;
         }
         case 'lurkerWakes': for (let i = 0; i < 10; i++) this.smoke(e.x + (Math.random() - 0.5) * 16, y(e.x) - 6); break;
+        case 'stoneLands':
+          for (let i = 0; i < 12; i++) this.steam(e.x + (Math.random() - 0.5) * 12, y(e.x) - 2, 0.7);
+          for (let i = 0; i < 7; i++) this.shards.push({ x: e.x, up: 2, vx: (i - 3) * 9 + (Math.random() - 0.5) * 8, vy: 26 + Math.random() * 26, size: 0.25 + Math.random() * 0.25, life: 0 });
+          break;
         case 'followerHit': this.hitTimes.set(e.id, 0.14); break;
         case 'followerAttacks': this.stances.set(e.id, { up: 1, turn: 0, blow: 0 }); if (e.kind === 'slinger') this.pebbles.push({ from: e.x, to: e.to, life: 0 }); break;
         case 'followerDies': for (let i = 0; i < 12; i++) this.smoke(e.x + (Math.random() - 0.5) * 8, y(e.x) - Math.random() * 18); break;
@@ -306,6 +334,7 @@ export class Scene {
     this.drawFollowers(j); // in front of the Shades, so that their blows can be seen
     this.drawBearer(j, dt);
     this.drawThrown(j);
+    this.drawStones(j);
     this.drawEmbers(j);
     this.drawShelters('near');
     this.backdrop.drawFront(sprites, view);
@@ -321,8 +350,8 @@ export class Scene {
   private sx(x: number): number { return x - this.camX + this.view.w / 2; }
   private sy(y: number): number { return y + this.camY + this.view.horizon; }
   private inView(x: number, margin = 40): boolean { return Math.abs(x - this.camX) < this.view.w / 2 + margin; }
-  private place(s: Sprite, x: number, o?: DrawOptions, raise = 0): Point {
-    return this.sprites.sprite(s, this.sx(x), this.sy(groundY(this.road, x) - raise), o);
+  private place(s: Sprite, x: number, o?: DrawOptions, raise = 0, point?: string): Point {
+    return this.sprites.sprite(s, this.sx(x), this.sy(groundY(this.road, x) - raise), o, point);
   }
   /** The part of a sprite that shines by itself. */
   private shine(s: Sprite, x: number, glow: number, o: DrawOptions = {}, raise = 0): void {
@@ -335,7 +364,25 @@ export class Scene {
     this.sprites.sprite(s, this.sx(x), this.sy(groundY(this.road, x) - raise), { scale: wide, squash: 0.2, slope: slopeAt(this.road, x) * 5 });
   }
   private shadeFrame(kind: ShadeKind, x: number): Sprite {
-    return around(SHADES[kind].frames, Math.abs(x) / SHADES[kind].stride);
+    return around(SHADES[kind].frames, x / SHADES[kind].stride);
+  }
+  /** How a Shade that is gone looked. Only a Hurler does more than walk: it burns with its arm where it was. */
+  private lastSeen(kind: ShadeKind, x: number): Sprite {
+    const seen = kind === 'hurler' ? [...this.hurlers.values()].find((h) => Math.abs(h.x - x) < 4) : undefined;
+    return seen?.picture ?? this.shadeFrame(kind, x);
+  }
+  /** A Hurler with a stone in its hand comes out of the dark, so that its arm is seen going back; it sinks into it again after the throw. */
+  private paleness(s: Shade): number {
+    return Math.max(0.2, s.arm > 0 ? ease(clamp(s.arm / HURLER.raiseTime, 0, 1)) : 1 - (CFG.SHADES.hurler.rate - s.cooldown) / HURLER.throwTime);
+  }
+  /** `stands`: it has not moved for a while. */
+  private hurlerFrame(j: Journey, s: Shade, stands: boolean): Sprite {
+    const { rate, stealRate } = CFG.SHADES.hurler, { raise, raiseTime, throwTime, stealTime } = HURLER, thrown = rate - s.cooldown, stole = stealRate - s.cooldown;
+    if (s.arm > 0) return at(raise, s.arm / raiseTime);
+    if (thrown < throwTime) return at(HURLER.throw, thrown / throwTime);
+    // it steals with the end of a throw, there and back: its hand goes down into the Cart
+    if (stole < stealTime && Math.abs(j.cart.x - s.x) < CFG.STEAL_RANGE) return at(HURLER.throw, 1 - 0.55 * Math.sin((Math.PI * stole) / stealTime));
+    return stands ? raise[0] : this.shadeFrame('hurler', s.x * s.face);
   }
 
   private advance(j: Journey, dt: number): void {
@@ -360,8 +407,9 @@ export class Scene {
     const rained = rainsOn(j, b.x) && b.fallen <= 0 && j.outcome === 'travelling', safe = inLight(j, b.x) || Math.abs(b.x - j.cart.x) < CFG.TORCH_REFILL_RANGE;
     this.spared = clamp(this.spared + (rained && safe ? dt : -dt) / 0.35, 0, 1);
     this.soaked = clamp(this.soaked + (rained && !safe ? dt : -dt) / 0.35, 0, 1);
-    for (const { x, side } of this.shelters()) {
-      const pier = x + side * PIER, behind = [b, ...j.shades, ...j.followers, ...j.things.filter((t) => t.kind === 'wanderer')].some((who) => Math.abs(who.x - pier) < OPENS);
+    const pierAt = this.shelter?.near?.at;
+    if (pierAt !== undefined) for (const { x, side } of this.shelters()) {
+      const pier = x + side * pierAt, behind = [b, ...j.shades, ...j.followers, ...j.things.filter((t) => t.kind === 'wanderer')].some((who) => Math.abs(who.x - pier) < OPENS);
       this.opened.set(x, clamp((this.opened.get(x) ?? 0) + (behind ? dt : -dt) / 0.25, 0, 1));
     }
     if (drinks && missing > 0.8) this.hungry = true;
@@ -372,6 +420,11 @@ export class Scene {
       this.sparks(b.x + b.face * 4, y, 16, 1);
     }
     if (j.outcome === 'arrived') this.relit += dt;
+    const before = this.hurlers;
+    this.hurlers = new Map(j.shades.filter((s) => s.kind === 'hurler').map((s) => {
+      const was = before.get(s.id), still = !was ? 1 : was.x === s.x ? was.still + dt : 0;
+      return [s.id, { x: s.x, still, picture: this.hurlerFrame(j, s, still > 0.1) }]; // a screen can draw more often than the Journey steps
+    }));
     for (const [id, t] of this.hitTimes) { if (t <= dt) this.hitTimes.delete(id); else this.hitTimes.set(id, t - dt); }
     for (const f of j.followers) {
       const s = this.stances.get(f.id) ?? { up: 0, turn: 0, blow: Infinity }, fight = FIGHT[f.kind];
@@ -400,6 +453,8 @@ export class Scene {
     this.remains = this.remains.filter((r) => r.life < 1);
     for (const p of this.pebbles) p.life += dt * 6;
     this.pebbles = this.pebbles.filter((p) => p.life < 1);
+    for (const p of this.shards) { p.life += dt; p.x += p.vx * dt; p.up = Math.max(0.5, p.up + p.vy * dt); p.vy -= 140 * dt; }
+    this.shards = this.shards.filter((p) => p.life < SHARD_TIME);
   }
 
   private drawVillage(j: Journey): void {
@@ -422,23 +477,30 @@ export class Scene {
     }
   }
 
-  /** The Shelters in sight: the middle of each, and the side on which its near pier still stands, which changes from one to the next. */
-  private shelters(): { x: number; side: Side }[] {
-    return this.road.shelters.map((x, i) => ({ x, side: (i % 2 ? -1 : 1) as Side })).filter(({ x }) => this.inView(x));
+  /** The Shelters in sight. The side changes from one to the next; the whole of one stands as high as its near pier, if it has any. */
+  private shelters(): Roof[] {
+    const pier = this.shelter?.near?.at ?? 0;
+    return this.road.shelters.map((x, i): Roof => {
+      const side = i % 2 ? -1 : 1;
+      return { x, side, floor: groundY(this.road, x + side * pier) };
+    }).filter(({ x }) => this.inView(x));
   }
 
-  /** The far side goes behind the ground, which hides its feet; the near one in front of whoever passes under the arch. */
+  /** The far side goes behind the ground, which hides its feet; the near one, if there is one, in front of whoever passes under it. */
   private drawShelters(part: 'far' | 'near'): void {
-    for (const { x, side } of this.shelters()) {
-      const flip = side < 0, level = groundY(this.road, x) - groundY(this.road, x + side * PIER); // the whole arch stands as high as its pier
-      if (part === 'far') { this.place(ARCH.far, x, { flip, haze: 0.05, mist: 0.1, block: 0.1, seed: 1 }, level); continue; }
-      this.place(ARCH.stump, x - side * PIER, { flip });
-      this.place(ARCH.near, x, { flip, shade: 0.8, open: OPEN * ease(this.opened.get(x) ?? 0) }, level);
+    if (!this.shelter) return;
+    const { far, near } = this.shelter;
+    for (const { x, side, floor } of this.shelters()) {
+      const flip = side < 0, level = groundY(this.road, x) - floor;
+      if (part === 'far') { this.place(sprite(far), x, { flip, haze: 0.05, mist: 0.1, block: 0.1, seed: 1 }, level); continue; }
+      if (!near) continue;
+      this.place(sprite(near.stump), x - side * near.at, { flip });
+      this.place(sprite(near.pier), x, { flip, shade: 0.8, open: OPEN * ease(this.opened.get(x) ?? 0) }, level);
     }
   }
 
   private drawThings(j: Journey, dt: number): void {
-    const wood = sprite('wood'), lantern = sprite('lantern'), bush = sprite('bush0');
+    const wood = sprite('wood'), lantern = sprite('lantern'), { bare } = placeOf(j.village), hiding = sprite(bare ? 'rock1' : 'bush0'); // a Lurker hides behind what is common there
     for (const t of j.things) {
       if (!this.inView(t.x)) continue;
       if (t.kind === 'wood') { this.shadow(t.x, 24); this.place(wood, t.x, { block: 0.4 }); }
@@ -454,7 +516,7 @@ export class Scene {
         const blink = Math.sin(this.time * 0.9 + t.x) > -0.75;
         this.shadow(t.x, 26);
         if (blink) for (const dx of [-0.9, 0.9]) drawGlyph(this.overlay, 'dot', this.sx(t.x + dx), this.sy(groundY(this.road, t.x) - 7), 1.7, 1.5, 0.9, 0.93, 1, 0.9, 0);
-        this.place(bush, t.x, { block: 0.3, shade: 0.6 }, -NEAR);
+        this.place(hiding, t.x, bare ? { block: 0.3, shade: 0.85, bare: true, slope: lieOn(this.road, t.x, hiding.w).slope } : { block: 0.3, shade: 0.6 }, -NEAR);
         if (chance(1.4, dt)) this.smoke(t.x + (Math.random() - 0.5) * 14, groundY(this.road, t.x) - 5);
       }
     }
@@ -560,15 +622,16 @@ export class Scene {
     }
     for (const s of j.shades) {
       if (!this.inView(s.x)) continue;
-      const kind = SHADES[s.kind], biting = s.cooldown > CFG.SHADES[s.kind].rate - 0.15 && s.loot === 0 ? s.face * 3 : 0;
-      const picture = this.shadeFrame(s.kind, s.x * s.face), o: DrawOptions = { flip: s.face < 0, squash: 1 - 0.018 * (1 + Math.sin(this.time * 3.1 + s.id * 1.7)) };
+      const kind = SHADES[s.kind], biting = s.kind !== 'hurler' && s.cooldown > CFG.SHADES[s.kind].rate - 0.15 && s.loot === 0 ? s.face * 3 : 0;
+      const pale = s.kind === 'hurler' ? this.paleness(s) : 0, picture = this.hurlers.get(s.id)?.picture ?? this.shadeFrame(s.kind, s.x * s.face), o: DrawOptions = { flip: s.face < 0, squash: 1 - 0.018 * (1 + Math.sin(this.time * 3.1 + s.id * 1.7)) };
       this.shadow(s.x, kind.wide * 1.15);
-      this.place(picture, s.x + biting, { ...o, shade: 1.9, block: 0.6, flash: this.hitTimes.has(s.id) ? 1 : 0 }, -NEAR);
+      const hand = this.place(picture, s.x + biting, { ...o, shade: 1.9, glow: 0.42 * pale, block: 0.6, flash: this.hitTimes.has(s.id) ? 1 : 0 }, -NEAR, 'hand');
       this.shine(picture, s.x + biting, 1.5, o, -NEAR);
+      if (s.arm > HURLER.holds) this.drawStone(hand, 0, pale);
       // their eyes are the first thing to be seen in the dark
       const eyes = glowOf(picture), red = s.kind === 'brute';
       if (eyes) {
-        const x = this.sx(s.x + biting + s.face * (eyes.x + eyes.w / 2)), y = this.sy(groundY(this.road, s.x + biting) + NEAR + eyes.y + eyes.h / 2);
+        const x = this.sx(s.x + biting + s.face * (eyes.x + eyes.w / 2)), y = this.sy(groundY(this.road, s.x + biting) + NEAR + (eyes.y + eyes.h / 2) * o.squash!);
         drawGlyph(this.overlay, 'dot', x, y, 2.2, 1.8, 1, red ? 0.5 : 0.95, red ? 0.25 : 0.9, 1, 0);
         drawGlyph(this.overlay, 'dot', x, y, 7, 6, red ? 1 : 0.6, red ? 0.25 : 0.7, red ? 0.1 : 0.9, 0.22, 0);
       }
@@ -579,6 +642,34 @@ export class Scene {
         this.fires.light(p.x, p.y, 54, 1.7, 0.72, 0.2);
       }
       if (chance(5, dt)) this.smoke(s.x + (Math.random() - 0.5) * kind.wide, groundY(this.road, s.x) - Math.random() * kind.tall);
+    }
+  }
+
+  /** `glow` is how much it stands out from the dark, 0..1. */
+  private drawStone({ x, y }: Point, turn: number, glow: number): void {
+    this.sprites.sprite(STONE, x, y, { turn, glow: 0.16 * glow });
+    drawGlyph(this.overlay, 'dot', x, y, 17, 17, 0.55, 0.68, 0.95, 0.3 * glow, 0);
+  }
+  /** Where a stone is, on screen, so many seconds after it was hurled: in the hand at first, then in an arc. */
+  private stoneAt(stone: Stone, time: number): Point {
+    const { lets, throwTime } = HURLER, dir = stone.to < stone.from ? -1 : 1, hand = at(HURLER.throw, Math.min(time, lets) / throwTime).points.hand;
+    const x = stone.from + dir * hand.x, y = groundY(this.road, stone.from) + NEAR + hand.y, k = clamp((time - lets) / (CFG.HURL.flight - lets), 0, 1);
+    return { x: this.sx(lerp(x, stone.to, k)), y: this.sy(lerp(y, groundY(this.road, stone.to) + NEAR - 2, k) - Math.sin(k * Math.PI) * 26) };
+  }
+  /** Every stone in the air with its trail, and a pale mark on the ground that closes on the place where it will land. */
+  private drawStones(j: Journey): void {
+    for (const p of this.shards) this.place(STONE, p.x, { scale: p.size, turn: p.life * p.vx * 0.4, glow: 0.12 * (1 - p.life / SHARD_TIME) }, p.up - NEAR);
+    for (const stone of j.stones) {
+      const k = clamp(stone.time / CFG.HURL.flight, 0, 1);
+      for (let i = 1; i <= 12; i++) {
+        const time = stone.time - i * 0.022;
+        if (time < HURLER.lets) break; // it leaves no trail in the hand
+        const p = this.stoneAt(stone, time), size = 6 - 0.3 * i;
+        drawGlyph(this.overlay, 'dot', p.x, p.y, size, size, 0.55, 0.68, 0.95, 0.26 * (1 - i / 13), 0);
+      }
+      this.drawStone(this.stoneAt(stone, stone.time), stone.time * 9 * (stone.to < stone.from ? -1 : 1), 1);
+      for (const side of [-1, 1]) this.glint(stone.to + side * (CFG.HURL.hits + 14 * (1 - k)), -NEAR, 10, 0.6, 0.72, 1, 0.55 + 0.45 * k);
+      this.glint(stone.to, -NEAR, 2 * CFG.HURL.hits, 0.6, 0.72, 1, 0.6 * k);
     }
   }
 
@@ -648,12 +739,13 @@ export class Scene {
   }
 
   private drawThrown(j: Journey): void {
+    const { tall, wide, light, sparks } = throwsStronger(j) ? THROWN.stronger : THROWN.usual;
     for (const f of j.thrown) {
       const way = Math.abs(f.to - f.from) || 1, k = clamp(Math.abs(f.x - f.from) / way, 0, 1);
       const x = this.sx(f.x), y = this.sy(groundY(this.road, f.x) - 24 + 14 * k - Math.sin(k * Math.PI) * Math.min(26, way * 0.18));
-      this.fires.flame(x, y + 4, 12, 3.2);
-      this.fires.light(x, y, 84, 2.4, 1.05, 0.32);
-      this.sparks(f.x, y - this.view.horizon - this.camY, 1, 0.35);
+      this.fires.flame(x, y + tall / 3, tall, wide);
+      this.fires.light(x, y, light, 2.4, 1.05, 0.32);
+      this.sparks(f.x, y - this.view.horizon - this.camY, sparks, 0.35);
     }
   }
 
@@ -707,14 +799,14 @@ export class Scene {
       const [r, g, b] = this.fires.reaching(x, y), glow = (v: number): number => 1 - Math.exp(-v * 0.9); // never brighter than a flame
       return [sky + (1 - sky) * glow(r), sky * 1.05 + (1 - sky) * glow(g), sky * 1.12 + (1 - sky) * glow(b)];
     };
-    const roofs = this.shelters().map(({ x, side }) => ({ x: this.sx(x), y: this.sy(groundY(this.road, x + side * PIER)) - ROOF }));
+    const roofs = this.shelters().map(({ x, floor }) => ({ x: this.sx(x), y: this.sy(floor) - (this.shelter?.roof ?? 0) }));
     const under = (x: number, y: number): { x: number; y: number } | undefined => roofs.find((roof) => Math.abs(x - roof.x) < CFG.RAIN.SHELTER && y > roof.y);
     for (let i = 0; i < Math.round((share * DROPS * wide) / w); i++) {
       const own = scatter(i, 1), near = 0.4 + 0.6 * scatter(i, 2), long = 16 * near; // a near one is longer, wider, faster and brighter
       const fallen = this.time * (1.5 + 1.5 * near) + own * 7, turn = Math.floor(fallen), y = (fallen - turn) * (h + long) - long;
       const x = ((scatter(i, turn + 3) * wide - this.camX * near) % wide + wide) % wide - y * lean;
       const roof = under(x - long * lean, y + long) ?? under(x, y);
-      if (roof) { // it ends on the arch
+      if (roof) { // it ends on the roof
         if (y < roof.y) drawGlyph(overlay, 'dot', x - long * lean, roof.y + 1, 4, 1.6, ...lit(x, roof.y), 0.5 * near, 0.4);
         continue;
       }

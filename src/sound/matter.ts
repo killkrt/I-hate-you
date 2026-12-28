@@ -1,215 +1,200 @@
-import { clamp, randomFrom } from '../sim/math.ts';
+import { randomFrom } from '../sim/math.ts';
+import { makePulse } from './pulse-matter.ts';
+import { draw, pass, TAU, type Samples } from './samples.ts';
 
-// What the Music is made of, computed sample by sample once, before it starts: the blows of its
-// drums, a cloud of sound, an old static and the room they are all in. Far richer than what could be
-// built live for every blow, and lighter to play. No browser code: it runs in matter-worker.ts,
-// so that the game never waits for it.
+// What the Songs are made of, computed sample by sample once, before each starts: a set of drums, a room
+// and one or two long textures for each. Far richer than what could be built live for every blow, and
+// lighter to play. No browser code: it runs in matter-worker.ts, so that the game never waits for it.
 // Every number below is tuning, judged by ear.
 
-/** Sounds like matter, not like circuits: gravel, wood, friction, air. */
-export const BLOWS = ['kick', 'snare', 'shaker', 'hat', 'crunch', 'knock', 'scrape', 'boom', 'breath'] as const;
-export type Blow = (typeof BLOWS)[number];
+type Maker = (rate: number, chance: () => number, take: number) => Samples;
 
-export type Samples = Float32Array<ArrayBuffer>;
-export interface Matter {
-  blows: Record<Blow, Samples[]>; // a few takes of each, in one channel
-  broken: Record<Blow, Samples[]>; // the same takes, from a machine that is failing
-  cloud: Samples[]; // the rest is in two channels
-  dust: Samples[];
-  hall: Samples[];
+/** Every Song there is. Which Village has which is in places.ts. */
+export const SONGS = ['pulse', 'embers', 'beacon'] as const;
+export type SongName = (typeof SONGS)[number];
+type Newer = Exclude<SongName, 'pulse'>; // the first Song has its matter in a file of its own, pulse-matter.ts
+
+interface Kit { whole: Record<string, Samples[]>; broken: Record<string, Samples[]> } // a few takes of each blow, and the same from a machine that is failing
+export interface Matter extends Kit {
+  hall: Samples[]; // this and the textures are in two channels
+  textures: Record<string, Samples[]>; // each can be looped
 }
 
-export const CLOUD = { note: 50, lasts: 8 }; // the note its chord is built on, and its seconds
-export const BREATH = 1; // seconds the breath lasts: it is loudest at its very end
+const TAKES = 4;
+export const BREATH = 1; // seconds; loudest at its very end
 
-const TAU = Math.PI * 2, TAKES = 5;
+// ---------------------------------------------------------------- building blocks
 
-/** `rate` is in samples per second. Always the same samples for the same rate. */
-export function makeMatter(rate: number): Matter {
-  const blows = {} as Matter['blows'], broken = {} as Matter['broken'];
-  BLOWS.forEach((name, b) => {
-    blows[name] = Array.from({ length: TAKES }, (_, take) => finish(blow(name, rate, randomFrom(4000 + b * 100 + take), take), rate));
-    broken[name] = blows[name].map((whole, take) => ruin(whole, rate, take));
-  });
-  return { blows, broken, cloud: cloud(rate), dust: dust(rate), hall: hall(rate) };
-}
+const noiseOf = (chance: () => number) => (): number => chance() * 2 - 1;
 
-function blow(name: Blow, rate: number, chance: () => number, take: number): Samples {
-  const noise = (): number => chance() * 2 - 1, vary = 0.92 + 0.16 * chance();
-  /** Tiny stones: a few impulses at random moments, each a burst of noise that dies at once. */
-  const gravel = (perSecond: number, dies: number): (() => number) => {
-    let loud = 0;
-    return () => {
-      if (chance() < perSecond / rate) loud = 0.35 + 0.65 * chance();
-      loud *= Math.exp(-1 / (dies * rate));
-      return noise() * loud;
-    };
+/** A tone that falls from high to low, as a skin that was hit. */
+function falling(rate: number, low: number, falls: readonly (readonly [by: number, dies: number])[]): (t: number) => number {
+  let phase = 0;
+  return (t) => {
+    phase += TAU * falls.reduce((sum, [by, dies]) => sum + by * Math.exp(-t / dies), low) / rate;
+    return phase;
   };
-  switch (name) {
-    case 'kick': { // felt more than heard: a deep fall, a soft thump of the skin, no click
-      const skin = around(rate, 420, 0.8);
-      let phase = 0;
-      return draw(rate, 0.55, (t) => {
-        phase += TAU * (43 + 78 * Math.exp(-t / 0.031) + 210 * Math.exp(-t / 0.005)) / rate;
-        const body = Math.tanh(Math.sin(phase) * 1.9 + 0.12 * Math.sin(phase * 2)) * Math.exp(-Math.max(0, t - 0.05) / 0.085);
-        return body + skin(noise()) * 1.3 * Math.exp(-t / 0.011);
-      });
-    }
-    case 'snare': { // hands and gravel in a small room, over a dull skin
-      const wide = around(rate, 1500 * vary, 0.5), top = above(rate, 480), stones = gravel(900, 0.0022);
-      let phase = 0;
-      return draw(rate, 0.42, (t) => {
-        phase += TAU * 168 * vary * (1 + 0.8 * Math.exp(-t / 0.012)) / rate;
-        let hands = 0;
-        for (const start of [0, 0.0085, 0.019]) if (t >= start) hands += Math.exp(-(t - start) / 0.0045);
-        const tail = Math.exp(-t / 0.075);
-        return Math.tanh(1.5 * (Math.sin(phase) * 0.7 * Math.exp(-t / 0.04) + wide(noise()) * (0.9 * hands + 0.8 * tail) + top(stones()) * 0.9 * tail));
-      });
-    }
-    case 'shaker': { // it swells before it falls: a movement, not a tick
-      const air = around(rate, 5600 * vary, 0.7), peak = 0.014 + 0.004 * take;
-      return draw(rate, 0.13, (t) => air(noise()) * (t < peak ? (t / peak) ** 2 : Math.exp(-(t - peak) / 0.02)));
-    }
-    case 'hat': {
-      const thin = above(rate, 7800), stones = gravel(2500, 0.0008);
-      return draw(rate, 0.1, (t) => thin(noise() * 0.6 + stones()) * Math.exp(-t / (0.011 + 0.004 * take)));
-    }
-    case 'crunch': { // one step on gravel
-      const near = around(rate, 1300 * 2 ** (chance() * 1.1), 0.9), stones = gravel(330, 0.0016);
-      return draw(rate, 0.12, (t) => near(stones() + (t < 0.0015 ? noise() : 0)) * Math.exp(-t / 0.03));
-    }
-    case 'knock': { // something hollow, of wood
-      const dull = around(rate, 1500, 0.6);
-      const modes = [[168, 0.05, 1], [391, 0.034, 0.6], [702, 0.018, 0.4], [1130, 0.009, 0.3]].map(([hertz, dies, loud]) => ({ turn: TAU * hertz * vary * (1 + 0.03 * chance()), dies, loud }));
-      return draw(rate, 0.3, (t) => {
-        let sum = dull(noise()) * 1.1 * Math.exp(-t / 0.003);
-        for (const { turn, dies, loud } of modes) sum += Math.sin(turn * t) * loud * Math.exp(-t / dies);
-        return Math.tanh(sum * 1.4);
-      });
-    }
-    case 'scrape': { // dragged, catching and letting go
-      const body = around(rate, 900 + 350 * take, 1.4), lasts = 0.34;
-      let grip = 0, aim = 0;
-      return draw(rate, lasts, (t, i) => {
-        if (i % Math.round(rate / 47) === 0) aim = chance() ** 2;
-        grip += (aim - grip) * 0.004;
-        return body(noise()) * grip * Math.sin(Math.PI * t / lasts) * 3;
-      });
-    }
-    case 'boom': { // far away, large
-      const rumble = around(rate, 130, 0.6);
-      let phase = 0;
-      return draw(rate, 2.2, (t) => {
-        phase += TAU * (36 + 26 * Math.exp(-t / 0.09)) / rate;
-        return Math.tanh(Math.sin(phase) * 1.4) * Math.exp(-t / 0.42) + rumble(noise()) * 0.9 * Math.exp(-t / 0.3);
-      });
-    }
-    case 'breath': { // air drawn in, up to the beat
-      const low = around(rate, 480, 0.7), high = around(rate, 2300, 0.7);
-      return draw(rate, BREATH, (t) => {
-        const n = noise(), rise = t / BREATH;
-        return (low(n) * (1 - rise) + high(n) * rise) * rise ** 3 * Math.min(1, (BREATH - t) / 0.006);
-      });
-    }
-  }
 }
 
-/** A little worn, as loud as every other blow, and faded at its end. */
+/** Something solid that rings for a moment at frequencies of its own. */
+function ringing(rate: number, seconds: number, chance: () => number, modes: readonly (readonly [hertz: number, dies: number, loud: number])[], hit: { around: number; dies: number; loud: number }, drive = 1.4): Samples {
+  const vary = 0.94 + 0.12 * chance(), noise = noiseOf(chance), touch = pass(rate, hit.around, 0.7, 'around'), all = modes.map(([hertz, dies, loud]) => ({ turn: TAU * hertz * vary * (1 + 0.02 * chance()), dies, loud }));
+  return draw(rate, seconds, (t) => {
+    let sum = touch(noise()) * hit.loud * Math.exp(-t / hit.dies);
+    for (const { turn, dies, loud } of all) sum += Math.sin(turn * t) * loud * Math.exp(-t / dies);
+    return Math.tanh(sum * drive);
+  });
+}
+
+/** Tiny pieces: a few impulses at random moments, each a burst of noise that dies at once. */
+function grit(rate: number, chance: () => number, perSecond: number, dies: number): () => number {
+  const noise = noiseOf(chance);
+  let loud = 0;
+  return () => {
+    if (chance() < perSecond / rate) loud = 0.35 + 0.65 * chance();
+    loud *= Math.exp(-1 / (dies * rate));
+    return noise() * loud;
+  };
+}
+
+/** Air that swells and falls. */
+const puff = (hertz: number, q: number, rises: number, dies: number, seconds: number): Maker => (rate, chance, take) => {
+  const air = pass(rate, hertz * (0.93 + 0.14 * chance()), q, 'around'), noise = noiseOf(chance), peak = rises * (1 + 0.15 * take);
+  return draw(rate, seconds, (t) => air(noise()) * (t < peak ? (t / peak) ** 2 : Math.exp(-(t - peak) / dies)));
+};
+
+const breath: Maker = (rate, chance) => {
+  const low = pass(rate, 420, 0.7, 'around'), high = pass(rate, 1900, 0.7, 'around'), noise = noiseOf(chance);
+  return draw(rate, BREATH, (t) => { const n = noise(), rise = t / BREATH; return (low(n) * (1 - rise) + high(n) * rise) * rise ** 3 * Math.min(1, (BREATH - t) / 0.006); });
+};
+
+const boom = (low: number, dies: number, rumbles: number): Maker => (rate, chance) => {
+  const rumble = pass(rate, rumbles, 0.6, 'around'), noise = noiseOf(chance), phase = falling(rate, low, [[low * 0.8, 0.09]]);
+  return draw(rate, dies * 5, (t) => Math.tanh(Math.sin(phase(t)) * 1.4) * Math.exp(-t / dies) + rumble(noise()) * 0.9 * Math.exp(-t / (dies * 0.7)));
+};
+
+// ---------------------------------------------------------------- the drums of each place
+
+/** Embers: skins, wood and a fire that crackles. */
+const EMBERS: Record<string, Maker> = {
+  heart: (rate, chance) => { // a heart more than a drum: no click at all
+    const phase = falling(rate, 41, [[46, 0.042]]), dull = pass(rate, 190, 0.7, 'around'), noise = noiseOf(chance);
+    return draw(rate, 0.6, (t) => Math.tanh(Math.sin(phase(t)) * 1.6) * Math.min(1, t / 0.004) * Math.exp(-t / 0.13) + dull(noise()) * 0.8 * Math.exp(-t / 0.02));
+  },
+  skin: (rate, chance) => {
+    const vary = 0.95 + 0.1 * chance(), phase = falling(rate, 84 * vary, [[34, 0.03]]), palm = pass(rate, 520, 0.7, 'around'), noise = noiseOf(chance);
+    return draw(rate, 0.7, (t) => { const p = phase(t); return Math.tanh(1.3 * (Math.sin(p) * Math.exp(-t / 0.16) + 0.4 * Math.sin(p * 1.59) * Math.exp(-t / 0.07) + 0.22 * Math.sin(p * 2.14) * Math.exp(-t / 0.045) + palm(noise()) * 1.1 * Math.exp(-t / 0.012))); });
+  },
+  hands: (rate, chance) => {
+    const wide = pass(rate, 1150, 0.55, 'around'), noise = noiseOf(chance), starts = [0, 0.011 + 0.004 * chance(), 0.024 + 0.006 * chance()];
+    return draw(rate, 0.4, (t) => { let loud = 0; for (const start of starts) if (t >= start) loud += Math.exp(-(t - start) / 0.007); return Math.tanh(1.6 * wide(noise()) * (loud + 0.55 * Math.exp(-t / 0.07))); });
+  },
+  rim: (rate, chance) => ringing(rate, 0.25, chance, [[231, 0.045, 1], [518, 0.026, 0.55], [903, 0.012, 0.35]], { around: 1300, dies: 0.003, loud: 1 }),
+  ember: (rate, chance) => { // one crack of burning wood, and what falls from it
+    const near = pass(rate, 1000 * 2 ** (chance() * 1.2), 1, 'around'), bits = grit(rate, chance, 190, 0.0014), noise = noiseOf(chance);
+    return draw(rate, 0.16, (t) => near(bits() + (t < 0.002 ? noise() * 1.4 : 0)) * Math.exp(-t / 0.045));
+  },
+  brush: puff(3100, 0.6, 0.035, 0.04, 0.3),
+  far: boom(36, 0.5, 120), breath,
+};
+
+/** Beacon: stone and iron in thin air. */
+const BEACON: Record<string, Maker> = {
+  kick: (rate, chance) => {
+    const phase = falling(rate, 47, [[130, 0.021], [420, 0.0035]]), click = pass(rate, 1900, 0.7, 'around'), noise = noiseOf(chance);
+    return draw(rate, 0.45, (t) => Math.tanh(Math.sin(phase(t)) * 2.4) * Math.exp(-Math.max(0, t - 0.06) / 0.06) + click(noise()) * 0.5 * Math.exp(-t / 0.004));
+  },
+  iron: (rate, chance) => ringing(rate, 0.6, chance, [[196, 0.13, 0.8], [331, 0.1, 0.8], [487, 0.075, 0.6], [742, 0.05, 0.4], [1129, 0.026, 0.25]], { around: 1700, dies: 0.005, loud: 0.9 }, 1.7),
+  stone: (rate, chance) => ringing(rate, 0.12, chance, [[640, 0.012, 0.9], [1010, 0.009, 0.7], [1630, 0.006, 0.5]], { around: 2300, dies: 0.004, loud: 1.2 }),
+  tick: (rate, chance, take) => { const thin = pass(rate, 7200, 0.8, 'above'), noise = noiseOf(chance); return draw(rate, 0.09, (t) => thin(noise()) * Math.exp(-t / (0.009 + 0.003 * take))); },
+  steam: (rate, chance) => { const air = pass(rate, 2700, 0.5, 'around'), thin = pass(rate, 5200, 0.8, 'above'), noise = noiseOf(chance); return draw(rate, 0.4, (t) => { const n = noise(); return (air(n) * 0.9 + thin(n) * 0.35) * Math.min(1, t / 0.002) * (0.75 * Math.exp(-t / 0.022) + 0.4 * Math.exp(-t / 0.09)); }); },
+  slab: (rate, chance) => { const bits = grit(rate, chance, 420, 0.003), near = pass(rate, 480, 0.6, 'around'), base = boom(39, 0.4, 170)(rate, chance, 0); return base.map((sample, i) => sample + near(bits()) * 1.4 * Math.exp(-i / rate / 0.25)); },
+  breath,
+};
+
+const KITS: Record<Newer, Record<string, Maker>> = { embers: EMBERS, beacon: BEACON };
+
+function makeKit(name: Newer, rate: number): Kit {
+  const kit: Kit = { whole: {}, broken: {} };
+  Object.entries(KITS[name]).forEach(([blow, maker], b) => {
+    kit.whole[blow] = Array.from({ length: TAKES }, (_, take) => finish(maker(rate, randomFrom(7000 + name.length * 900 + b * 50 + take), take), rate));
+    kit.broken[blow] = kit.whole[blow].map((whole, take) => ruin(whole, rate, take));
+  });
+  return kit;
+}
+
+/** All equally loud, and faded at the end. */
 function finish(samples: Samples, rate: number): Samples {
-  const keep = 1 - Math.exp(-TAU * 15875 / rate), fade = Math.min(samples.length, Math.round(rate * 0.004));
-  let dull = 0, peak = 0;
-  for (let i = 0; i < samples.length; i++) {
-    dull += (samples[i] - dull) * keep;
-    samples[i] = Math.tanh(dull * 1.25);
-    peak = Math.max(peak, Math.abs(samples[i]));
-  }
-  for (let i = 0; i < samples.length; i++) samples[i] *= 0.95 / peak * Math.min(1, (samples.length - 1 - i) / fade);
-  return samples;
+  const fade = Math.min(samples.length, Math.round(rate * 0.006));
+  let peak = 0;
+  for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
+  return samples.map((sample, i) => sample * 0.95 / peak * Math.min(1, (samples.length - 1 - i) / fade));
 }
 
-/** The same blow from a machine that is failing: fewer samples, fewer levels, sagging, with gaps. */
+/** The same blow from a machine that is failing. */
 function ruin(whole: Samples, rate: number, take: number): Samples {
-  const chance = randomFrom(900 + take), hold = Math.round(rate / [9000, 3800, 12000, 6000][take % 4]), gap = Math.round(rate * 0.017), samples = new Float32Array(whole.length);
+  const chance = randomFrom(900 + take), hold = Math.round(rate / [9000, 3800, 12000, 6000][take % 4]), gap = Math.round(rate * 0.017);
   let held = 0, open = true;
-  for (let i = 0; i < samples.length; i++) {
-    if (i % gap === 0) open = i === 0 || chance() < 0.72; // its start is always there, or it would not be a blow
-    if (i % hold === 0) held = Math.round(whole[Math.floor(i * (1 - 0.16 * i / samples.length))] * 7) / 7;
-    samples[i] = open ? held * 0.85 : 0;
-  }
-  return samples;
+  return whole.map((_, i) => {
+    if (i % gap === 0) open = i === 0 || chance() < 0.72;
+    if (i % hold === 0) held = Math.round(whole[Math.floor(i * (1 - 0.16 * i / whole.length))] * 7) / 7;
+    return open ? held * 0.85 : 0;
+  });
 }
 
-/** Hundreds of short pieces of the same open chord, each with a place, a length and a tuning of its own. It can be looped. */
-function cloud(rate: number): Samples[] {
-  const length = Math.round(CLOUD.lasts * rate), sides = [new Float32Array(length), new Float32Array(length)], chance = randomFrom(77), root = 440 * 2 ** ((CLOUD.note - 69) / 12);
-  for (let grain = 0; grain < 230; grain++) {
-    const up = [0, 0, 7, 7, 12, 12, 14, 19][Math.floor(chance() * 8)], turn = TAU * root * 2 ** ((up + (chance() - 0.5) * 0.24) / 12) / rate, long = Math.round((0.12 + 0.5 * chance() ** 2) * rate);
-    const from = Math.floor(chance() * length), side = chance(), loud = 0.16 * (0.3 + 0.7 * chance()) * (up > 12 ? 0.45 : 1), drive = 1 + 2.5 * chance(), torn = chance() < 0.3; // some start at once, like something torn
-    for (let i = 0; i < long; i++) {
-      const t = i / long, shape = torn ? Math.min(1, i / 90) * (1 - t) ** 2 : Math.sin(Math.PI * t) ** 2;
-      const sample = Math.tanh(Math.sin(turn * i) * drive + 0.3 * Math.sin(turn * 2.003 * i)) * shape * loud, at = (from + i) % length;
-      sides[0][at] += sample * Math.sqrt(1 - side);
-      sides[1][at] += sample * Math.sqrt(side);
+// ---------------------------------------------------------------- rooms and textures, in two channels
+
+/** How a place answers. `wait` is the moment of nothing before it does, in seconds; `dulls` how quickly its highs are lost, from 0 to 1; below `thin`, in Hz, it has nothing to muddy the rest with. */
+interface Hall { lasts: number; wait: number; dulls: number; thin: number }
+const HALLS: Record<Newer, Hall> = {
+  embers: { lasts: 3.6, wait: 0.012, dulls: 0.75, thin: 170 }, // a hall of wood
+  beacon: { lasts: 6, wait: 0.045, dulls: 0.25, thin: 260 }, // the far side of a valley
+};
+
+function makeHall(rate: number, { lasts, wait, dulls, thin }: Hall): Samples[] {
+  const late = Math.round(wait * rate);
+  return [21, 22].map((seed) => {
+    const chance = randomFrom(seed), cut = pass(rate, thin, 0.8, 'above');
+    let dull = 0;
+    return draw(rate, lasts, (t, i) => {
+      dull += ((chance() * 2 - 1) - dull) * (0.05 + (0.75 - 0.6 * dulls) * Math.exp(-t / (lasts * (0.4 - 0.3 * dulls))));
+      return i < late ? 0 : cut(dull) * Math.exp(-6.2 * t / lasts) * Math.min(1, (i - late) / (0.03 * rate) + 0.1);
+    });
+  });
+}
+
+export const METAL = { note: 47, lasts: 8 };
+/** A bar of iron that is bowed without end: its overtones are not those of a string, and each comes and goes by itself. It can be looped. */
+function makeMetal(rate: number): Samples[] {
+  const chance = randomFrom(31), length = METAL.lasts * rate, sides = [new Float32Array(length), new Float32Array(length)], root = 440 * 2 ** ((METAL.note - 69) / 12);
+  for (const [ratio, loud] of [[1, 1], [2.003, 0.42], [2.756, 0.3], [3.01, 0.14], [4.07, 0.13], [5.404, 0.1], [6.79, 0.045]]) for (const cents of [-6, 1, 7]) {
+    const turn = TAU * Math.round(root * ratio * 2 ** (cents / 1200) * METAL.lasts) / length, sway = TAU * (1 + Math.floor(chance() * 6)) / length, from = chance() * TAU, starts = chance() * TAU, side = 0.2 + 0.6 * chance();
+    for (let i = 0; i < length; i++) {
+      const sample = Math.sin(turn * i + starts) * (0.55 + 0.45 * Math.sin(sway * i + from)) * loud * 0.2;
+      sides[0][i] += sample * Math.sqrt(1 - side);
+      sides[1][i] += sample * Math.sqrt(side);
     }
   }
   return sides;
 }
 
-/** Static, and the crackle of something old. It can be looped. */
-function dust(rate: number): Samples[] {
-  const chance = randomFrom(5);
-  return [0, 1].map(() => {
-    let slow = 0, pop = 0;
-    return draw(rate, 6, () => {
-      slow += ((chance() * 2 - 1) - slow) * 0.35;
-      if (chance() < 2 / rate) pop = (chance() * 2 - 1) * 0.4 + 0.6 * chance() ** 6;
-      pop *= -0.55;
-      return slow * 0.05 + pop;
-    });
+/** Plain noise, dull or bright, that can be looped: its end melts into its start. */
+function makeNoise(rate: number, seconds: number, dull: number): Samples[] {
+  return [41, 42].map((seed) => {
+    const chance = randomFrom(seed), length = Math.round(seconds * rate), melt = Math.round(0.5 * rate);
+    let slow = 0;
+    const long = draw(rate, seconds + 0.5, () => (slow += ((chance() * 2 - 1) - slow) * dull) / Math.sqrt(dull) * 0.5);
+    return long.slice(0, length).map((sample, i) => (i < melt ? sample * Math.sqrt(i / melt) + (long[length + i] ?? 0) * Math.sqrt(1 - i / melt) : sample));
   });
 }
 
-/** How a large dark place answers: a moment of nothing, a few walls, then a tail that is wide, loses its highs first and has no lows to muddy the rest. */
-function hall(rate: number): Samples[] {
-  const lasts = 5.5, late = Math.round(0.016 * rate);
-  return [11, 12].map((seed) => {
-    const chance = randomFrom(seed), thin = above(rate, 190);
-    let dull = 0;
-    const samples = draw(rate, lasts, (t, i) => {
-      dull += ((chance() * 2 - 1) - dull) * (0.06 + 0.5 * Math.exp(-t / (lasts * 0.16)));
-      return i < late ? 0 : thin(dull) * Math.exp(-6.2 * t / lasts) * Math.min(1, (i - late) / (0.03 * rate) + 0.15);
-    });
-    for (let wall = 0; wall < 9; wall++) samples[late + Math.floor(chance() * 0.07 * rate)] += (chance() < 0.5 ? -1 : 1) * 0.7 * 0.85 ** wall;
-    return samples;
-  });
-}
+const TEXTURES: Record<Newer, Record<string, (rate: number) => Samples[]>> = {
+  embers: { smoke: (rate) => makeNoise(rate, 7, 0.1) },
+  beacon: { metal: makeMetal, wind: (rate) => makeNoise(rate, 9.1, 0.5) },
+};
 
-function draw(rate: number, seconds: number, at: (t: number, i: number) => number): Samples {
-  const samples = new Float32Array(Math.ceil(seconds * rate));
-  for (let i = 0; i < samples.length; i++) samples[i] = at(i / rate, i);
-  return samples;
-}
-
-/** Lets through what is around this frequency. */
-function around(rate: number, frequency: number, q: number): (sample: number) => number {
-  const g = Math.tan(Math.PI * clamp(frequency / rate, 0, 0.45)), k = 1 / q, a = 1 / (1 + g * (g + k));
-  let one = 0, two = 0;
-  return (sample) => {
-    const rest = sample - two, band = a * one + g * a * rest, low = two + g * band;
-    one = 2 * band - one;
-    two = 2 * low - two;
-    return band * k;
-  };
-}
-
-/** Lets through what is above it. */
-function above(rate: number, frequency: number): (sample: number) => number {
-  const g = Math.tan(Math.PI * clamp(frequency / rate, 0, 0.45)), k = 1.2, a = 1 / (1 + g * (g + k));
-  let one = 0, two = 0;
-  return (sample) => {
-    const rest = sample - two, band = a * one + g * a * rest, low = two + g * band;
-    one = 2 * band - one;
-    two = 2 * low - two;
-    return sample - k * band - low;
-  };
+/** `rate` is in samples per second. Always the same samples for the same Song and rate. */
+export function makeMatter(song: SongName, rate: number): Matter {
+  if (song === 'pulse') return makePulse(rate);
+  return { ...makeKit(song, rate), hall: makeHall(rate, HALLS[song]), textures: Object.fromEntries(Object.entries(TEXTURES[song]).map(([name, make]) => [name, make(rate)])) };
 }

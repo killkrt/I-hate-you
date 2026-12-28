@@ -35,8 +35,9 @@ export function groundAt(road: Road, x: number): Ground {
 /** Whether x is under a Shelter, where the Rain does not reach. */
 export const isSheltered = (road: Road, x: number): boolean => road.shelters.some((at) => Math.abs(x - at) < CFG.RAIN.SHELTER);
 
-export function cartSpeedAt(road: Road, x: number, load: number): number {
+/** `drag` is how much a climb slows the Cart, compared with the usual: see `climbDrag`. */
+export function cartSpeedAt(road: Road, x: number, load: number, drag = 1): number {
   const weight = clamp(load / CFG.HEAVY_AT, 0, 1), s = slopeAt(road, x);
-  const hill = s > 0 ? Math.max(CFG.MIN_CLIMB, 1 - s * (CFG.UP_BASE + CFG.UP_LOAD * weight)) : 1 - s * CFG.DOWN;
+  const hill = s > 0 ? Math.max(CFG.MIN_CLIMB, 1 - s * drag * (CFG.UP_BASE + CFG.UP_LOAD * weight)) : 1 - s * CFG.DOWN;
   return (CFG.CART_SPEED_LIGHT + (CFG.CART_SPEED_HEAVY - CFG.CART_SPEED_LIGHT) * weight) * hill;
 }

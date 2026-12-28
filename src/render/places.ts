@@ -14,6 +14,13 @@ export interface HillPlan {
 /** The one thing on the horizon that is seen nowhere else. It stands between the first hills and the second. */
 export interface LandmarkPlan { picture: string; x: number; parallax: number; sink: number; scale: number; haze: number; mist: number }
 
+/** What stands over the Road where the Rain does not reach. Every other one along a Road is mirrored. */
+export interface ShelterPlan {
+  far: string; // drawn before the ground, which hides its feet
+  roof: number; // how high its top stands above the ground: there the drops end
+  near?: { pier: string; stump: string; at: number }; // what stands in front of the Road, and how far from the middle
+}
+
 export interface Place {
   days: Look[]; // they follow each other in this order; where a Journey starts in it depends on the seed it started from
   dusk: Look;
@@ -22,7 +29,9 @@ export interface Place {
   moon: { x: number; way: number; y: number; radius: number }; // x and way are shares of the view's width: where it starts and how far it goes in a Journey
   hills: HillPlan[]; // from far to near
   landmark: LandmarkPlan;
+  shelter?: ShelterPlan; // missing where it never rains
   pineShare: number; // how many trees of the wood behind the Road are pines, 0..1; the others are dead
+  bare?: { trees: number }; // a land of stone: how many of the trees still stand there, 0..1. The grass has no colour, and cairns mark the Road
 }
 
 const sunny: Look = {
@@ -92,10 +101,51 @@ const hollowmere: Place = {
     { picture: 'hillNear', flip: true, parallax: 0.3, scale: 1.3, squash: 0.85, foot: 6, shift: -120, haze: 0.32, mist: 1 },
   ],
   landmark: { picture: 'viaduct', x: 90, parallax: 0.075, sink: -42, scale: 0.86, haze: 0.5, mist: 0.9 },
+  shelter: { far: 'archFar', roof: 96, near: { pier: 'archNear', stump: 'archStump', at: 28 } }, // roof: `deck` of ARCH, in tools/art/land.py
   pineShare: 0.3,
 };
 
-const PLACES: Record<VillageId, Place> = { ashford, hollowmere };
+// A mountain pass: thin, cold air in which even what is far away is sharp, a deep blue sky, bare stone.
+// The great beacon stands over the pass: the parallax and x of the landmark put it in the middle of the
+// view when the Cart gets there. The moon goes down behind it from one Night to the next.
+const cairnwick: Place = {
+  days: [
+    {
+      top: [0.022, 0.095, 0.31], low: [0.31, 0.52, 0.76], ambient: [1.4, 1.7, 2.1], fog: [0.22, 0.35, 0.5],
+      sunlight: [4.6, 4.5, 4.1], disc: [1], day: [1], clear: [1.4], mist: [0.05], moon: [0], stars: [0],
+    },
+    {
+      top: [0.075, 0.145, 0.27], low: [0.4, 0.54, 0.69], ambient: [1.5, 1.72, 2], fog: [0.26, 0.36, 0.47],
+      sunlight: [2.7, 2.7, 2.6], disc: [0.8], day: [1], clear: [0.6], mist: [0.14], moon: [0], stars: [0],
+    },
+    {
+      top: [0.045, 0.12, 0.28], low: [0.36, 0.54, 0.73], ambient: [1.44, 1.7, 2.05], fog: [0.24, 0.36, 0.49],
+      sunlight: [3.8, 3.75, 3.5], disc: [0.95], day: [1], clear: [1.05], mist: [0.08], moon: [0], stars: [0],
+    },
+  ],
+  dusk: {
+    top: [0.01, 0.015, 0.032], low: [0.07, 0.058, 0.075], ambient: [0.28, 0.31, 0.38], fog: [0.026, 0.03, 0.042],
+    sunlight: [0.1, 0.05, 0.03], disc: [0], day: [0], clear: [0.7], mist: [0.5], moon: [0.4], stars: [0.9],
+  },
+  night: {
+    top: [0.0035, 0.0065, 0.0145], low: [0.0165, 0.0265, 0.045], ambient: [0.165, 0.215, 0.31], fog: [0.0095, 0.0155, 0.0265],
+    sunlight: [0, 0, 0], disc: [0], day: [0], clear: [1.3], mist: [0.45], moon: [0.5], stars: [2],
+  },
+  fog: 0.6,
+  moon: { x: 0.86, way: -0.7, y: 52, radius: 6.6 },
+  hills: [
+    { picture: 'peaks', parallax: 0.045, scale: 1.4, foot: 4, shift: 60, haze: 0.62, mist: 0.4 },
+    { picture: 'crags', parallax: 0.15, scale: 1.35, foot: 6, shift: -60, haze: 0.4, mist: 0.6 },
+    { picture: 'crags', flip: true, parallax: 0.3, scale: 1, squash: 1.15, foot: 24, shift: 140, haze: 0.24, mist: 0.75 },
+    { picture: 'crags', parallax: 0.42, scale: 1.2, squash: 0.85, foot: 50, shift: 40, haze: 0.14, mist: 0.6 }, // below the Road: seen only from its slopes
+  ],
+  landmark: { picture: 'oldBeacon', x: 160, parallax: 0.1, sink: -44, scale: 0.9, haze: 0.3, mist: 0.6 },
+  shelter: { far: 'overhang', roof: 88 }, // roof: `top` of OVERHANG, in tools/art/land.py
+  pineShare: 0.4,
+  bare: { trees: 0.07 },
+};
+
+const PLACES: Record<VillageId, Place> = { ashford, hollowmere, cairnwick };
 const byName = new Map(VILLAGE_IDS.map((id) => [VILLAGES[id].name, PLACES[id]]));
 
 export const placeOf = (village: Village): Place => byName.get(village.name)!;

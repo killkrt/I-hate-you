@@ -66,7 +66,7 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 - **Three Moves, all paid from the Torch:**
   - **Strike** — cheapest; a close blow against the nearest Shades.
   - **Burst** — mid cost; burns every Shade around the Bearer.
-  - **Throw** — hurls fire at a distant Shade. A Thief running with loot is targeted first; with nothing to hit, no Fire is spent.
+  - **Throw** — hurls fire at a distant Shade. A Thief running with loot is targeted first, then a Hurler within range, then the nearest Shade (the Hurler was added on 2026-12-28); with nothing to hit, no Fire is spent.
 - A Move the Torch cannot pay for is refused: the Bearer never Falls by using a Move.
 
 ## The Caravan
@@ -74,14 +74,15 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 - **Wanderers** are met along the Road and hired for Fire; once hired they are **Followers**.
 - Followers act on their own. The player gives no orders: the only decision is whom to hire.
 - Followers stay in the Village when the Journey ends. Every Journey starts alone, unless the player has bought the Improvement that adds a **Companion**.
-- Kinds so far: **Guard** (close range), **Slinger** (ranged) and **Lamplighter** (does not fight: at Night it stands at the barricade on its side, and its light slows Shades and keeps the Torch from burning down).
+- Kinds so far: **Guard** (close range), **Slinger** (ranged) and **Lamplighter** (does not fight: at Night it stands at the barricade on its side, and its light slows Shades, makes every blow hurt them 40% more and keeps the Torch from burning down).
 - Guards and Slingers are on every Road from the start. Every further kind is bought as an Improvement (changed on 2026-12-26: relighting a Village used to add one for free).
 
 ## The Dark
 
 - **Shades** come for the Fire. What they are is never explained.
-- Kinds so far: **Prowler** (walks in and steals), **Thief** (grabs Fire and flees — it can be caught), **Brute** (large, slow, hard-hitting), **Lurker** (hides along the Road by Day).
+- Kinds so far: **Prowler** (walks in and steals), **Thief** (grabs Fire and flees — it can be caught), **Brute** (large, slow, hard-hitting), **Lurker** (hides along the Road by Day), and from Cairnwick on **Hurler** (stays in the dark and hurls stones; it groans like a huge tree, and its stone is heard in the air and as it lands).
 - Ashford has Prowlers, Thieves, Lurkers and a single Brute, on the third Night. From Hollowmere on, Brutes are a regular part of the Night. Each later Village introduces one new kind.
+- **Hurler** (agreed on 2026-12-28; the rules are built). In Cairnwick one comes alone on the first Night, and from the second on they are part of the waves. It stops beyond the reach of the Slingers and hurls stones at whatever stands first between it and the Cart: a barricade, a Follower or the Bearer. Its arm goes back before each stone, and the stone flies slowly to the place it was aimed at: the Bearer avoids it by moving, or by standing behind a barricade. With nothing left to hit it walks in and steals. The answers are a Throw, or leaving the light to reach it.
 
 ## The Road
 
@@ -97,13 +98,15 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
   - Shades, Followers, the cost of the Moves and the reach of the light do not change.
   - When it falls is settled as the Journey starts: resuming from a dawn brings back the same Rain.
   - What it took is named among the losses at the end of the Journey.
-- **Shelters** (agreed on 2026-12-28; built and accepted). Under a Shelter it does not rain, on the Cart or on the Bearer. To stay there the player makes Camp and breaks it afterwards: the price is time. Each Road where it rains has three or four, always in the same places and never on High ground, so that a Night is spent either well placed or dry. In Hollowmere they are ruined arches of the viaduct: four, two at the bottom of a Hollow and two on level ground.
+- **Shelters** (agreed on 2026-12-28; built and accepted). Under a Shelter it does not rain, on the Cart or on the Bearer. To stay there the player makes Camp and breaks it afterwards: the price is time. Each Road where it rains has three or four, always in the same places and never on High ground, so that a Night is spent either well placed or dry. In Hollowmere they are ruined arches of the viaduct: four, two at the bottom of a Hollow and two on level ground. In Cairnwick they are overhanging rocks (built on 2026-12-28): three, on the terraces and on the first ledge of the descent.
 
 ## The Campaign
 
 - Six Villages in a fixed order, then one longer and harder final Journey.
 - The first three Villages are **Ashford**, **Hollowmere** and **Cairnwick**. A Village opens when the one before it is relit.
 - Hollowmere takes as long as Ashford but its Road is harsher: long climbs, deep Hollows and little High ground.
+- Cairnwick (agreed on 2026-12-28; its Road and its Nights are built and measured) lies beyond a long mountain pass, much higher than any Road before it. On a slope the two sides differ: Shades rush down from above and climb slowly from below. Two terraces break the climb, two ledges break the descent, and the top of the pass is the only High ground. A Shelter stands on each terrace and on the first ledge. It takes as long as the others.
+- After Cairnwick the Campaign screen says that the Road beyond is still dark, and names no other Village until one can be reached.
 - Delivered Fire buys **Improvements** in four areas: the Cart, the Bearer, new kinds of Wanderers on the Road, and the Companion. The first four:
 
 | Area | Improvement |
@@ -113,6 +116,7 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 | Wanderers | Lamplighters can be met and hired along the Road |
 | Companion | One Follower of any available kind sets out with the Bearer, chosen before each Journey at no cost |
 
+- Two more are offered once Hollowmere is relit (agreed on 2026-12-28; built; the first costs 6 Fire and the second 8), because by then the average player has earned about 22 Fire and the first four cost 26 in all: **Better wheels** (the Cart slows down less uphill) and **Stronger Throw** (a Throw does more damage at the same cost).
 - Improvements are bought for good, on a simple screen between Journeys, and also count when replaying a Village. After Ashford the player can afford about two of the four.
 - Improvements help but are never required: a Village can be relit without them.
 - A relit Village can be replayed. Only the best result counts: replaying pays just the difference when the player does better.
@@ -143,6 +147,7 @@ At the Cart, a press let go halfway between tap and hold does nothing, and walki
   - **The land:** wooded hills in layers of mist, a ruined castle, dead trees, heavy clouds; the moon shows only from dusk to dawn.
   - **Colour of the dark:** muted, almost grey, against the orange of the Fire. Day is clearly daylight, with no moon, and its sky changes from one Day to the next: half are sunny, the others half cloudy or overcast (changed on 2026-12-26: it used to be as dark as the reference). This is only a look; Weather that changes the rules is still to come. Night is dark, as in the reference, and slightly blue.
   - **Hollowmere** has the same land in another air: pale green mist that never quite clears, mostly dead trees, a larger moon, and a broken viaduct across a valley instead of the castle. Everything above about light and dark holds there too, but none of its Days is fully clear and its Night is slightly green instead of blue.
+  - **Cairnwick** (agreed and built on 2026-12-28) is bare stone in cold, clear, bluish air, with hardly a tree and many stars. A great beacon, long gone out, stands on the pass among cairns.
   - **Scale:** the screen is 200 units tall; a person is about 24.
   - **Lettering:** Cinzel, capitals as if cut in stone, for titles and buttons; EB Garamond for texts and numbers (2026-12-26: they replaced a terminal font).
 - Sound is ambience first: wind, steps, and a fire whose crackle tells how much Load is left. Dark, modern electronic music follows what is happening rather than playing as a fixed soundtrack. Decided on 2026-12-27:
@@ -151,10 +156,10 @@ At the Cart, a press let go halfway between tap and hold does nothing, and walki
   - **The two fires speak.** The Cart's fire is full and deep with a large Load, thin and broken with a small one; its crackles are heard in full inside its light, and fade to nothing beyond it. The Torch is the one the player must always hear: it stands out over the Cart's, gets duller as it burns down, gasps faster and faster when it is low, and is heard drinking from the Cart until it is full.
   - **Shades** have sounds that are neither human nor animal, one per kind, so that a kind can be told by ear.
   - **People have no voice:** Bearer, Followers and Wanderers are heard only through bodies and tools.
-  - **The land** is wind, creaking trees, the Cart's wheels, and a few distant crows by Day that fall silent at nightfall. Every Village uses the same sounds with its own settings; Day and Night sound different.
+  - **The land** is wind, creaking trees, the Cart's wheels, and a few distant crows by Day that fall silent at nightfall. Every Village uses the same sounds with its own settings; Day and Night sound different. In Cairnwick the wind is thin and high by Day and gusty at Night, creaks are rare and crows are more frequent (chosen by the author on 2026-12-28).
   - **Left and right.** A sound comes from the side where it happens, as seen from the centre of the screen, and fades with distance, down to silence about one screen beyond the edge.
   - **Nightfall, dawn, arrival and the loss of the Fire** are marked by the sounds of the world changing, and by the Music: a sparse beat comes in at dusk and is gone at dawn. No single note or chord announces them (changed on 2026-12-27: they used to be marked by the world only).
-  - **The Music** is made by code (see [ADR 0004](adr/0004-music-is-generated-by-code.md)) and has no melody in front. By Day it is only atmosphere. Shades nearby fill the drums and the bass; a Torch that is going out muffles everything; the Load warms the chords; a **Defence** that gives way makes the drums fall apart. On the screens it is a distant atmosphere, without drums.
+  - **The Music** is made by code (see [ADR 0004](adr/0004-music-is-generated-by-code.md)) and has no melody in front. By Day it is only atmosphere. Shades nearby fill the drums and the bass; a Torch that is going out muffles everything; the Load warms the chords; a **Defence** that gives way makes the drums fall apart. On the screens it is a distant atmosphere, without drums. Each Village has a Song of its own (chosen by the author on 2026-12-28): **Steady pulse**, the first piece the game had, in Ashford; **Embers** in Hollowmere, slow and dark, with a harmonium and skin drums; **Dead beacon** in Cairnwick, fast and hard, with bowed iron and a straight kick.
   - **When sounds pile up**, this order stays audible: the Torch going out and Fire being stolen, the Bearer's Moves, Shades, Followers, ambience.
   - **Screens** have a few quiet sounds, with the wind going on underneath. The player turns sounds and Music on or off, each on its own, with two buttons beside the one for pause, and sets how loud they are on a screen reached from the title and from pause.
 - The first Village teaches by playing, without tutorial text.
@@ -229,21 +234,81 @@ The average player in Hollowmere under the Rain, 400 Journeys each, measured on 
 | None | | 56% | 7 |
 | Larger Torch | 4 | 63% | 5 |
 | Sturdier barricades | 6 | 72% | 10 |
-| Lamplighters | 6 | 69% | 2 |
+| Lamplighters | 6 | 91% | 4 |
 | Companion | 10 | 93% / 65% | 15 / 9 |
 | Barricades + Torch | 10 | 72% | 9 |
-| Torch + Lamplighters | 10 | 78% | 2 |
-| Barricades + Lamplighters | 12 | 73% | 2 |
+| Torch + Lamplighters | 10 | 95% | 3 |
+| Barricades + Lamplighters | 12 | 92% | 5 |
 | Torch + Companion | 14 | 94% / 69% | 14 / 8 |
 | Barricades + Companion | 16 | 94% / 79% | 19 / 12 |
-| Lamplighters + Companion | 16 | 93% / 74% | 6 / 3 |
+| Lamplighters + Companion | 16 | 98% / 94% | 11 / 5 |
 
-The six pairs arrive 79% of the time on average, over every kind of Companion.
+The six pairs arrive 87% of the time on average, over every kind of Companion. It was 79% before the light of the Lamplighters made blows hurt more: the rows with Lamplighters were measured again on 2026-12-28, with that rule.
 
 - **Prices.** The average player delivers 15 Fire from Ashford, half of the times 15 or more: enough for two Improvements, but not for the two pairs that cost 16. The Rain did not change the prices.
-- **The Companion is the strongest Improvement** when it is a Slinger: alone it arrives more often, and with more Fire, than any pair without it. The Rain hardly changes how often it arrives, but takes a third of what it delivers when it falls three times. A higher price makes up for this only in part. It was chosen over making the Companion weaker (2026-12-27), so the target "no pair is clearly the best" is not fully met.
-- **Lamplighters save Journeys, not Fire.** They take the place of a third of the fighters, so the Bearer fights more. A Lamplighter as the Companion arrives 81% of the time and delivers 3 Fire. So little Fire is left with them that the Rain weighs more: with Lamplighters alone the average player arrives 84% of the time when it never rains and 55% with three Rains.
-- **A Lamplighter survives.** Of those with the Caravan at nightfall, 98% are alive at dawn on the first Night, 98% on the second and 87% on the third; in Ashford almost all of them. Nights in which the Fire goes out are left out of this count.
+- **The Companion is the strongest Improvement** when it is a Slinger: alone it brings more Fire than any pair without it, and only the pairs with Lamplighters arrive as often. The Rain hardly changes how often it arrives, but takes a third of what it delivers when it falls three times. A higher price makes up for this only in part. It was chosen over making the Companion weaker (2026-12-27), so the target "no pair is clearly the best" is not fully met.
+- **Lamplighters save Journeys, not Fire.** They take the place of a third of the fighters, so the Bearer fights more; their light makes up for it. Alone they arrive almost as often as a Slinger as the Companion, but deliver 4 Fire against 15. A Lamplighter as the Companion arrives 98% of the time and delivers 8 Fire. With Lamplighters alone the average player arrives 94% of the time when it never rains and 85% with three Rains.
+- **In Ashford they cost Fire:** the average player arrives 98% of the time instead of 96%, and delivers 11 Fire instead of 15.
+- **A Lamplighter survives.** Of those with the Caravan at nightfall, almost all are alive at dawn on every Night, in Hollowmere as in Ashford. Nights in which the Fire goes out are left out of this count.
+
+## What was measured for Cairnwick
+
+Measured on 2026-12-28 with 400 Journeys per scripted player, with Rain and Shelters and without Improvements. The numbers of the first two Villages did not change.
+
+| Player | Arrives | Delivers |
+|---|---|---|
+| Skilled: picks the Camp site | 67% | 7 Fire |
+| Average: camps wherever night falls | 41% | 4 Fire |
+| Fights well but never spends | 0% | |
+
+- **It is much harder than Hollowmere for good play too:** there the skilled player arrives 97% of the time. Improvements are not required, but they are missed.
+- **Two numbers were settled.** The waves of the third Night grow to 10 Shades per side (9 before), and the descent has a second ledge. Without it Better wheels were worth nothing: they carried the Cart to the worst place of the Road just as the third Night fell.
+
+What the same Night costs the average player's Caravan, by where it camps (about 95 Journeys):
+
+| Camp | Fire lost, third Night | Followers lost | The Fire goes out |
+|---|---|---|---|
+| On a slope | 24.8 | 3.1 | 54% |
+| On a terrace or a ledge | 24.5 | 2.9 | 47% |
+| On the pass | 25.0 | 0.7 | 15% |
+
+- **A slope and a terrace hardly differ.** The gap is 7 points on the third Night, about 1 Fire on the second and next to nothing on the first. Only the pass is clearly better, and on the first two Nights it saves Followers, not Fire. A terrace is worth stopping on for its Shelter, not for its level ground.
+
+### The six Improvements in Cairnwick
+
+The average player, 400 Journeys each. Where there is a Companion, the first number is with a Slinger and the second with a Guard.
+
+| Improvement | Price | Arrives | Delivers |
+|---|---|---|---|
+| None | | 41% | 4 |
+| Larger Torch | 4 | 47% | 4 |
+| Sturdier barricades | 6 | 53% | 6 |
+| Lamplighters | 6 | 42% | 2 |
+| Companion | 10 | 82% / 53% | 8 / 6 |
+| Better wheels | 6 | 59% | 4 |
+| Stronger Throw | 8 | 73% | 8 |
+
+With three Improvements, 200 Journeys for each set and each kind of Companion:
+
+| Sets of three | Arrives |
+|---|---|
+| All twenty | 80% |
+| The ten without Lamplighters | 85% |
+| The ten with Lamplighters | 76% |
+
+What the two new ones do where they count in replays, 400 Journeys each:
+
+| Improvement | Ashford: arrives | delivers | Hollowmere: arrives | delivers |
+|---|---|---|---|---|
+| Neither | 96% | 15 | 56% | 7 |
+| Better wheels | 99% | 25 | 84% | 7 |
+| Stronger Throw | 95% | 16 | 64% | 8 |
+
+- **Prices.** With 22 Fire every set of three can be bought except the three that cost 24: Companion and Stronger Throw together with Sturdier barricades, Lamplighters or Better wheels.
+- **Neither of the two new ones is clearly the best buy.** Stronger Throw is the better one for going straight to Cairnwick, and does little elsewhere. Better wheels help in every Village: in Ashford the Cart often arrives before the third Night, so a replay there brings about 9 Fire more, which is more than they cost.
+- **Lamplighters no longer do harm in Cairnwick** (changed on 2026-12-28). They take the place of a third of the fighters met on the Road, and their light, which only slowed Shades, did not make up for it: the average player arrived 22% of the time with them and 41% without, and the ten sets with them 53%. Now every blow hurts a Shade in their light 40% more, whoever strikes it. With them alone the average player arrives as often as without, though with less Fire, and the skilled one 88% of the time instead of 67%.
+- **What else was tried.** Meeting Lamplighters in addition to the fighters, not in their place, was not enough by itself (27%, over 200 Journeys), nor with their price halved as well (36%, over 400).
+- **The sets of three arrive a little more often than planned:** 80% against a target of 75%. Those with Lamplighters are on target; those without are at 85%, as before.
 
 ## Open risks
 
@@ -253,14 +318,16 @@ The six pairs arrive 79% of the time on average, over every kind of Companion.
 - **Size.** Seven hand-shaped Roads, about eight kinds of Followers, eight to ten kinds of Shades, Weather, Sites, modelled art and shaders on two platforms is a lot for a personal project. Build in layers and expect to cut.
 - **Random Weather on a learnable Road.** Weather that changes without the player's doing can undo a plan; the warning must be early and readable.
 - **Shelters are worth a stop only when it is well chosen, and not by much.** Measured on 2026-12-28 with Hollowmere settled: over 400 Journeys the skilled scripted player gains 0.8 Fire on average by stopping when the wait does not spoil the next Night, and nothing from the same stops with a Rain that takes nothing. It stops in a quarter of the Journeys and gains about 3 Fire in those. The places of the Shelters were chosen on those same Journeys; on others, with almost the same waves, the gain is about 0.4. With 5 Fire lost in a Rain instead of 3 it would be about 0.8. Whether a person sees when it pays is to be watched in play.
-- **Rain can weigh on who is already short of Fire.** Without Improvements it moves the arrivals of the average player by about 8 points, from none to three Rains; with Lamplighters by about 30.
+- **Rain can weigh on who is already short of Fire.** Without Improvements it moves the arrivals of the average player by about 8 points, from none to three Rains, in Hollowmere, and with Lamplighters by about 9. In Cairnwick it weighs far more: from 53% to 27% without Improvements, and from 63% to 19% with Lamplighters.
 - **Shaders on phones.** Full-resolution lighting must stay cheap enough for mobile browsers.
 - **Two sources of sound.** Recordings sit beside a wind made by code (decided on 2026-12-27, after blows and then fires made by code sounded false). They may not seem to belong to one place, and only the author's ear can judge that.
+
+- **A stone out of the dark.** The Hurler is the first Shade that strikes from a distance. If its arm going back is not seen at Night on a phone, its blows will seem unfair. It is built and tried before anything else in Cairnwick.
 
 ## Not decided yet
 
 - The kinds of Followers and Shades beyond those listed, and which Village introduces which.
-- The Improvements beyond the first four, and their prices.
+- The Improvements beyond the first six.
 - The names of the Villages after Cairnwick.
 - The exact Sites, and the effects of wind and fog.
 - What makes the final Journey different, beyond being longer and harder.
@@ -274,4 +341,5 @@ The six pairs arrive 79% of the time on average, over every kind of Companion.
 5. **Sound** — built: ambience and effects as described under *Look and sound*, with a sound test page to judge them by ear. No music. Every sound that was in doubt was chosen by the author, by ear, on 2026-12-27. Branch `milestone-sound`.
 6. **Music** — specified in `.scratch/music/spec.md`, chosen by ear on a prototype. Branch `milestone-music`, after step 5.
 7. **Rain** — done, specified in `.scratch/rain/spec.md`: Rain and Shelters as described under *The Road*. The Rain is built, with its look and its sound; the Shelters have their rules and their arch; Hollowmere is settled again under it. Closed by the author on 2026-12-28. Branch `milestone-rain`.
-8. Everything after that is to be planned.
+8. **Cairnwick** — planned on 2026-12-28, specified in `.scratch/cairnwick/spec.md`: the third Village, the Hurler and two more Improvements. Branch `milestone-cairnwick`.
+9. Everything after that is to be planned.

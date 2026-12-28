@@ -5,7 +5,7 @@ import type { Village } from './villages.ts';
 
 export type Side = -1 | 1;
 export type FollowerKind = keyof typeof CFG.FOLLOWERS;
-export type ShadeKind = 'prowler' | 'thief' | 'brute' | 'lurker';
+export type ShadeKind = 'prowler' | 'thief' | 'brute' | 'lurker' | 'hurler';
 export type MoveKind = 'strike' | 'burst' | 'throw';
 
 /** What the player holds down right now. Identical for keyboard, touch and gamepad. */
@@ -45,12 +45,18 @@ export interface Shade {
   hp: number;
   cooldown: number;
   loot: number; // Fire carried away; above zero the Shade is fleeing
+  arm: number; // seconds a Hurler's arm has been going back; 0 when it is not
   face: Side;
 }
 
 export interface Barricade { side: Side; x: number; hp: number }
 
 export interface ThrownFire { id: number; from: number; x: number; target: number; to: number }
+
+/** What a stone is aimed at: `b1` or `b-1` for the barricade of a side, `f` and its id for a Follower. */
+export type StoneTarget = 'bearer' | `b${Side}` | `f${number}`;
+/** A stone in the air. It falls on the place its target had when it was hurled. */
+export interface Stone { id: number; from: number; to: number; target: StoneTarget; time: number } // time: seconds in the air
 
 export interface Bearer {
   x: number;
@@ -94,6 +100,8 @@ export type GameEvent =
   | { type: 'shadeDies'; x: number; kind: ShadeKind }
   | { type: 'shadeBurns'; x: number; kind: ShadeKind }
   | { type: 'lurkerWakes'; x: number }
+  | { type: 'stoneFlies'; x: number } // from where it was hurled
+  | { type: 'stoneLands'; x: number; on: 'wood' | 'person' | 'ground' }
   | { type: 'followerHit'; id: number }
   | { type: 'followerAttacks'; id: number; kind: FollowerKind; x: number; to: number }
   | { type: 'followerDies'; x: number }
@@ -130,6 +138,7 @@ export interface Journey {
   shades: Shade[];
   barricades: Barricade[];
   thrown: ThrownFire[];
+  stones: Stone[];
   target: ActionTarget | null; // what the action button points at
   work: { target: ActionTarget | null; time: number; spent: boolean }; // the action in progress
   events: GameEvent[]; // events of the last step only

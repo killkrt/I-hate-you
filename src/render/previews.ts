@@ -9,20 +9,21 @@ import type { Frame, Scene } from './scene.ts';
 export type Previews = Record<ImprovementId, HTMLCanvasElement>;
 
 const CART = 300; // where the Cart stands in every one of them: level ground, away from the start
+const CLIMB = 1230; // the middle of a long climb
 
 /** A moment made up for the picture. Nothing of it is ever played. */
-function stage(improvement: ImprovementId, night: boolean): Journey {
+function stage(improvement: ImprovementId, night: boolean, at = CART): Journey {
   const j = createJourney(1, undefined, [improvement]);
   j.things = [];
   j.followers = [];
   j.outcome = 'lost'; // over, so that no sign is drawn; the Fire burns as long as there is a Load
-  j.cart.x = CART;
+  j.cart.x = at;
   j.clock = 40; // the middle of a Day or of a Night
   if (night) { j.phase = 'night'; j.cart.camped = true; }
   return j;
 }
 function addShade(j: Journey, kind: ShadeKind, x: number, face: Side): void {
-  j.shades.push({ id: j.nextId++, kind, x, hp: CFG.SHADES[kind].hp, cooldown: 0, loot: 0, face });
+  j.shades.push({ id: j.nextId++, kind, x, hp: CFG.SHADES[kind].hp, cooldown: 0, loot: 0, arm: 0, face });
 }
 
 const STAGES: Record<ImprovementId, () => [Journey, Frame]> = {
@@ -53,6 +54,18 @@ const STAGES: Record<ImprovementId, () => [Journey, Frame]> = {
     j.bearer.x = CART + 62;
     addFollower(j, FIRST_COMPANION, j.bearer.x - 19);
     return [j, { x: j.bearer.x - 12, wide: 100 }];
+  },
+  wheels: () => {
+    const j = stage('wheels', false, CLIMB);
+    j.bearer.x = CLIMB - 200; // out of the picture
+    return [j, { x: CLIMB, wide: 110 }];
+  },
+  throw: () => {
+    const j = stage('throw', true), x = CART + 230; // far from the Cart, in the dark
+    j.bearer.x = x - 60;
+    addShade(j, 'hurler', x + 14, -1);
+    j.thrown.push({ id: j.nextId++, from: j.bearer.x, x: x - 14, target: j.shades[0].id, to: x + 14 });
+    return [j, { x, wide: 100 }];
   },
 };
 

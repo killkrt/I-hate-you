@@ -12,12 +12,14 @@ const balance = (...words: string[]): string =>
 test('the balance report plays Ashford unless another Village is chosen', () => {
   assert.match(balance('2'), /Ashford, 2 Journeys/);
   assert.match(balance('hollowmere', '2'), /Hollowmere, 2 Journeys/);
+  assert.match(balance('cairnwick', '2'), /Cairnwick, 2 Journeys/);
   assert.match(balance('2', 'hollowmere', 'hollowmere.emberDrop=0.3'), /Hollowmere, 2 Journeys/);
 });
 
 test('the balance report plays with the Improvements it is given', () => {
   assert.match(balance('2'), /Ashford, 2 Journeys per style, no Improvements/);
   assert.match(balance('torch', '2', 'hollowmere', 'barricades'), /Hollowmere, 2 Journeys per style, with Larger Torch and Sturdier barricades/);
+  assert.match(balance('wheels', '2', 'cairnwick', 'throw'), /Cairnwick, 2 Journeys per style, with Better wheels and Stronger Throw/);
   const gathered = (...words: string[]): number => Number(/^does nothing(?:\s+\S+){5}\s+(\S+)/m.exec(balance('2', ...words))![1]);
   assert.equal(gathered('torch') - gathered(), 3); // a fuller Torch at the start is all the difference to who does nothing
 });
@@ -50,7 +52,7 @@ test('the balance report refuses a word it does not know', () => {
     try { balance(...words); } catch (error) { return String((error as { stderr: string }).stderr); }
     return '';
   };
-  assert.match(complaint('cairnwick', '2'), /no Village, Improvement or Follower called cairnwick/);
+  assert.match(complaint('atlantis', '2'), /no Village, Improvement or Follower called atlantis/);
   assert.match(complaint('toString', '2'), /no Village, Improvement or Follower called toString/);
   assert.match(complaint('hollowmere', '0'), /at least one Journey/);
   assert.match(complaint('2', 'hollowmere.embers=1'), /no numeric setting called hollowmere\.embers/);
@@ -58,7 +60,7 @@ test('the balance report refuses a word it does not know', () => {
 
 test('in the balance report the same Night costs more Followers in a Hollow than on High ground', () => {
   const line = /High ground: \S+ Fire, (\S+) Followers, out \d+%.+Hollow: \S+ Fire, (\S+) Followers, out \d+%\s+\((\d+) Nights\)/;
-  for (const village of ['ashford', 'hollowmere']) {
+  for (const village of ['ashford', 'hollowmere', 'cairnwick']) {
     const nights = balance(village, '12').split('\n').filter((text) => /^\s*Night \d/.test(text)).map((text) => line.exec(text));
     assert.ok(nights.length >= 3, village);
     for (const night of nights) {

@@ -5,8 +5,9 @@ import { LOW_TORCH } from '../src/sim/fire.ts';
 import { addFollower } from '../src/sim/followers.ts';
 import { spawnShade } from '../src/sim/shades.ts';
 import type { GameEvent, Journey } from '../src/sim/types.ts';
-import type { Village } from '../src/sim/villages.ts';
-import { BLOWS, makeMatter } from '../src/sound/matter.ts';
+import { VILLAGES, type Village } from '../src/sim/villages.ts';
+import { makeMatter, SONGS } from '../src/sound/matter.ts';
+import { soundOf } from '../src/sound/places.ts';
 import { NO_MUSIC, Score, silence, type Heard, type Mood } from '../src/sound/score.ts';
 import { emptyJourney, testEachVillage } from './helpers.ts';
 
@@ -219,13 +220,23 @@ testEachVillage('Music off silences only the Music, sounds off only the sounds',
   assert.deepEqual(hear(false, false), silence());
 });
 
-test('what the Music is made of is made whole: no silence, no gap in the numbers, nothing above 1 in a blow', () => {
-  const matter = makeMatter(8000); // fewer samples than in the game, to be quick
+test('every Village has a Song of its own', () => {
+  const songs = Object.values(VILLAGES).map((village) => soundOf(village).song);
+  assert.equal(new Set(songs).size, songs.length);
+});
+
+testEachVillage('the Song of the Village is heard in its Journey, in its endings and on the screens over it', (village) => {
+  const j = midnight(village), score = new Score(), listener = { x: j.bearer.x, width: SCREEN }, { song } = soundOf(village);
+  for (const { music } of [score.read(j, [], listener), score.read({ ...j, outcome: 'arrived' }, [], listener, 0.1), score.read({ ...j, outcome: 'lost' }, [], listener, 0.1), score.onScreen(j), score.onScreen(j, listener)]) assert.equal(music.song, song);
+});
+
+for (const song of SONGS) test(`what ${song} is made of is made whole: no silence, no gap in the numbers, nothing above 1 in a blow`, () => {
+  const matter = makeMatter(song, 8000); // fewer samples than in the game, to be quick
   const loudest = (samples: Float32Array): number => samples.reduce((most, sample) => Math.max(most, Math.abs(sample)), 0);
-  for (const blow of BLOWS) for (const take of matter.blows[blow]) assert.ok(Math.abs(loudest(take) - 0.95) < 0.05, blow);
-  for (const blow of BLOWS) for (const take of matter.broken[blow]) assert.ok(take.every(Number.isFinite) && loudest(take) > 0.1 && loudest(take) <= 1, `${blow}, broken`);
-  for (const part of ['cloud', 'dust', 'hall'] as const) {
-    assert.equal(matter[part].length, 2, part);
-    for (const side of matter[part]) assert.ok(side.every(Number.isFinite) && loudest(side) > 0.01, part);
+  for (const [blow, takes] of Object.entries(matter.whole)) for (const take of takes) assert.ok(Math.abs(loudest(take) - 0.95) < 0.05, blow);
+  for (const [blow, takes] of Object.entries(matter.broken)) for (const take of takes) assert.ok(take.every(Number.isFinite) && loudest(take) > 0.1 && loudest(take) <= 1, `${blow}, broken`);
+  for (const [part, sides] of Object.entries({ hall: matter.hall, ...matter.textures })) {
+    assert.equal(sides.length, 2, part);
+    for (const side of sides) assert.ok(side.every(Number.isFinite) && loudest(side) > 0.01, part);
   }
 });

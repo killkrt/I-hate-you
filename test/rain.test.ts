@@ -1,6 +1,7 @@
 import atlas from '../src/art/atlas.json' with { type: 'json' };
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { placeOf } from '../src/render/places.ts';
 import { lightRadius } from '../src/sim/cart.ts';
 import { CFG, DT } from '../src/sim/config.ts';
 import { addFollower } from '../src/sim/followers.ts';
@@ -33,6 +34,10 @@ test('in Hollowmere it rains from none to three times, each as often as the othe
   for (const seed of SEEDS) times[createJourney(seed, VILLAGES.hollowmere).rains.length]++;
   assert.equal(times.length, MOST + 1);
   for (const n of times) assert.ok(Math.abs(n / SEEDS.length - 1 / (MOST + 1)) < 0.04, String(times));
+});
+
+test('in Cairnwick it rains when it would in Hollowmere', () => {
+  for (const seed of SEEDS) assert.deepEqual(createJourney(seed, VILLAGES.cairnwick).rains, createJourney(seed, VILLAGES.hollowmere).rains);
 });
 
 test('no warning comes in the first seconds, a Rain ends before the warning of the next, and all fall within the usual length of a Journey', () => {
@@ -161,9 +166,12 @@ testEachVillage('Shelters stand only where it rains, three or four of them, and 
   }
 });
 
-test('the arch is seen to end where the Rain begins to be felt', () => {
-  const [left, , width] = atlas.sprites.archFar.rect, { SHELTER } = CFG.RAIN;
-  for (const edge of [-left, left + width]) assert.ok(Math.abs(edge - SHELTER) < 2.5, `the arch ends at ${edge}, the Shelter at ${SHELTER}: change \`half\` of ARCH in tools/art/land.py too`);
+testEachVillage('a Shelter is seen where it rains, and is seen to end where the Rain begins to be felt', (village) => {
+  const { shelter } = placeOf(village), { SHELTER } = CFG.RAIN;
+  assert.equal(!!shelter, village.road.shelters.length > 0);
+  if (!shelter) return;
+  const [left, , width] = (atlas.sprites as Record<string, { rect: number[] }>)[shelter.far].rect;
+  for (const edge of [-left, left + width]) assert.ok(Math.abs(edge - SHELTER) < 2.5, `${shelter.far} ends at ${edge}, the Shelter at ${SHELTER}: change its \`half\` in tools/art/land.py too`);
 });
 
 /** The Road of a Village with one Shelter, far enough along to be out of the way of everything else. */

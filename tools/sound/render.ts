@@ -1,11 +1,11 @@
-import { VILLAGE_IDS } from '../../src/sim/campaign.ts';
+import type { VillageId } from '../../src/sim/campaign.ts';
 import { DT } from '../../src/sim/config.ts';
 import { randomFrom } from '../../src/sim/math.ts';
 import { Instruments, UNBENT } from '../../src/sound/instruments.ts';
 import { lastsFor, silence, SILENT, type ContinuousSound, type Heard, type ShortSound } from '../../src/sound/score.ts';
 import { judge, judgeCrowd, judgeMusic, notMade, secondsToMake, type Recording, type Verdict } from './measures.ts';
 import { mostCrowded, MUST_BE_HEARD } from './night.ts';
-import { musicMoments, toMeasure } from './stage.ts';
+import { musicMoments, toMeasure, type Measured } from './stage.ts';
 
 // Runs in the windowless Chrome of the measuring command (tools/sound/measure.ts):
 // every sound is made by the game's own Instruments on a context that only
@@ -13,10 +13,14 @@ import { musicMoments, toMeasure } from './stage.ts';
 
 const RATE = 44100; // samples per second
 
-/** One verdict per sound of the game, in the order of the Score's lists. */
-export async function measureEverySound(): Promise<Verdict[]> {
+/** The sounds of the game in three groups, in the order of the Score's lists: those that end, those that go on, and the Shades, one kind and side after the other. */
+export type Group = 'short' | 'continuous' | 'shades';
+const groupOf = ({ name, lasts }: Measured): Group => (lasts !== undefined ? 'short' : /Left$|Right$/.test(name) ? 'shades' : 'continuous');
+
+/** One verdict per sound of a group. */
+export async function measureSounds(group: Group): Promise<Verdict[]> {
   const verdicts: Verdict[] = [];
-  for (const sound of toMeasure()) {
+  for (const sound of toMeasure().filter((sound) => groupOf(sound) === group)) {
     const seconds = secondsToMake(sound);
     try {
       const [centre, left, right, small, large] = await Promise.all([sound.centre, sound.left, sound.right, sound.small, sound.large].map((heard) => heard && make(heard, seconds)));
@@ -27,16 +31,16 @@ export async function measureEverySound(): Promise<Verdict[]> {
   return verdicts;
 }
 
-/** The Music alone, at each of its moments. */
-export async function measureMusic(): Promise<Verdict[]> {
-  const moments = musicMoments(), made = new Map(await Promise.all(moments.map(async ({ name, heard }) => [name, await make(Array<Heard>(Math.round(MUSIC_LASTS / DT)).fill(heard), MUSIC_LASTS)] as const)));
+/** The Song of a Village alone, at each of its moments. */
+export async function measureMusic(village: VillageId): Promise<Verdict[]> {
+  const moments = musicMoments(village), made = new Map(await Promise.all(moments.map(async ({ name, heard }) => [name, await make(Array<Heard>(Math.round(MUSIC_LASTS / DT)).fill(heard), MUSIC_LASTS)] as const)));
   return moments.map(({ name, louderThan, muffled }) => judgeMusic(name, made.get(name)!, { calmer: louderThan === undefined ? undefined : made.get(louderThan), muffled }));
 }
 const MUSIC_LASTS = 12; // seconds of it: more than a phrase, so that it is heard changing chord
 
-/** What must be heard in the most crowded Night of each Village, under every sky it can have: one verdict for each sound there. */
-export async function measureCrowdedNights(): Promise<Verdict[]> {
-  return (await Promise.all(VILLAGE_IDS.flatMap(mostCrowded).map(async ({ name, heard, seconds }) => {
+/** What must be heard in the most crowded Night on the Road to a Village, under every sky it can have: one verdict for each sound there. */
+export async function measureCrowdedNights(village: VillageId): Promise<Verdict[]> {
+  return (await Promise.all(mostCrowded(village).map(async ({ name, heard, seconds }) => {
     const together = make(heard, seconds);
     return Promise.all(MUST_BE_HEARD.map(async ({ sound, over }) => {
       const moments = heard.flatMap(({ cues }, i) => (cues.some((cue) => cue.sound === sound) ? [{ at: i * DT, lasts: Math.min(HEARD_WITHIN, lastsFor(sound)) }] : [])).filter(({ at, lasts }) => at + lasts < seconds);
@@ -58,8 +62,8 @@ function part(heard: Heard, only: boolean, sound: ShortSound, over?: ContinuousS
 async function make(heard: Heard | readonly Heard[], seconds: number): Promise<Recording> {
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE);
   const instruments = new Instruments(ctx, randomFrom(1)); // the Music is the same at every run
-  await instruments.ready;
-  const [first, ...next] = Array.isArray(heard) ? heard as readonly Heard[] : [heard as Heard];
+  const [first, ...next] = Array.isArray(heard) ? heard as readonly Heard[] : [heard as Heard], { song } = first.music;
+  await Promise.all([instruments.ready, song && instruments.prepare(song)]);
   instruments.play(first);
   next.forEach((now, i) => void ctx.suspend((i + 1) * DT).then(() => { instruments.play(now); return ctx.resume(); }));
   const made = await ctx.startRendering();

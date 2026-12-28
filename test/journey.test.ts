@@ -4,14 +4,14 @@ import { forecast, lightRadius } from '../src/sim/cart.ts';
 import { CFG } from '../src/sim/config.ts';
 import { IMPROVEMENT_IDS } from '../src/sim/improvements.ts';
 import { createJourney, step } from '../src/sim/journey.ts';
-import { cartSpeedAt, groundAt, prominenceAt, slopeAt, type Ground, type Road } from '../src/sim/road.ts';
+import { cartSpeedAt, groundAt, heightAt, prominenceAt, slopeAt, type Ground, type Road } from '../src/sim/road.ts';
 import { spawnShade } from '../src/sim/shades.ts';
 import { NO_INPUT, type ShadeKind } from '../src/sim/types.ts';
 import { VILLAGES, type Village } from '../src/sim/villages.ts';
 import { createBot, STYLES } from '../tools/bot.ts';
 import { emptyJourney, has, hold, testEachVillage } from './helpers.ts';
 
-const { ashford: ASHFORD, hollowmere: HOLLOWMERE } = VILLAGES;
+const { ashford: ASHFORD, hollowmere: HOLLOWMERE, cairnwick: CAIRNWICK } = VILLAGES;
 
 /** Every tenth unit of a Road, up to the Village. */
 const along = (road: Road): number[] => Array.from({ length: Math.floor(road.length / 10) }, (_, i) => i * 10);
@@ -136,6 +136,33 @@ test('all four kinds of Shades come to Hollowmere, and Brutes on every Night', (
     assert.deepEqual([...new Set(came.filter((s) => s.kind === 'brute').map((s) => s.night))].sort(), [1, 2, 3], `seed ${seed}`);
     assert.ok(createJourney(seed, HOLLOWMERE).things.some((t) => t.kind === 'lurker'), 'Lurkers wait along the Road');
   }
+});
+
+test('in Cairnwick a Hurler comes alone on the first Night, and in the waves of the others; elsewhere none comes', () => {
+  let first = 0, later = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const hurlers = shadesSeen(CAIRNWICK, seed, 3).filter((s) => s.kind === 'hurler'), [alone, ...others] = hurlers;
+    assert.equal(alone.night, 1, `seed ${seed}`);
+    assert.ok(others.every((s) => s.night > 1), `seed ${seed}: only one on the first Night`);
+    first++;
+    later += others.length;
+    for (const village of [ASHFORD, HOLLOWMERE]) assert.ok(shadesSeen(village, seed, 5).every((s) => s.kind !== 'hurler'), village.name);
+  }
+  assert.ok(later > 2 * first, `${later} in the later Nights`);
+});
+
+test("Cairnwick's Road climbs to a pass that is its only High ground, with level terraces on the way, two ledges beyond it and no deep Hollow", () => {
+  const { road } = CAIRNWICK, places = along(road), top = most(road, (x) => heightAt(road, x)), high = places.filter((x) => groundAt(road, x) === 'high');
+  assert.ok(Math.abs(heightAt(road, top) - 200) < 10);
+  assert.ok(top > road.length / 2, 'the climb is the longer part');
+  assert.ok(high.includes(top) && high.at(-1)! - high[0] === (high.length - 1) * 10, `one stretch around the top: ${high}`);
+  assert.ok(Math.min(...places.map((x) => prominenceAt(road, x))) > -12);
+  const flat = (x: number): boolean => Math.abs(slopeAt(road, x)) < 0.06;
+  const terraces = places.filter((x) => x > 200 && x < high[0] && flat(x) && !flat(x - 10));
+  assert.ok(terraces.length === 2 || terraces.length === 3, `terraces from ${terraces}`);
+  const ledges = places.filter((x) => x > high.at(-1)! && x < road.length - 50 && flat(x) && !flat(x - 10));
+  assert.equal(ledges.length, 2, `ledges from ${ledges}`);
+  for (const at of road.shelters) for (let x = at - CFG.RAIN.SHELTER; x <= at + CFG.RAIN.SHELTER; x++) assert.ok(flat(x) && groundAt(road, x) === 'level', `the Shelter at ${at}`);
 });
 
 test("Hollowmere's Road has longer climbs, deeper Hollows and less High ground than Ashford's", () => {

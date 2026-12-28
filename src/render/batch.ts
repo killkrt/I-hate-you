@@ -11,6 +11,7 @@ export interface DrawOptions {
   haze?: number; // 0 near, 1 lost in the distance
   mist?: number; // extra haze that gathers at its foot
   shade?: number; // darkens it, 0..1
+  bare?: boolean; // earth and grass take the colours of stone
   gloss?: number; // wet ground
   burn?: number; // 0..1, how much of it has burnt away
   ghost?: number; // 0..1, a see-through outline of something that is not there yet
@@ -52,7 +53,7 @@ export class Batch {
     };
     const a = at(s.x, s.y), b = at(s.x + s.w, s.y), d = at(s.x, s.y + s.h);
     this.quad(a.x, a.y, b.x - a.x, b.y - a.y, d.x - a.x, d.y - a.y, s.u, s.v, s.uw, s.vh, [
-      o.haze ?? 0, o.mist ?? 0, o.shade ?? 1, o.gloss ?? 0, o.open ? -1 - o.open : o.ghost ? -o.ghost : o.burn ?? 0, Math.max(o.glow ?? 0, (o.flash ?? 0) * 0.5), (o.block ?? 0) + (o.flash ? 2 : 0), o.seed ?? 0,
+      o.haze ?? 0, o.mist ?? 0, (o.shade ?? 1) * (o.bare ? -1 : 1), o.gloss ?? 0, o.open ? -1 - o.open : o.ghost ? -o.ghost : o.burn ?? 0, Math.max(o.glow ?? 0, (o.flash ?? 0) * 0.5), (o.block ?? 0) + (o.flash ? 2 : 0), o.seed ?? 0,
     ]);
     const p = s.points[point];
     return p ? at(p.x, p.y) : { x, y };

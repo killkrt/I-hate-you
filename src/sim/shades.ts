@@ -3,7 +3,7 @@ import { steal, strikeBearer } from './fire.ts';
 import { inLamplight } from './light.ts';
 import { clamp, lerp, nextRandom } from './math.ts';
 import { slopeAt } from './road.ts';
-import type { Journey, Shade, ShadeKind } from './types.ts';
+import type { Journey, Shade, ShadeKind, StoneTarget } from './types.ts';
 
 export function random(j: Journey): number {
   const [seed, value] = nextRandom(j.seed);
@@ -13,7 +13,7 @@ export function random(j: Journey): number {
 
 export function spawnShade(j: Journey, kind: ShadeKind, x: number): void {
   j.shades.push({
-    id: j.nextId++, kind, x, hp: CFG.SHADES[kind].hp, cooldown: 0.5, loot: 0, face: x < j.cart.x ? 1 : -1,
+    id: j.nextId++, kind, x, hp: CFG.SHADES[kind].hp, cooldown: 0.5, loot: 0, arm: 0, face: x < j.cart.x ? 1 : -1,
   });
 }
 
@@ -23,7 +23,7 @@ function dropEmber(j: Journey, x: number, fire: number): void {
 
 export function hurtShade(j: Journey, s: Shade, damage: number, dir: number, push = 1): void {
   if (s.hp <= 0) return;
-  s.hp -= damage;
+  s.hp -= damage * (inLamplight(j, s.x) ? CFG.LAMPLIGHT.hurts : 1);
   s.x += (dir * 3 * push) / CFG.SHADES[s.kind].weight;
   j.events.push({ type: 'shadeHit', id: s.id, x: s.x });
   if (s.hp > 0) return;
@@ -56,7 +56,8 @@ export function updateWaves(j: Journey, dt: number): void {
   const size = Math.round(lerp(night.from, night.to, j.clock / lastWave)) + Math.max(0, j.day - listed) * CFG.LATE_NIGHT_EXTRA;
   for (const side of [-1, 1]) {
     for (let i = 0; i < size; i++) {
-      const r = random(j), kind = r < night.brute ? 'brute' : r < night.brute + night.thief ? 'thief' : 'prowler';
+      const r = random(j), { brute, thief, hurler } = night;
+      const kind = r < brute ? 'brute' : r < brute + thief ? 'thief' : r < brute + thief + hurler ? 'hurler' : 'prowler';
       spawnFromDark(j, kind, side);
     }
   }
@@ -81,24 +82,65 @@ export function wakeLurkers(j: Journey): void {
   });
 }
 
-interface Obstacle { x: number; hit: (damage: number, burn: number) => void }
+interface Obstacle { who: StoneTarget; x: number; hit: (damage: number, burn: number) => void }
+
+/** Everything that can stand between a Shade and the Cart, or only the walls. */
+const obstacles = (j: Journey, onlyWalls = false): Obstacle[] => [
+  ...j.barricades.map((b): Obstacle => ({
+    who: `b${b.side}`, x: b.x, hit: (damage) => { b.hp -= damage; j.events.push({ type: b.hp > 0 ? 'barricadeHit' : 'barricadeBreaks', x: b.x }); },
+  })),
+  ...(onlyWalls ? [] : j.followers).map((f): Obstacle => ({ who: `f${f.id}`, x: f.x, hit: (damage) => { f.hp -= damage; j.events.push({ type: 'followerHit', id: f.id }); } })),
+  ...(!onlyWalls && j.bearer.fallen <= 0 ? [{ who: 'bearer', x: j.bearer.x, hit: (_, burn) => strikeBearer(j, burn) } satisfies Obstacle] : []),
+];
+
+/** The nearest of them on the way to the Cart, from so far behind the Shade to so far ahead of it. */
+function firstAhead(among: Obstacle[], s: Shade, dir: number, behind: number, reach: number): Obstacle | null {
+  let best: Obstacle | null = null, bestAhead = Infinity;
+  for (const o of among) {
+    const ahead = (o.x - s.x) * dir;
+    if (ahead > -behind && ahead < reach && ahead < bestAhead) { best = o; bestAhead = ahead; }
+  }
+  return best;
+}
+
+const TOUCH = 10; // how near a Shade comes to what stands in its way
 
 /** The first thing standing between a Shade and the Cart, if it is close enough to touch. */
 function obstacleFor(j: Journey, s: Shade, dir: number): Obstacle | null {
-  let best: Obstacle | null = null, bestAhead = Infinity;
-  const consider = (o: Obstacle): void => {
-    const ahead = (o.x - s.x) * dir;
-    if (ahead > -5 && ahead < 10 && ahead < bestAhead) { best = o; bestAhead = ahead; }
-  };
-  for (const b of j.barricades) {
-    consider({ x: b.x, hit: (damage) => { b.hp -= damage; j.events.push({ type: b.hp > 0 ? 'barricadeHit' : 'barricadeBreaks', x: b.x }); } });
+  if (s.kind === 'hurler') return null; // it hurls instead: see `hurls`
+  return firstAhead(obstacles(j, s.kind === 'thief'), s, dir, 5, TOUCH); // a Thief slips past everyone, only walls stop it
+}
+
+/** Whether a Hurler stands and hurls, because something is between it and the Cart. Otherwise it walks on, and steals like a Prowler. */
+function hurls(j: Journey, s: Shade, dir: number, dt: number): boolean {
+  const { distance, windup } = CFG.HURL, left = Math.abs(j.cart.x - s.x), first = firstAhead(obstacles(j), s, dir, 0, left + 1e-6);
+  const inPlace = left <= distance || s.arm > 0 || (first !== null && Math.abs(first.x - s.x) < TOUCH); // further out, only someone right in front stops it
+  if (!first || !inPlace) {
+    s.arm = 0;
+    return false;
   }
-  if (s.kind === 'thief') return best; // slips past everyone, only walls stop it
-  for (const f of j.followers) {
-    consider({ x: f.x, hit: (damage) => { f.hp -= damage; j.events.push({ type: 'followerHit', id: f.id }); } });
-  }
-  if (j.bearer.fallen <= 0) consider({ x: j.bearer.x, hit: (_, burn) => strikeBearer(j, burn) });
-  return best;
+  if (s.cooldown > 0) return true;
+  s.arm += dt;
+  if (s.arm < windup) return true;
+  s.arm = 0;
+  s.cooldown = CFG.SHADES.hurler.rate;
+  j.stones.push({ id: j.nextId++, from: s.x, to: first.x, target: first.who, time: 0 });
+  j.events.push({ type: 'stoneFlies', x: s.x });
+  return true;
+}
+
+/** A stone hits what it was aimed at if that is still there, and no barricade has come between; nothing else is hurt. */
+export function updateStones(j: Journey, dt: number): void {
+  const { flight, hits } = CFG.HURL, { damage, burn } = CFG.SHADES.hurler;
+  j.stones = j.stones.filter((stone) => {
+    stone.time += dt;
+    if (stone.time < flight) return true;
+    const target = obstacles(j).find((o) => o.who === stone.target && Math.abs(o.x - stone.to) <= hits);
+    const isHit = target !== undefined && !j.barricades.some((b) => (b.x - stone.from) * (target.x - b.x) > 0);
+    j.events.push({ type: 'stoneLands', x: stone.to, on: !isHit ? 'ground' : target.who === 'bearer' || target.who.startsWith('f') ? 'person' : 'wood' });
+    if (isHit) target.hit(damage, burn);
+    return false;
+  });
 }
 
 export function updateShades(j: Journey, dt: number): void {
@@ -115,6 +157,7 @@ export function updateShades(j: Journey, dt: number): void {
       continue;
     }
     s.face = toCart;
+    if (s.kind === 'hurler' && hurls(j, s, toCart, dt)) continue;
     const obstacle = obstacleFor(j, s, toCart);
     if (obstacle) {
       if (s.cooldown <= 0) {

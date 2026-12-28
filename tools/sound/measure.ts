@@ -6,11 +6,12 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, normalize, sep } from 'node:path';
 import type { Readable, Writable } from 'node:stream';
+import { VILLAGE_IDS } from '../../src/sim/campaign.ts';
 import type { Verdict } from './measures.ts';
 
 // Makes every sound of the game without playing it, in a windowless Chrome, and
 // measures it: one line per sound, and a failure if any of them does not work. Then
-// the Music, at each of the moments the author chose it on, and the most crowded
+// the Song of each Village, at the moments the author chose the Music on, and the most crowded
 // Night of each Village: what must be heard there has to stand out.
 // It says that a sound works, not that it sounds good.
 // Usage: npm run sounds
@@ -20,7 +21,7 @@ import type { Verdict } from './measures.ts';
 // protocol through a pipe, so it stops with this command, however this command ends.
 
 const ROOT = normalize(join(import.meta.dirname, '..', '..'));
-const TIME_LIMIT = 60; // seconds; the whole run takes a few
+const TIME_LIMIT = 120; // seconds; the whole run takes less than half of them, unless the computer is busy
 const CHROMES = [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/Applications/Chromium.app/Contents/MacOS/Chromium',
@@ -46,7 +47,7 @@ class Chrome {
   private readonly process: ChildProcess;
   private readonly commands: Writable; // to Chrome, in the DevTools protocol
   private readonly waiting = new Map<number, { resolve: (result: any) => void; reject: (error: Error) => void }>();
-  private readonly events: Array<(method: string) => void> = [];
+  private readonly events: Array<(method: string, sessionId?: string) => void> = [];
   private lastId = 0;
   private gone = ''; // why Chrome answers no more, once it does not
   private stopped = false;
@@ -58,6 +59,7 @@ class Chrome {
     this.process = spawn(path, [
       '--headless=new', '--mute-audio', '--remote-debugging-pipe', `--user-data-dir=${this.profile}`,
       '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-background-networking',
+      '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', // the pages work side by side, and only one of them is in front
     ], { detached: true, stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
     const fail = (why: string): void => {
       this.gone ||= why;
@@ -76,8 +78,8 @@ class Chrome {
     });
   }
 
-  private receive(message: { id?: number; method?: string; result?: unknown; error?: { message: string } }): void {
-    if (message.id === undefined) { for (const heard of this.events) heard(message.method!); return; }
+  private receive(message: { id?: number; method?: string; sessionId?: string; result?: unknown; error?: { message: string } }): void {
+    if (message.id === undefined) { for (const heard of this.events) heard(message.method!, message.sessionId); return; }
     const asked = this.waiting.get(message.id);
     this.waiting.delete(message.id);
     if (message.error) asked?.reject(new Error(message.error.message));
@@ -94,9 +96,9 @@ class Chrome {
     });
   }
 
-  /** Resolves the next time the browser reports this. */
-  next(method: string): Promise<void> {
-    return new Promise((resolve) => { this.events.push((reported) => { if (reported === method) resolve(); }); });
+  /** Resolves the next time the page of this session reports this. */
+  next(method: string, sessionId: string): Promise<void> {
+    return new Promise((resolve) => { this.events.push((reported, from) => { if (reported === method && from === sessionId) resolve(); }); });
   }
 
   /** Stops Chrome and all its helpers at once and removes its profile. Safe to call twice, and where nothing can be waited for. */
@@ -108,16 +110,19 @@ class Chrome {
   }
 }
 
-/** Opens a page on the code served and has it measure every sound. */
-async function measure(chrome: Chrome, address: string): Promise<Verdict[]> {
+/** What is measured, each part in a page of its own, all at the same time: a page does one thing at a time. */
+const PARTS = [...['short', 'continuous', 'shades'].map((group) => `measureSounds('${group}')`), ...VILLAGE_IDS.flatMap((village) => [`measureMusic('${village}')`, `measureCrowdedNights('${village}')`])];
+
+/** Opens a page on the code served and has it measure one part. */
+async function measure(chrome: Chrome, address: string, part: string): Promise<Verdict[]> {
   const { targetId } = await chrome.send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await chrome.send('Target.attachToTarget', { targetId, flatten: true });
   await chrome.send('Page.enable', {}, sessionId);
-  const loaded = chrome.next('Page.loadEventFired');
+  const loaded = chrome.next('Page.loadEventFired', sessionId);
   await chrome.send('Page.navigate', { url: address }, sessionId);
   await loaded;
   const { result, exceptionDetails } = await chrome.send('Runtime.evaluate', {
-    expression: `import('/tools/sound/render.ts').then((made) => Promise.all([made.measureEverySound(), made.measureMusic(), made.measureCrowdedNights()])).then((verdicts) => verdicts.flat())`, awaitPromise: true, returnByValue: true,
+    expression: `import('/tools/sound/render.ts').then((made) => made.${part})`, awaitPromise: true, returnByValue: true,
   }, sessionId);
   if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
   return result.value;
@@ -131,7 +136,7 @@ const server = await serveCode();
 try {
   chrome = new Chrome();
   const late = new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`no answer from Chrome after ${TIME_LIMIT} seconds`)), TIME_LIMIT * 1000).unref());
-  const verdicts = await Promise.race([measure(chrome, `http://127.0.0.1:${(server.address() as AddressInfo).port}/`), late]);
+  const verdicts = (await Promise.race([Promise.all(PARTS.map((part) => measure(chrome!, `http://127.0.0.1:${(server.address() as AddressInfo).port}/`, part))), late])).flat();
   if (verdicts.length === 0) throw new Error('the game has no sound to measure');
   for (const verdict of verdicts) console.log(verdict.line);
   const failed = verdicts.filter((verdict) => !verdict.ok).length;

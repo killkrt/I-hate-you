@@ -98,7 +98,7 @@ The kind of Follower that fights from a distance.
 _Avoid_: Archer, ranger
 
 **Lamplighter**:
-The kind of Follower that does not fight: it carries a light that slows the Shades on its side of the Cart.
+The kind of Follower that does not fight: it carries a light that slows the Shades on its side of the Cart and makes every blow hurt them more.
 _Avoid_: Lantern-bearer, torchbearer, beacon
 
 **Defence**:
@@ -131,6 +131,10 @@ The large, slow, hard-hitting kind of Shade.
 
 **Lurker**:
 The kind of Shade that waits hidden along the Road by Day and ambushes the Cart.
+
+**Hurler**:
+The kind of Shade that stays in the dark and hurls stones at whatever stands first between it and the Cart: a barricade, a Follower or the Bearer.
+_Avoid_: Thrower, archer, sniper
 
 ### The Road
 
@@ -176,3 +180,7 @@ _Avoid_: Synth, player, audio engine
 **Music**:
 What plays under the sounds of a Journey and changes with it: with the time of day, the Shades, the Torch, the Load and the Defence.
 _Avoid_: Soundtrack, score, theme
+
+**Song**:
+The piece of Music that belongs to one Village and is heard on the Road to it.
+_Avoid_: Track, theme, level music

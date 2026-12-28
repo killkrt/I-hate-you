@@ -4,6 +4,7 @@ import { LOW_LOAD, LOW_TORCH } from '../sim/fire.ts';
 import { torchSize } from '../sim/improvements.ts';
 import { clamp, lerp } from '../sim/math.ts';
 import type { GameEvent, Journey, ShadeKind, Side } from '../sim/types.ts';
+import type { SongName } from './matter.ts';
 import { soundOf, type Wind } from './places.ts';
 import type { Channel } from './settings.ts';
 
@@ -17,6 +18,7 @@ export const SHORT_SOUNDS = [
   'torchLow', 'torchFull', 'step', 'struck', 'refused', 'hire', 'build', 'makeCamp', 'breakCamp',
   'guardBlow', 'slingerShot', 'followerHit', 'followerDies', 'barricadeHit', 'barricadeBreaks',
   'shadeHit', 'shadeDies', 'shadeBurns', 'ambush',
+  'stoneFlies', 'stoneOnWood', 'stoneOnPerson', 'stoneOnGround',
   'creak', 'crow',
   'menuMove', 'menuPress', 'menuBack', 'menuBuy', 'menuRefused',
 ] as const;
@@ -40,7 +42,7 @@ export type EventlessSound = (typeof WITHOUT_EVENT)[number];
 /** Every sound that goes on for as long as its level is above zero. */
 export const CONTINUOUS_SOUNDS = [
   'wind', 'rain', 'cartFire', 'torch', 'refill', 'wheels',
-  'prowlerLeft', 'prowlerRight', 'thiefLeft', 'thiefRight', 'bruteLeft', 'bruteRight', 'lurkerLeft', 'lurkerRight', // never one voice per Shade: one per kind and per side of the screen
+  'prowlerLeft', 'prowlerRight', 'thiefLeft', 'thiefRight', 'bruteLeft', 'bruteRight', 'lurkerLeft', 'lurkerRight', 'hurlerLeft', 'hurlerRight', // never one voice per Shade: one per kind and per side of the screen
 ] as const;
 export type ContinuousSound = (typeof CONTINUOUS_SOUNDS)[number];
 
@@ -59,6 +61,7 @@ const SHORT: Record<ShortSound, { rank: Rank; lasts: number }> = {
   rise: { rank: 2, lasts: 0.95 }, struck: { rank: 2, lasts: 0.4 }, refused: { rank: 2, lasts: 0.15 },
   // the Shades
   shadeHit: { rank: 3, lasts: 0.6 }, shadeDies: { rank: 3, lasts: 1.55 }, shadeBurns: { rank: 3, lasts: 0.5 }, ambush: { rank: 3, lasts: 1.2 },
+  stoneFlies: { rank: 3, lasts: 1.35 }, stoneOnWood: { rank: 3, lasts: 0.6 }, stoneOnPerson: { rank: 3, lasts: 0.5 }, stoneOnGround: { rank: 3, lasts: 0.75 },
   // the Caravan: Followers, barricades, and what the Bearer does for it
   gather: { rank: 4, lasts: 0.35 }, stoke: { rank: 4, lasts: 2.1 }, torchFull: { rank: 4, lasts: 1.1 }, hire: { rank: 4, lasts: 0.85 },
   build: { rank: 4, lasts: 1.4 }, makeCamp: { rank: 4, lasts: 1.95 }, breakCamp: { rank: 4, lasts: 0.9 }, guardBlow: { rank: 4, lasts: 0.5 },
@@ -72,7 +75,7 @@ const SHORT: Record<ShortSound, { rank: Rank; lasts: number }> = {
 /** The rank of every continuous sound. Only the Shades turn others down for as long as they are heard: the rest is nearly always there, and nothing would ever be at its usual level. The Torch does so in its gasps, when it is low. */
 const CONTINUOUS: Record<ContinuousSound, Rank> = {
   torch: 1,
-  prowlerLeft: 3, prowlerRight: 3, thiefLeft: 3, thiefRight: 3, bruteLeft: 3, bruteRight: 3, lurkerLeft: 3, lurkerRight: 3,
+  prowlerLeft: 3, prowlerRight: 3, thiefLeft: 3, thiefRight: 3, bruteLeft: 3, bruteRight: 3, lurkerLeft: 3, lurkerRight: 3, hurlerLeft: 3, hurlerRight: 3,
   refill: 4,
   wind: 5, rain: 5, cartFire: 5, wheels: 5,
 };
@@ -90,12 +93,16 @@ const SOUND_OF: Partial<Record<EventType, ShortSound>> = {
   steal: 'steal', gain: 'gather', stoke: 'stoke', fall: 'fall', rise: 'rise',
   struck: 'struck', refused: 'refused', hire: 'hire', build: 'build',
   followerHit: 'followerHit', followerDies: 'followerDies', barricadeHit: 'barricadeHit', barricadeBreaks: 'barricadeBreaks',
-  shadeHit: 'shadeHit', shadeDies: 'shadeDies', shadeBurns: 'shadeBurns', lurkerWakes: 'ambush',
+  shadeHit: 'shadeHit', shadeDies: 'shadeDies', shadeBurns: 'shadeBurns', lurkerWakes: 'ambush', stoneFlies: 'stoneFlies',
 };
+
+/** What a stone lands on is heard, in place of the usual blow on it. */
+const STONE_ON = { wood: 'stoneOnWood', person: 'stoneOnPerson', ground: 'stoneOnGround' } as const satisfies Record<string, ShortSound>;
 
 /** The same, for the events that sound different from one time to the next. */
 function soundFor(event: GameEvent): ShortSound | undefined {
   if (event.type === 'followerAttacks') return event.kind === 'slinger' ? 'slingerShot' : 'guardBlow';
+  if (event.type === 'stoneLands') return STONE_ON[event.on];
   if (event.type === 'camp') return event.made ? 'makeCamp' : 'breakCamp';
   return SOUND_OF[event.type];
 }
@@ -141,7 +148,7 @@ const ONE_SHADE = 0.35; // how loud a single Shade is at the centre of the scree
 export const MOST_AT_ONCE = 8; // short sounds playing together: only the worst moments of a crowded Night have more
 /** How much of each rank, and of the Music, is left while a sound of a rank above it plays at its loudest. */
 const LEAVES: Record<Rank, Partial<Record<Part, number>>> = {
-  1: { 2: 0.45, 3: 0.3, 4: 0.25, 5: 0.25, music: 0.35 },
+  1: { 2: 0.36, 3: 0.27, 4: 0.25, 5: 0.25, music: 0.35 },
   2: { 3: 0.55, 4: 0.5, 5: 0.5, music: 0.6 },
   3: { 4: 0.65, 5: 0.6 },
   4: { 5: 0.8 },
@@ -177,8 +184,9 @@ export interface Tone {
   near: number; // from 0, so far that it is dull, to 1, close and clear
 }
 
-/** How the Music is now: every number is from 0 to 1. */
+/** Which Song the Music is and how it is now: every number is from 0 to 1. */
 export interface Mood {
+  song: SongName | null; // the one of the Village; none when there is no Music
   level: number; // 0 when there is no Music
   night: number; // from the harmony of the Day to that of the Night
   beat: number; // from only atmosphere to a full beat
@@ -201,7 +209,7 @@ const ALL: Heard['shares'] = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, music: 1 }; // noth
 
 export const SILENT: Tone = { level: 0, side: 0, body: 0, broken: 0, pace: 1, near: 1 };
 
-export const NO_MUSIC: Mood = { level: 0, night: 0, beat: 0, threat: 0, warmth: 0, muffle: 0, crumble: 0 };
+export const NO_MUSIC: Mood = { song: null, level: 0, night: 0, beat: 0, threat: 0, warmth: 0, muffle: 0, crumble: 0 };
 
 /** Nothing to hear: for a hidden page and for when sounds and Music are off. */
 export function silence(): Heard {
@@ -237,6 +245,7 @@ export class Score {
       const sound = soundFor(event), x = placeOf(event, j, listener);
       if (!sound || x === undefined) return;
       if (event.type === 'shadeHit' && events[i + 1]?.type === 'shadeDies') return; // the blow that kills it is heard as its death
+      if (isBlowOf(events[i - 1], event)) return; // heard as the stone
       started.push(...this.cue(sound, x, listener));
     });
     if (j !== this.journey) this.forget();
@@ -254,6 +263,7 @@ export class Score {
       thiefLeft: shades(j, 'thief', -1, listener), thiefRight: shades(j, 'thief', 1, listener),
       bruteLeft: shades(j, 'brute', -1, listener), bruteRight: shades(j, 'brute', 1, listener),
       lurkerLeft: shades(j, 'lurker', -1, listener), lurkerRight: shades(j, 'lurker', 1, listener),
+      hurlerLeft: shades(j, 'hurler', -1, listener), hurlerRight: shades(j, 'hurler', 1, listener),
     };
     const { room, dropped } = this.makeRoom(cues, passed);
     this.shares = j.outcome === 'travelling' ? this.turnDown(tones, passed) : ALL; // an ending is heard whole
@@ -300,7 +310,7 @@ export class Score {
   onScreen(j: Journey, listener?: Listener): Heard {
     this.forget();
     const heard = silence();
-    if (this.on.music) heard.music = listener ? mood(j, listener, this.crumble(j)) : { ...NO_MUSIC, ...MUSIC_UNDER_SCREENS, night: darkness(j) };
+    if (this.on.music) heard.music = listener ? mood(j, listener, this.crumble(j)) : { ...NO_MUSIC, ...MUSIC_UNDER_SCREENS, song: soundOf(j.village).song, night: darkness(j) };
     if (!this.on.sounds) return heard;
     const outside = wind(j);
     heard.tones.wind = { ...outside, level: Math.max(UNDER_SCREENS.least, UNDER_SCREENS.share * outside.level) };
@@ -366,7 +376,7 @@ export class Score {
 function mood(j: Journey, listener: Listener, crumble: number): Mood {
   const night = darkness(j), strength = j.shades.reduce((sum, s) => sum + (s.hp > 0 ? CFG.SHADES[s.kind].weight * loudnessAt(s.x, listener, THREAT.fallOff) : 0), 0);
   return {
-    level: 1, night, warmth: weight(j), muffle: muffled(j), crumble,
+    song: soundOf(j.village).song, level: 1, night, warmth: weight(j), muffle: muffled(j), crumble,
     beat: Math.max(ramp(night, BEAT.from, BEAT.full), BEAT.byDay * ramp(strength, 0, BEAT.shades)),
     threat: 1 - Math.exp(-strength / THREAT.many), // the first Shades change it most
   };
@@ -374,8 +384,9 @@ function mood(j: Journey, listener: Listener, crumble: number): Mood {
 
 /** The Music once the Journey is over, without a beat. On arrival it opens wide, then fades; when the Fire is lost it sinks and is gone. */
 function ending(j: Journey, ended: number): Mood {
-  if (j.outcome === 'arrived') return { ...NO_MUSIC, level: 1 - ramp(ended, FAREWELL.from, FAREWELL.gone), warmth: 1 };
-  return { ...NO_MUSIC, level: 1 - ramp(ended, 0, SINKS.gone), night: 1, muffle: ramp(ended, 0, SINKS.muffled) };
+  const { song } = soundOf(j.village);
+  if (j.outcome === 'arrived') return { ...NO_MUSIC, song, level: 1 - ramp(ended, FAREWELL.from, FAREWELL.gone), warmth: 1 };
+  return { ...NO_MUSIC, song, level: 1 - ramp(ended, 0, SINKS.gone), night: 1, muffle: ramp(ended, 0, SINKS.muffled) };
 }
 
 /** How much the Music is muffled by a Torch that burns down: a hint before its warning, then quickly, and wholly while the Bearer is fallen. */
@@ -388,6 +399,9 @@ function muffled(j: Journey): number {
 
 const isOfScreens = (sound: ShortSound): sound is ScreenSound => (SCREEN_SOUNDS as readonly ShortSound[]).includes(sound);
 const isByChance = (sound: ShortSound): sound is ChanceSound => (BY_CHANCE as readonly ShortSound[]).includes(sound);
+
+/** Whether an event is the blow of the stone that has just landed: the rules report the two one after the other. What it breaks and whom it burns are heard too. */
+const isBlowOf = (before: GameEvent | undefined, event: GameEvent): boolean => before?.type === 'stoneLands' && before.on !== 'ground' && (event.type === 'barricadeHit' || event.type === 'followerHit');
 
 /** Where an event is heard from. What has no place is heard from the centre. None for a hit that killed a Follower: they are gone, and heard dying. */
 function placeOf(event: GameEvent, j: Journey, listener: Listener): number | undefined {

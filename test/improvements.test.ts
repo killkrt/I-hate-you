@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { CFG } from '../src/sim/config.ts';
+import { cartSpeed, forecast } from '../src/sim/cart.ts';
+import { CFG, DT } from '../src/sim/config.ts';
 import { FOLLOWER_KINDS } from '../src/sim/followers.ts';
 import { IMPROVEMENT_IDS, type ImprovementId } from '../src/sim/improvements.ts';
 import { createJourney } from '../src/sim/journey.ts';
 import { spawnShade } from '../src/sim/shades.ts';
-import type { FollowerKind } from '../src/sim/types.ts';
+import type { FollowerKind, ShadeKind } from '../src/sim/types.ts';
 import type { Village } from '../src/sim/villages.ts';
 import { emptyJourney, has, hold, testEachVillage } from './helpers.ts';
 
@@ -50,6 +51,47 @@ testEachVillage('a repair makes a sturdier barricade as good as new', (village) 
   hold(j, 0.1);
   assert.ok(has(hold(j, 1, { action: true }), 'build'));
   assert.equal(barricade.hp, whole);
+});
+
+/** A Road with a climb, a level stretch and a descent, all long. */
+const hill = (village: Village): Village => ({ ...village, road: { length: 3000, points: [[0, 0], [1000, 200], [2000, 200], [3000, 0]], shelters: [] } });
+
+testEachVillage('with Better wheels the Cart slows down less uphill, and only there', (village) => {
+  const speeds = (x: number, load: number) => ([[], ['wheels']] as ImprovementId[][]).map((improvements) => {
+    const j = emptyJourney(hill(village), 1, improvements);
+    j.cart.x = x;
+    j.load = load;
+    return cartSpeed(j);
+  });
+  for (const load of [2, 20, 60]) {
+    const [level] = speeds(1500, load), [usual, better] = speeds(500, load);
+    assert.ok(better > usual * 1.05 && better < level, `${usual} uphill, ${better} with them, ${level} on level ground`);
+    for (const x of [1500, 2500]) { const [without, with_] = speeds(x, load); assert.equal(with_, without); }
+  }
+});
+
+testEachVillage('Better wheels take the Cart where the forecast says', (village) => {
+  const j = emptyJourney(hill(village), 1, ['wheels']), { duskX } = forecast(j);
+  j.bearer.x = -50; // away from the Cart, so that the Load stays as it is
+  j.bearer.torch = 100; // and no Fall lightens it
+  while (j.phase === 'day') hold(j, DT);
+  assert.ok(duskX !== null && Math.abs(j.cart.x - duskX) < 1, `${j.cart.x}, not ${duskX}`);
+});
+
+testEachVillage('one Stronger Throw puts a Hurler down, at the cost of any Throw', (village) => {
+  const thrown = (improvements: ImprovementId[], kind: ShadeKind) => {
+    const j = emptyJourney({ ...village, loneShades: [] }, 1, improvements);
+    j.phase = 'night';
+    j.waveIn = Infinity;
+    j.bearer.x = j.cart.x;
+    j.bearer.face = 1;
+    spawnShade(j, kind, j.cart.x + 130);
+    hold(j, 1.2, { throw: true });
+    return { left: j.shades.length, burnt: j.losses.moves };
+  };
+  assert.deepEqual(thrown([], 'hurler'), { left: 1, burnt: 0.8 });
+  assert.deepEqual(thrown(['throw'], 'hurler'), { left: 0, burnt: 0.8 });
+  assert.deepEqual(thrown(['throw'], 'brute'), { left: 1, burnt: 0.8 });
 });
 
 testEachVillage('Improvements are fixed when the Journey starts', (village) => {

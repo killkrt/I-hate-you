@@ -32,11 +32,14 @@ test('a Village relit with less than one whole Fire is relit all the same', () =
   assert.deepEqual(openVillages(c), ['Ashford', 'Hollowmere']);
 });
 
-test('Cairnwick stays closed when every other Village is relit', () => {
+test('relighting Hollowmere opens Cairnwick, the last of the chain', () => {
   const c = createCampaign();
   end(c, 'ashford', 'arrived', 16);
   end(c, 'hollowmere', 'arrived', 9);
-  assert.deepEqual(openVillages(c), ['Ashford', 'Hollowmere']);
+  assert.deepEqual(openVillages(c), ['Ashford', 'Hollowmere', 'Cairnwick']);
+  end(c, 'cairnwick', 'arrived', 7);
+  assert.ok(villagesOf(c).every((v) => v.open && v.lit), 'no closed Village is left');
+  assert.equal(villagesOf(c).length, VILLAGE_IDS.length);
 });
 
 testEachVillage('only a better result replaces the previous one', (village) => {
@@ -121,6 +124,30 @@ test('after a purchase a better result still adds just the difference', () => {
 test('the Fire to spend is never below zero, even if the prices have gone up since', () => {
   const c = { ...createCampaign(), improvements: [...IMPROVEMENT_IDS] };
   assert.equal(fireToSpend(c), 0);
+});
+
+test('with the 22 Fire of an average player, either of the two later Improvements can be bought with two others, and even both with a third', () => {
+  for (const wanted of [['wheels', 'companion', 'barricades'], ['throw', 'companion', 'torch'], ['wheels', 'throw', 'lamplighters']] as const) {
+    const c = createCampaign();
+    end(c, 'ashford', 'arrived', 15);
+    end(c, 'hollowmere', 'arrived', 7);
+    for (const id of wanted) assert.equal(buy(c, id), true, `${id} of ${wanted}`);
+  }
+});
+
+test('Better wheels and Stronger Throw are neither shown nor sold until Hollowmere is relit', () => {
+  const names = (c: Campaign) => improvementsOf(c).map((i) => i.name), first = ['Sturdier barricades', 'Larger Torch', 'Lamplighters', 'Companion'];
+  const c = createCampaign();
+  assert.deepEqual(names(c), first);
+  end(c, 'ashford', 'arrived', 100);
+  end(c, 'hollowmere', 'lost', 0);
+  assert.deepEqual(names(c), first);
+  for (const id of ['wheels', 'throw'] as const) assert.equal(buy(c, id), false);
+  assert.deepEqual([c.improvements, fireToSpend(c)], [[], 100]);
+  end(c, 'hollowmere', 'arrived', 0); // relit, however little Fire arrives
+  assert.deepEqual(names(c), [...first, 'Better wheels', 'Stronger Throw']);
+  for (const id of ['wheels', 'throw'] as const) assert.equal(buy(c, id), true);
+  assert.deepEqual(c.improvements, ['wheels', 'throw']);
 });
 
 /** What the screen offers: [kind, chosen]. */

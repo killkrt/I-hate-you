@@ -2,7 +2,7 @@ import { isTravelling } from './cart.ts';
 import { CFG } from './config.ts';
 import { burnTorch, gain, refillTorch, spend } from './fire.ts';
 import { addFollower } from './followers.ts';
-import { barricadeHp, torchSize } from './improvements.ts';
+import { barricadeHp, throwDamage, torchSize } from './improvements.ts';
 import { inLight } from './light.ts';
 import { clamp } from './math.ts';
 import { rainsOn } from './rain.ts';
@@ -106,14 +106,14 @@ function burst(j: Journey): void {
   }
 }
 
-/** The Shade a Throw would hit: a Thief running with loot first, then the nearest one ahead. */
+/** The Shade a Throw would hit: a Thief running with loot first, then a Hurler, then the nearest one ahead. */
 export function throwTarget(j: Journey): Shade | null {
   const b = j.bearer;
   let best: Shade | null = null, bestScore = Infinity;
   for (const s of j.shades) {
     const ahead = (s.x - b.x) * b.face;
     if (s.hp <= 0 || ahead < 0 || ahead > CFG.THROW.range) continue;
-    const score = ahead - (s.loot > 0 ? 1000 : 0);
+    const score = ahead - (s.loot > 0 ? 2000 : s.kind === 'hurler' ? 1000 : 0);
     if (score < bestScore) { best = s; bestScore = score; }
   }
   return best;
@@ -144,7 +144,7 @@ export function updateThrown(j: Journey, dt: number): void {
     f.x = f.to;
     j.events.push({ type: 'throwLands', x: f.x });
     const dir = sideOf(f.to - f.from, 1);
-    for (const s of j.shades) if (s.hp > 0 && Math.abs(s.x - f.x) <= M.splash) hurtShade(j, s, M.damage, dir);
+    for (const s of j.shades) if (s.hp > 0 && Math.abs(s.x - f.x) <= M.splash) hurtShade(j, s, throwDamage(j), dir);
     return false;
   });
 }

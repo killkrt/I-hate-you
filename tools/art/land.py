@@ -1,13 +1,15 @@
 """The strip of ground the Road runs on, the wooded hills behind it, the ruined castle and the broken viaduct,
-one arch of which stands across the Road.
+one arch of which stands across the Road; the bare mountains of Cairnwick, its cairns, its beacon and its overhanging rock.
 
 Strips repeat along x: whatever crosses one end is drawn again at the other.
 """
 import math
 
 import numpy as np
+from mathutils import kdtree
 from kit import blob, fbm, join, material, mesh, noise, plank, plank_geometry, rotation, sheet, sphere, triangles
-from props import blades, cut_ground, palette, stones
+from people import limb
+from props import blades, cut_ground, log, palette, stones
 
 GROUND_WIDTH = 480
 GROUND_TILT = math.radians(17)
@@ -372,6 +374,216 @@ def arch_stump():
     return {}
 
 
+# ---------------------------------------------------------------- Cairnwick: bare stone
+
+def crag():
+    """Bare grey stone."""
+    return material('crag', '#15181b', '#2a2f33', '#484e52', scale=0.14, stretch=(1, 1, 1.8), bump=0.9, bump_scale=3.5)
+
+
+def summits(width, *peaks):
+    """The outline of a range: every peak is (where, how high, how far its sides reach). It repeats along x."""
+    def shape(x):
+        x, out = np.asarray(x, float), 0.0
+        for at, high, reach in peaks:
+            away = np.abs((x - at + width / 2) % width - width / 2) / reach
+            out = np.maximum(out, high * (1 - away))
+        return out
+    return shape
+
+
+def mountain(width, tall, depth, seed, shape, gullies, boulders):
+    """A bare slope that repeats along x: sharp crests, gullies that run down from them, and what has fallen."""
+    m, rng = crag(), np.random.default_rng(seed)
+
+    def height(x, y):
+        t = np.clip((y + depth) / depth, 0, 1)  # 0 at the foot, 1 at the crest
+        crest = shape(x) + (ring_noise(x, 0 * x, width, 0.045, 4, seed, True) - 0.5) * 0.26
+        ribs = ring_noise(x, y, width, 0.024, 4, seed + 4, True) - 0.5  # crests that come down towards the viewer
+        broken = ring_noise(x, y, width, 0.12, 5, seed + 6, True) - 0.5
+        return tall * (crest * t ** 0.85 + gullies * ribs * (0.3 + 3.2 * t * (1 - t)) + 0.085 * broken)
+
+    x, y = np.meshgrid(np.linspace(-width / 2 - 8, width / 2 + 8, 1100), np.linspace(-depth, 5, 170))
+    z = height(x, y)
+    z[-6:] -= np.linspace(0, 12, 6)[:, None]  # it goes down behind the crest
+    sheet(np.stack([x, y, z], 2), m)
+    for k in range(boulders):
+        x, t = rng.uniform(-width / 2, width / 2), rng.uniform(0, 1)
+        y, s = -depth * t, rng.uniform(0.4, 1.3)
+        z = float(height(np.array([x]), np.array([y]))[0])
+        for dx in (-width, 0, width):
+            if abs(x + dx) < width / 2 + 12:
+                blob((x + dx, y, z + s * 0.2), (s * 1.3, s, s * 0.8), m, 3, s * 0.2, 1.5 / s, k, square=0.45, ridged=True)
+    return {}
+
+
+def cairn_stones(x, y, z, high, wide, seed, m):
+    """Flat stones laid one on another, smaller and smaller. Returns how high the pile is."""
+    rng, top, k = np.random.default_rng(seed), 0.0, 0
+    while top < high:
+        t = top / high
+        s = wide * (1 - 0.68 * t) * rng.uniform(0.85, 1.1)
+        thick = max(0.7, s * rng.uniform(0.26, 0.38))
+        lean = rotation((rng.normal(), rng.normal(), 0.1), rng.normal(0, 0.09))
+        blob((x + rng.normal(0, wide * 0.07), y, z + top + thick * 0.8), (s, s * 0.85, thick), m, 5, s * 0.10, 1.6 / s, seed * 40 + k, lean, square=0.36, ridged=True)
+        top += thick * 1.5
+        k += 1
+    return top
+
+
+def cairn(seed, high, wide):
+    m, rng = palette(), np.random.default_rng(seed)
+    cairn_stones(0, 0, -0.4, high, wide, seed, m['rock'])
+    for k in range(7):
+        s = rng.uniform(0.5, 1.5)
+        blob((rng.choice([-1, 1]) * wide * rng.uniform(0.8, 1.7), -rng.uniform(0, 3), s * 0.25), (s * 1.3, s, s * 0.7), m['rock'], 4, s * 0.2, 1.5 / s, seed * 9 + k, square=0.42, ridged=True)
+    cut_ground()
+    return {}
+
+
+# The Shelter of the pass. half: as far as RAIN.SHELTER; top: `roof` of Cairnwick's shelter, in src/render/places.ts
+OVERHANG = {'half': 31.5, 'top': 88.0}
+
+
+def ledge():
+    """The stone of the mountains, seen from close by."""
+    return material('ledge', '#1f2326', '#42484c', '#70767a', scale=0.22, stretch=(0.8, 0.8, 1.5), bump=0.8, bump_scale=2.6)
+
+
+def broken(p, seed, size):
+    """How far each block of cracked stone sticks out. The blocks are wider than they are tall; the cracks between them are
+    deep in some places and closed in others."""
+    rng, squeeze = np.random.default_rng(seed), np.array([0.62, 0.62, 1.25]) / size
+    q = p * squeeze + (np.stack([noise(p * 0.09 + 31 * i, seed + i) for i in range(3)], 1) - 0.5) * 0.9
+    lo, hi = q.min(0) - 0.5, q.max(0) + 0.5
+    cells = rng.uniform(lo, hi, (int(np.prod(hi - lo)) + 1, 3))
+    lean, proud = rng.normal(0, 0.9, (len(cells), 3)), rng.uniform(-1, 1, len(cells))
+    tree = kdtree.KDTree(len(cells))
+    for i, cell in enumerate(cells):
+        tree.insert(cell, i)
+    tree.balance()
+    near = [tree.find_n(point, 2) for point in q]
+    first, gap = np.array([n[0][1] for n in near]), np.array([n[1][2] - n[0][2] for n in near])
+    crack = np.exp(-((gap / 0.07) ** 2)) * np.clip(noise(p * 0.11 + 9, seed + 5) * 2 - 0.5, 0, 1)
+    return proud[first] + ((q - cells[first]) * lean[first]).sum(1) - 0.8 * crack
+
+
+def worn_stone(rings, out, seed):
+    """A solid swept through rings of points (ring, point, 3), pushed along `out`, which points away from its middle."""
+    flat, away = rings.reshape(-1, 3), out.reshape(-1, 3)
+    push = (fbm(flat * 0.06, 4, seed, True) - 0.5) * 7 + (fbm(flat * 0.42, 4, seed + 9, True) - 0.5) * 1.4
+    push += 1.7 * broken(flat, seed, 13) + 0.55 * broken(flat, seed + 50, 5)
+    return (flat + away * push[:, None]).reshape(rings.shape), flat
+
+
+def outline(corners, n):
+    """n points evenly around a polygon, and which way is out at each."""
+    c = np.asarray(corners, float)
+    c = np.vstack([c, c[:1]])
+    d = np.r_[0, np.linalg.norm(np.diff(c, axis=0), axis=1).cumsum()]
+    t = np.linspace(0, d[-1], n, endpoint=False)
+    p = np.stack([np.interp(t, d, c[:, k]) for k in (0, 1)], 1)
+    for _ in range(3):  # the corners are worn
+        p = (np.roll(p, 1, 0) + 2 * p + np.roll(p, -1, 0)) / 4
+    along = np.roll(p, -1, 0) - np.roll(p, 1, 0)
+    away = np.stack([along[:, 1], -along[:, 0]], 1)
+    away /= np.linalg.norm(away, axis=1, keepdims=True) + 1e-9
+    return p, away * np.sign(((p - p.mean(0)) * away).sum(1).mean())
+
+
+def overhang():
+    """A slab that juts out over the Road from a crag behind it. The crag stands under one end only: under the other the
+    sky is seen, so that it is read as a roof from far away. Its underside rises towards the viewer, and takes the light
+    of whoever passes under it. Nothing of it stands in front of the Road."""
+    stone, rng = ledge(), np.random.default_rng(83)
+    half, top = OVERHANG['half'], OVERHANG['top']
+    rings, out = [], []
+    for x in np.linspace(-half, half, 330):
+        t = (x + half) / (2 * half)  # 0 over the crag, 1 at the free end
+        lip, back = top - 14 + 6.5 * t, top - 33 + 21 * t ** 0.8  # thin at the free end
+        p, away = outline([(29, top + 1), (-20 + 5 * t, top - 1), (-22 + 6 * t, lip), (13, back), (29, back - 3)], 340)
+        end = max(0, 1 - (half - abs(x)) / 6)  # the ends are rounded, not sawn
+        middle = np.array([4, (top + lip) / 2 - 3 + 4 * t])
+        p = middle + (p - middle) * (1 - 0.45 * (1 - math.sqrt(1 - end * end)))
+        rings.append(np.stack([np.full(len(p), x), p[:, 0], p[:, 1]], 1))
+        out.append(np.stack([0 * p[:, 0], away[:, 0], away[:, 1]], 1))
+    rings, rest = worn_stone(np.array(rings), np.array(out), 17)
+    sheet(rings, stone, closed=True, rest=rest.reshape(rings.shape))
+
+    rings, out = [], []
+    peak = top + 15
+    for z in np.linspace(-20, peak, 380):
+        t = (z + 20) / (peak + 20)
+        carries = min(1, max(0, (z - 36) / (top - 50)))  # it leans out, wider and wider, until it is the slab
+        above = min(1, max(0, (z - top + 13) / (peak - top + 13)))  # and goes on behind it, up to a blunt peak
+        start = -half + 2.5 + 13 * above ** 2.4
+        edge = (3 + 7 * (1 - t) ** 2 + 18 * carries ** 2.4) * (1 - above ** 0.5) - 13.5 * above ** 1.6
+        p, away = outline([(start, 30), (start, 23 - 3 * t), (min(start + 8, (start + edge) / 2), 15), (max(edge - 9, (start + edge) / 2), 14), (edge, 23), (edge, 30)], 300)
+        rings.append(np.stack([p[:, 0], p[:, 1], np.full(len(p), z)], 1))
+        out.append(np.stack([away[:, 0] * np.where(away[:, 0] > 0, 1, 0.6), away[:, 1], 0 * p[:, 0]], 1))
+    rings, rest = worn_stone(np.array(rings), np.array(out), 29)
+    sheet(rings, stone, closed=True, rest=rest.reshape(rings.shape))
+
+    for k in range(16):  # what has come to rest on top
+        s, x = rng.uniform(0.8, 2.6), rng.uniform(-half + 5, half - 6)
+        blob((x, rng.uniform(-8, 20), top + s * 0.4), (s * 1.4, s, s * 0.8), stone, 4, s * 0.2, 1.5 / s, k + 400, square=0.42, ridged=True)
+    for k in range(11):  # what has fallen at its foot
+        s = rng.uniform(1.5, 4.8)
+        blob((rng.uniform(4, half - 6), rng.uniform(14, 22), s * 0.3 - 2), (s * 1.4, s, s * 0.85), stone, 5, s * 0.2, 1.5 / s, k + 440, square=0.42, ridged=True)
+    return {}
+
+
+def old_beacon():
+    """The great beacon of the pass: the shape of the one in every Village, but as tall as a tower. Its basket
+    holds only burnt logs, and soot has run down its stones."""
+    m, rng = palette(), np.random.default_rng(61)
+    clean, sooty = [], []
+    tall = 56.0
+    radius = lambda z: 8.6 - 2.9 * min(1, z / 44) + (1.9 if z > tall - 5 else 0) + (1.3 if z < 4 else 0)
+    for row, z in enumerate(np.arange(-3, tall, 1.75)):
+        r = radius(z)
+        count = int(2 * math.pi * r / 2.35)
+        for q in np.linspace(0, 2 * math.pi, count, endpoint=False) + (row % 2) * math.pi / count:
+            if math.sin(q) > 0.45:
+                continue  # the side that is not seen
+            if 8 < z < 14.5 and abs(math.cos(q) * r) < 2.2:
+                continue  # the door
+            streak = tall - 9 - 26 * noise(np.array([[q * 2.6, 3.3, 1.0]]), 4)[0] ** 1.5
+            p, f, rest = plank_geometry((0, 0, 0), (2.5, 1.7, 1.85), int(rng.integers(1e6)), rotation((0, 0, 1), q + math.pi / 2), 0.4)
+            (sooty if z > streak else clean).append((p + (math.cos(q) * r, math.sin(q) * r, z), f, rest))
+    join(clean, m['wall'])
+    join(sooty, m['char'])
+    limb([(0, 0, -3), (0, 0, tall * 0.7), (0, 0, tall)], [7.4, 4.8, 5.8], m['char'], 20, 8)
+    # the basket: a bowl, bars that open outwards, two hoops, and one bar that has given way
+    a = np.linspace(0, 2 * math.pi, 48, endpoint=False)
+    bowl = np.array([np.stack([np.cos(a) * r, np.sin(a) * r, np.full(48, tall + z)], 1) for r, z in ((2.5, 0), (7.5, 0.9), (10.4, 3.4), (11.6, 6.2))])
+    sheet(bowl, m['iron'], closed=True, solid=0.6)
+    bars = 12
+    for k in range(bars):
+        q = (k + 0.5) * 2 * math.pi / bars
+        c, s = math.cos(q), math.sin(q)
+        points = [(c * 11.4, s * 11.4, tall + 5.5), (c * 13.0, s * 13.0, tall + 12), (c * 13.2, s * 13.2, tall + 17), (c * 12.2, s * 12.2, tall + 21.5)]
+        if k == bars - 1:
+            points = [(c * 11.4, s * 11.4, tall + 5.5), (c * 14.5, s * 14.5, tall + 9), (c * 18, s * 18, tall + 9.5), (c * 20, s * 20, tall + 6)]
+        limb(points, [0.75, 0.68, 0.6, 0.25], m['iron'], 7, 14, 0.1, k)
+    for z, r, start, end in ((9.5, 12.5, 0, 2 * math.pi), (15.5, 13.2, 0.35, 5.6)):
+        q = np.linspace(start, end, 40)
+        limb(np.stack([np.cos(q) * r, np.sin(q) * r, np.full(40, tall + z)], 1), np.full(40, 0.5), m['iron'], 6, 60, 0.1)
+    for k in range(34):  # what is left of the last fire
+        q, tilt = rng.uniform(0, math.pi), rng.normal(0, 0.35)
+        d = np.array([math.cos(q), math.sin(q), tilt]) * rng.uniform(3, 6.5)
+        c = np.array([rng.normal(0, 3), rng.normal(0, 3), tall + 5 + abs(rng.normal(0, 2.6))])
+        log(m, c - d, c + d, rng.uniform(0.7, 1.3), 300 + k, False, 'char')
+    # the bare shoulder of the pass, and the cairns around the beacon
+    ground = lambda x, y: 0.4 - 26 * np.abs(x / 62) ** 1.7 - 0.7 * np.clip(-y - 8, 0, 99)
+    x, y = np.meshgrid(np.linspace(-66, 66, 420), np.linspace(-46, 12, 170))
+    z = ground(x, y) + (fbm(np.stack([x, y, 0 * x], 2).reshape(-1, 3) * 0.11, 6, 4, True).reshape(x.shape) - 0.5) * 6
+    sheet(np.stack([x, y, z], 2), crag())
+    for k, (at, high, wide) in enumerate(((-31, 12, 3.4), (-20, 7, 2.4), (21, 10, 3.0), (36, 14, 3.8), (45, 6, 2.2))):
+        cairn_stones(at, -6, float(ground(np.array(at), -6.0)) - 0.6, high, wide, 70 + k, m['rock'])
+    return {}
+
+
 def strip(width, bottom, top):
     return (-width / 2, bottom, width / 2, top)
 
@@ -383,6 +595,13 @@ SPRITES = {
     'hillNear': (lambda: hill(560, 22, 50, 14, 1500, 17.0, wave(560, (0.24, 2, 1.2), (0.12, 5, 4.0))), 4.5, {'tilt': HILL_TILT, 'frame': strip(560, -6, 48), 'samples': 5}),
     'castle': (castle, 5, {'tilt': HILL_TILT}),
     'viaduct': (viaduct, 4, {'tilt': HILL_TILT, 'frame': (-170, -50, 170, 50)}),
+    'peaks': (lambda: mountain(600, 66, 120, 5, summits(600, (-210, 0.80, 150), (-95, 1.0, 130), (20, 0.66, 140), (120, 0.90, 120), (235, 0.62, 150)), 0.62, 0), 2.8, {'tilt': HILL_TILT, 'frame': strip(600, -8, 80), 'samples': 5}),
+    'crags': (lambda: mountain(560, 40, 80, 12, summits(560, (-190, 0.9, 210), (-40, 0.62, 190), (110, 1.0, 180), (230, 0.6, 180)), 0.62, 260), 3.6, {'tilt': HILL_TILT, 'frame': strip(560, -6, 46), 'samples': 5}),
+    'oldBeacon': (old_beacon, 4.5, {'tilt': HILL_TILT, 'frame': (-60, -30, 60, 79)}),
+    'cairn0': (lambda: cairn(4, 15, 4.6), 6.5),
+    'cairn1': (lambda: cairn(9, 9, 3.6), 6.5),
+    'cairn2': (lambda: cairn(13, 21, 5.6), 6.5),
+    'overhang': (overhang, 5.5),
     'archFar': (arch_far, 5.5),
     'archNear': (arch_near, 5.5),
     'archStump': (arch_stump, 5.5),

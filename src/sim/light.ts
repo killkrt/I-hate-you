@@ -3,7 +3,7 @@ import { CFG } from './config.ts';
 import type { Journey } from './types.ts';
 
 // Where it is light. The light of the Cart and that of the Lamplighters both
-// spare the Torch; only that of the Lamplighters slows the Shades.
+// spare the Torch; only that of the Lamplighters slows the Shades and makes blows hurt them more.
 
 /** Whether a Lamplighter's light reaches x. One is as good as many. It is lit at Night only. */
 export const inLamplight = (j: Journey, x: number): boolean =>

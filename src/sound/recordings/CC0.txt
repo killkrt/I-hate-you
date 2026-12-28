@@ -28,6 +28,8 @@ published them there:
   SSE Library: SWOOSHES          https://archive.org/details/SSE_Library_SWOOSHES
   SSE Library: WEAPONS           https://archive.org/details/SSE_Library_WEAPONS
   Red Library: Nature Rain       https://archive.org/details/Red_Library_Nature_Rain
+  SSE Library: CREATURES         https://archive.org/details/SSE_Library_CREATURES
+  SSE Library: DIRT SAND         https://archive.org/details/SSE_Library_DIRT_SAND
   Cuervos en Viena               https://archive.org/details/1200pxCrowsInEngland
 
 Each file is a stretch of a longer tape. The time is where the stretch starts.
@@ -99,6 +101,19 @@ Each file is a stretch of a longer tape. The time is where the stretch starts.
   thief-loop.wav          R10-44-Footsteps in Leaves.wav, 1.35 times faster                           25.70 s
   brute-loop.wav          R10-52-Large Object Dragged on Ground.wav, 0.45 times as fast                5.80 s
   lurker-loop.wav         ELEMENTAL/MAGElem_Spooky eerie ghost wind; synthesized tape_CS_USC.wav       3.00 s
+  hurler-loop.wav         MISC/CREAMisc-TREE_Giant tree groans_CS_USC.wav, 0.8 times as fast                   3.45 s
+  stone-flies-1.wav       ARROW/WEAPArro_Five arrows whoosh by_CS_USC.wav, 0.45 times as fast                  0.28 s
+  stone-flies-2.wav       the same, 0.45 times as fast                                                 1.35 s
+  stone-flies-3.wav       the same, 0.45 times as fast                                                 2.46 s
+  stone-on-wood-1.wav     R28-55-Thumps on Large Hollow Wooden Surface.wav                             0.50 s
+  stone-on-wood-2.wav     the same                                                                     2.67 s
+  stone-on-wood-3.wav     the same                                                                    12.07 s
+  stone-on-person-1.wav   R24-08-Single Thumps or Whacks.wav, 0.8 times as fast                       17.15 s
+  stone-on-person-2.wav   the same, 0.8 times as fast                                                 19.84 s
+  stone-on-person-3.wav   the same, 0.8 times as fast                                                 26.57 s
+  stone-on-ground-1.wav   MISC/DIRTMisc_Digging with shovel; poking ground_CS_USC.wav, 0.55 times as fast   0.08 s
+  stone-on-ground-2.wav   the same, 0.55 times as fast                                                 2.87 s
+  stone-on-ground-3.wav   the same, 0.55 times as fast                                                 4.44 s
   rain-loop.wav           R22-16-Rain on Hard Surface.flac, found on 2026-12-28                        4.00 s
   torch-low-1.wav         R27-32-Heavy Cloth Fluttering or Torch.wav                                   5.37 s
   torch-low-2.wav         the same                                                                    20.45 s
@@ -117,16 +132,18 @@ Each file is a stretch of a longer tape. The time is where the stretch starts.
   menu-refused-1.wav      R22-35-Wood Foley - Hollow Flat Surface.wav                                  9.35 s
   menu-refused-2.wav      the same                                                                     1.13 s
 
+The files of the Hurler and of its stone were found on 2026-12-28.
+
 Changes: nothing below 40 Hz (below 60 for steal and rise, 120 for fall, 300 for
 gather, 90 for creak, 60 for every file after creak, 50 for wheels-loop, 500 for crow,
-45 for cart-fire-loop, 40 for torch-loop, 120 for rain-loop,
+45 for cart-fire-loop, 40 for torch-loop, 120 for rain-loop, 170 for hurler-loop,
 200 for menu-move, 150 for menu-refused, 90 for the other menu files), nothing above
 4500 Hz for creak, 5000 for crow, 1400 for refused and menu-refused, 3500 for menu-move and
 menu-press, 2800 for menu-back, 6000 for menu-buy, 7000 for wheels-loop, 9000 for
-cart-fire-loop and rain-loop, no limit for torch-loop, which has less hiss of the tape and more of its low
+cart-fire-loop and rain-loop, 8000 for the four sounds of the stone, no limit for torch-loop, which has less hiss of the tape and more of its low
 part instead, and 5000 for the other loops, a
 fade at both ends, the same loudness for the takes of one sound, one channel, 24000 samples
 per second, 16 bits. The end of every loop is blended into its start instead, so that it can
 be played over and over. The loud and quiet
-stretches of prowler-loop and of the fires are
+stretches of prowler-loop, of hurler-loop and of the fires are
 brought closer together, or they would seem to come and go, and the tallest crackles are lowered.

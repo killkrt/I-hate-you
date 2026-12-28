@@ -9,8 +9,6 @@ export type VillageId = keyof typeof VILLAGES;
 /** The Villages that have a Road, in the order they are relit. */
 export const VILLAGE_IDS = Object.keys(VILLAGES) as VillageId[];
 export const villageIdOf = (village: Village): VillageId => VILLAGE_IDS.find((id) => VILLAGES[id] === village)!;
-/** Shown at the end of the chain, but there is no Road to it yet. */
-const OUT_OF_REACH = 'Cairnwick';
 
 /** What outlasts a Journey. */
 export interface Campaign {
@@ -21,7 +19,7 @@ export interface Campaign {
 
 /** A Village as the Campaign sees it. */
 export interface Destination {
-  id: VillageId | null; // null when no Road leads there
+  id: VillageId;
   name: string;
   open: boolean;
   lit: boolean;
@@ -47,10 +45,9 @@ export const createCampaign = (): Campaign => ({ best: {}, improvements: [], com
 /** The whole chain, in order. A Village opens when the one before it is relit, and never closes once lit itself. */
 export function villagesOf(c: Campaign): Destination[] {
   const isLit = (id: VillageId): boolean => c.best[id] !== undefined;
-  const chain: Destination[] = VILLAGE_IDS.map((id, i) => ({
+  return VILLAGE_IDS.map((id, i) => ({
     id, name: VILLAGES[id].name, open: i === 0 || isLit(VILLAGE_IDS[i - 1]) || isLit(id), lit: isLit(id), best: c.best[id],
   }));
-  return [...chain, { id: null, name: OUT_OF_REACH, open: false, lit: false, best: undefined }];
 }
 
 /** Takes note of how a Journey ended: only an arrival counts, and only a better one replaces the last. */
@@ -65,10 +62,14 @@ export function fireToSpend(c: Campaign): number {
   return Math.max(0, earned - spent); // prices may have gone up since something was bought
 }
 
-/** Everything that can be bought, owned or not. */
+/** The Village that has to be relit before an Improvement is offered. The others are on sale from the start. */
+const SOLD_AFTER: Partial<Record<ImprovementId, VillageId>> = { wheels: 'hollowmere', throw: 'hollowmere' };
+
+/** Everything on sale, owned or not. What is not on sale yet is left out, unless it is somehow owned. */
 export function improvementsOf(c: Campaign): Offer[] {
   const fire = fireToSpend(c);
-  return IMPROVEMENT_IDS.map((id) => {
+  const onSale = (id: ImprovementId): boolean => { const after = SOLD_AFTER[id]; return !after || c.best[after] !== undefined || c.improvements.includes(id); };
+  return IMPROVEMENT_IDS.filter(onSale).map((id) => {
     const price = CFG.PRICES[id], owned = c.improvements.includes(id);
     return { id, ...IMPROVEMENTS[id], price, owned, buyable: !owned && price <= fire };
   });

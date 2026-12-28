@@ -23,6 +23,7 @@ const LOSSES: Array<[LossCause, string]> = [
 ];
 const FOLLOWER: Record<FollowerKind, string> = { guard: 'Guard', slinger: 'Slinger', lamplighter: 'Lamplighter' };
 const GROUND = { high: 'High ground', level: 'level ground', hollow: 'a Hollow' };
+const ROAD_HEIGHT = 60; // Roads up to this high are drawn on the same scale, so that they can be compared
 /** Where a Camp would be, or is. */
 const campSite = (j: Journey): string => (isSheltered(j.road, j.cart.x) ? 'under a Shelter' : `on ${GROUND[groundAt(j.road, j.cart.x)]}`);
 
@@ -119,7 +120,8 @@ export class Hud {
     if (this.road.width !== w || this.road.height !== h) { this.road.width = w; this.road.height = h; }
     const c = this.road.getContext('2d')!, base = h - 5 * dpr;
     const px = (x: number): number => 6 * dpr + (Math.min(Math.max(x, 0), j.road.length) / j.road.length) * (w - 12 * dpr);
-    const py = (x: number): number => base - (heightAt(j.road, x) / 45) * h * 0.5;
+    const tallest = Math.max(ROAD_HEIGHT, ...j.road.points.map(([, height]) => height)); // a higher Road is drawn on a smaller scale, to fit
+    const py = (x: number): number => base - (heightAt(j.road, x) / tallest) * (h - 16 * dpr); // the rest is for the Cart, when it is at the top
     c.clearRect(0, 0, w, h);
     const line = (from: number, to: number, colour: string): void => {
       c.strokeStyle = colour;
@@ -303,15 +305,15 @@ export class Screens {
 
   /** Between Journeys: the Villages, what they hold, where to go next, with whom, and what the Fire can buy. */
   campaign(c: Campaign, refused: boolean, on: CampaignActions, pressed?: ImprovementId | FollowerKind): void {
-    const villages = villagesOf(c), endOfRoad = villages.filter((v) => v.id).at(-1)!.lit;
-    const line = endOfRoad ? `The Road to ${villages.at(-1)!.name} is still dark.` : 'Choose the Village to bring the Fire to.';
+    const villages = villagesOf(c), last = villages.at(-1)!, scrolled = this.root.scrollTop;
+    const line = last.lit ? `The Road beyond ${last.name} is still dark.` : 'Choose the Village to bring the Fire to.';
     this.show(`<h1>The Campaign</h1>${refused ? '<p class="warning">This browser refuses to save: your progress will not be kept.</p>' : ''}
       <p>${line}</p><div class="villages"></div><div class="companions" role="group" aria-label="Companion"></div><section class="shop"><h2>Spend your Fire</h2><p>${purseLine(c)}</p><div class="improvements"></div></section>`,
       villages.some((v) => v.lit) || c.improvements.length ? [['Erase the Campaign', on.erase]] : []);
     this.root.querySelector('.actions')!.classList.add('quiet');
     const row = this.root.querySelector('.villages')!;
     villages.forEach((v, i) => {
-      const button = this.addButton(row, `<strong>${v.name}</strong><span>${villageLine(v, villages[i - 1])}</span>`, () => { if (v.id) on.go(v.id); });
+      const button = this.addButton(row, `<strong>${v.name}</strong><span>${villageLine(v, villages[i - 1])}</span>`, () => on.go(v.id));
       button.classList.toggle('lit', v.lit);
       button.disabled = !v.open;
     });
@@ -335,6 +337,7 @@ export class Screens {
     // The furthest Village; after a purchase or a choice it stays there, so that a second press does nothing.
     const start = this.root.querySelector<HTMLButtonElement>('[data-pressed]') ?? [...row.querySelectorAll<HTMLButtonElement>('button:enabled')].at(-1);
     start?.focus({ preventScroll: true });
+    if (pressed) this.root.scrollTop = scrolled; // what was pressed stays where it was
   }
 
   title(touch: boolean, begin: () => void, sound: () => void): void {
@@ -371,12 +374,12 @@ export class Screens {
 function villageLine(v: Destination, before: Destination | undefined): string {
   if (v.lit) return `Lit. Best: ${v.best} Fire`;
   if (v.open) return 'Waiting in the dark';
-  return v.id ? `Closed until ${before?.name} is lit` : 'Not reachable yet';
+  return `Closed until ${before?.name} is lit`;
 }
 
 /** What there is to spend, or where it comes from as long as there is none. */
 function purseLine(c: Campaign): string {
-  if (improvementsOf(c).every((o) => o.owned)) return 'Every Improvement is yours.';
+  if (improvementsOf(c).every((o) => o.owned)) return 'Every Improvement on sale is yours.';
   if (!villagesOf(c).some((v) => v.lit)) return 'The Fire you bring to a Village buys Improvements here, yours for good.';
   return `<b class="purse">${fireToSpend(c)}</b> Fire to spend. An Improvement is yours for good.`;
 }
