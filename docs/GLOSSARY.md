@@ -98,7 +98,7 @@ The kind of Follower that fights from a distance.
 _Avoid_: Archer, ranger
 
 **Lamplighter**:
-The kind of Follower that does not fight: it carries a light that slows the Shades on its side of the Cart.
+The kind of Follower that does not fight: it carries a light that slows the Shades on its side of the Cart and makes every blow hurt them more.
 _Avoid_: Lantern-bearer, torchbearer, beacon
 
 **Defence**:

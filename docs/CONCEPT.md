@@ -74,7 +74,7 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 - **Wanderers** are met along the Road and hired for Fire; once hired they are **Followers**.
 - Followers act on their own. The player gives no orders: the only decision is whom to hire.
 - Followers stay in the Village when the Journey ends. Every Journey starts alone, unless the player has bought the Improvement that adds a **Companion**.
-- Kinds so far: **Guard** (close range), **Slinger** (ranged) and **Lamplighter** (does not fight: at Night it stands at the barricade on its side, and its light slows Shades and keeps the Torch from burning down).
+- Kinds so far: **Guard** (close range), **Slinger** (ranged) and **Lamplighter** (does not fight: at Night it stands at the barricade on its side, and its light slows Shades, makes every blow hurt them 40% more and keeps the Torch from burning down).
 - Guards and Slingers are on every Road from the start. Every further kind is bought as an Improvement (changed on 2026-12-26: relighting a Village used to add one for free).
 
 ## The Dark
@@ -234,21 +234,22 @@ The average player in Hollowmere under the Rain, 400 Journeys each, measured on 
 | None | | 56% | 7 |
 | Larger Torch | 4 | 63% | 5 |
 | Sturdier barricades | 6 | 72% | 10 |
-| Lamplighters | 6 | 69% | 2 |
+| Lamplighters | 6 | 91% | 4 |
 | Companion | 10 | 93% / 65% | 15 / 9 |
 | Barricades + Torch | 10 | 72% | 9 |
-| Torch + Lamplighters | 10 | 78% | 2 |
-| Barricades + Lamplighters | 12 | 73% | 2 |
+| Torch + Lamplighters | 10 | 95% | 3 |
+| Barricades + Lamplighters | 12 | 92% | 5 |
 | Torch + Companion | 14 | 94% / 69% | 14 / 8 |
 | Barricades + Companion | 16 | 94% / 79% | 19 / 12 |
-| Lamplighters + Companion | 16 | 93% / 74% | 6 / 3 |
+| Lamplighters + Companion | 16 | 98% / 94% | 11 / 5 |
 
-The six pairs arrive 79% of the time on average, over every kind of Companion.
+The six pairs arrive 87% of the time on average, over every kind of Companion. It was 79% before the light of the Lamplighters made blows hurt more: the rows with Lamplighters were measured again on 2026-12-28, with that rule.
 
 - **Prices.** The average player delivers 15 Fire from Ashford, half of the times 15 or more: enough for two Improvements, but not for the two pairs that cost 16. The Rain did not change the prices.
-- **The Companion is the strongest Improvement** when it is a Slinger: alone it arrives more often, and with more Fire, than any pair without it. The Rain hardly changes how often it arrives, but takes a third of what it delivers when it falls three times. A higher price makes up for this only in part. It was chosen over making the Companion weaker (2026-12-27), so the target "no pair is clearly the best" is not fully met.
-- **Lamplighters save Journeys, not Fire.** They take the place of a third of the fighters, so the Bearer fights more. A Lamplighter as the Companion arrives 81% of the time and delivers 3 Fire. So little Fire is left with them that the Rain weighs more: with Lamplighters alone the average player arrives 84% of the time when it never rains and 55% with three Rains.
-- **A Lamplighter survives.** Of those with the Caravan at nightfall, 98% are alive at dawn on the first Night, 98% on the second and 87% on the third; in Ashford almost all of them. Nights in which the Fire goes out are left out of this count.
+- **The Companion is the strongest Improvement** when it is a Slinger: alone it brings more Fire than any pair without it, and only the pairs with Lamplighters arrive as often. The Rain hardly changes how often it arrives, but takes a third of what it delivers when it falls three times. A higher price makes up for this only in part. It was chosen over making the Companion weaker (2026-12-27), so the target "no pair is clearly the best" is not fully met.
+- **Lamplighters save Journeys, not Fire.** They take the place of a third of the fighters, so the Bearer fights more; their light makes up for it. Alone they arrive almost as often as a Slinger as the Companion, but deliver 4 Fire against 15. A Lamplighter as the Companion arrives 98% of the time and delivers 8 Fire. With Lamplighters alone the average player arrives 94% of the time when it never rains and 85% with three Rains.
+- **In Ashford they cost Fire:** the average player arrives 98% of the time instead of 96%, and delivers 11 Fire instead of 15.
+- **A Lamplighter survives.** Of those with the Caravan at nightfall, almost all are alive at dawn on every Night, in Hollowmere as in Ashford. Nights in which the Fire goes out are left out of this count.
 
 ## What was measured for Cairnwick
 
@@ -282,7 +283,7 @@ The average player, 400 Journeys each. Where there is a Companion, the first num
 | None | | 41% | 4 |
 | Larger Torch | 4 | 47% | 4 |
 | Sturdier barricades | 6 | 53% | 6 |
-| Lamplighters | 6 | 22% | 1 |
+| Lamplighters | 6 | 42% | 2 |
 | Companion | 10 | 82% / 53% | 8 / 6 |
 | Better wheels | 6 | 59% | 4 |
 | Stronger Throw | 8 | 73% | 8 |
@@ -291,9 +292,9 @@ With three Improvements, 200 Journeys for each set and each kind of Companion:
 
 | Sets of three | Arrives |
 |---|---|
-| All twenty | 69% |
+| All twenty | 80% |
 | The ten without Lamplighters | 85% |
-| The ten with Lamplighters | 53% |
+| The ten with Lamplighters | 76% |
 
 What the two new ones do where they count in replays, 400 Journeys each:
 
@@ -305,7 +306,9 @@ What the two new ones do where they count in replays, 400 Journeys each:
 
 - **Prices.** With 22 Fire every set of three can be bought except the three that cost 24: Companion and Stronger Throw together with Sturdier barricades, Lamplighters or Better wheels.
 - **Neither of the two new ones is clearly the best buy.** Stronger Throw is the better one for going straight to Cairnwick, and does little elsewhere. Better wheels help in every Village: in Ashford the Cart often arrives before the third Night, so a replay there brings about 9 Fire more, which is more than they cost.
-- **Lamplighters do harm in Cairnwick.** They take the place of a third of the fighters met on the Road, and there their light does not make up for it, even without Hurlers. They are bought for good, so who chose them for Hollowmere is worse off. This is why the sets of three miss the target of 75%. The author chose on 2026-12-28 to keep the difficulty and to correct Lamplighters in a ticket of their own.
+- **Lamplighters no longer do harm in Cairnwick** (changed on 2026-12-28). They take the place of a third of the fighters met on the Road, and their light, which only slowed Shades, did not make up for it: the average player arrived 22% of the time with them and 41% without, and the ten sets with them 53%. Now every blow hurts a Shade in their light 40% more, whoever strikes it. With them alone the average player arrives as often as without, though with less Fire, and the skilled one 88% of the time instead of 67%.
+- **What else was tried.** Meeting Lamplighters in addition to the fighters, not in their place, was not enough by itself (27%, over 200 Journeys), nor with their price halved as well (36%, over 400).
+- **The sets of three arrive a little more often than planned:** 80% against a target of 75%. Those with Lamplighters are on target; those without are at 85%, as before.
 
 ## Open risks
 
@@ -315,7 +318,7 @@ What the two new ones do where they count in replays, 400 Journeys each:
 - **Size.** Seven hand-shaped Roads, about eight kinds of Followers, eight to ten kinds of Shades, Weather, Sites, modelled art and shaders on two platforms is a lot for a personal project. Build in layers and expect to cut.
 - **Random Weather on a learnable Road.** Weather that changes without the player's doing can undo a plan; the warning must be early and readable.
 - **Shelters are worth a stop only when it is well chosen, and not by much.** Measured on 2026-12-28 with Hollowmere settled: over 400 Journeys the skilled scripted player gains 0.8 Fire on average by stopping when the wait does not spoil the next Night, and nothing from the same stops with a Rain that takes nothing. It stops in a quarter of the Journeys and gains about 3 Fire in those. The places of the Shelters were chosen on those same Journeys; on others, with almost the same waves, the gain is about 0.4. With 5 Fire lost in a Rain instead of 3 it would be about 0.8. Whether a person sees when it pays is to be watched in play.
-- **Rain can weigh on who is already short of Fire.** Without Improvements it moves the arrivals of the average player by about 8 points, from none to three Rains; with Lamplighters by about 30.
+- **Rain can weigh on who is already short of Fire.** Without Improvements it moves the arrivals of the average player by about 8 points, from none to three Rains, in Hollowmere, and with Lamplighters by about 9. In Cairnwick it weighs far more: from 53% to 27% without Improvements, and from 63% to 19% with Lamplighters.
 - **Shaders on phones.** Full-resolution lighting must stay cheap enough for mobile browsers.
 - **Two sources of sound.** Recordings sit beside a wind made by code (decided on 2026-12-27, after blows and then fires made by code sounded false). They may not seem to belong to one place, and only the author's ear can judge that.
 
@@ -325,7 +328,6 @@ What the two new ones do where they count in replays, 400 Journeys each:
 
 - The kinds of Followers and Shades beyond those listed, and which Village introduces which.
 - The Improvements beyond the first six.
-- What to do about Lamplighters in Cairnwick, where they do more harm than good.
 - The names of the Villages after Cairnwick.
 - The exact Sites, and the effects of wind and fog.
 - What makes the final Journey different, beyond being longer and harder.

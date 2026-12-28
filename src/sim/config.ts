@@ -62,7 +62,7 @@ export const CFG = {
     lamplighter: { cost: 2, hp: 40, damage: 0, rate: 1, range: 0, speed: 24 }, // does not fight, and stands where the barricades are
   },
 
-  LAMPLIGHT: { reach: 45, slow: 0.4 }, // of a Lamplighter, at Night; the speed of the Shades in it is multiplied by `slow`
+  LAMPLIGHT: { reach: 45, slow: 0.4, hurts: 1.4 }, // of a Lamplighter, at Night; for the Shades in it, the speed is multiplied by `slow` and the damage they take by `hurts`
 
   // ---- Rain, in the Villages where it falls
   RAIN: {

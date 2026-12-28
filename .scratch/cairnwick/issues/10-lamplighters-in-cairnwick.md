@@ -1,6 +1,6 @@
 # 10 — Lamplighters do harm in Cairnwick
 
-Status: needs-triage
+Status: resolved
 Blocked by: 08
 Spec: `.scratch/cairnwick/spec.md`
 
@@ -22,7 +22,19 @@ How to change them. A change of their rule also changes Ashford and Hollowmere f
 
 ## Done when
 
-- [ ] With Lamplighters the average player arrives in Cairnwick at least as often as without
-- [ ] The sets of three arrive about 75% of the time on average, with about 40% without Improvements
-- [ ] Without Lamplighters all three Villages are unchanged
-- [ ] The results are in `docs/CONCEPT.md`
+- [x] With Lamplighters the average player arrives in Cairnwick at least as often as without
+- [x] The sets of three arrive about 75% of the time on average, with about 40% without Improvements — 🔀 80%: the ten without Lamplighters were already at 85%, the ten with them are at 76%
+- [x] Without Lamplighters all three Villages are unchanged
+- [x] The results are in `docs/CONCEPT.md`
+
+## Comments
+
+### 2026-12-28 — done
+
+The author chose among four measured options: a Shade in the light of a Lamplighter takes 40% more damage from every blow (`LAMPLIGHT.hurts`). Where Lamplighters are met, their price and the slowing do not change. All figures are in `docs/CONCEPT.md`.
+
+- Cairnwick, average player, 400 Journeys: 42.3% with Lamplighters, 41.0% without. The difference is within chance: they are no longer a harm, not yet a gain. The skilled player gains 21 points.
+- The idea of this ticket, Lamplighters in addition to the fighters, gave 27% by itself over 200 Journeys, and 36% with the price halved over 400.
+- ⚠️ Hollowmere is easier for who owns them: 91% instead of 69%, for 6 Fire. The six pairs of the first four Improvements arrive 87% of the time there, instead of 79%.
+- ⚠️ With three Rains in Cairnwick they still do harm: 19% against 27% without them. Without Rain it is 63% against 53%.
+- Without Lamplighters the balance reports of the three Villages, 40 Journeys per player, are byte for byte those before.

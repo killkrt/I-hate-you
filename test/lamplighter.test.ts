@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { CFG } from '../src/sim/config.ts';
+import { CFG, DT } from '../src/sim/config.ts';
 import type { ImprovementId } from '../src/sim/improvements.ts';
 import { createJourney } from '../src/sim/journey.ts';
 import { addFollower } from '../src/sim/followers.ts';
 import { spawnShade } from '../src/sim/shades.ts';
-import type { FollowerKind, Journey, ShadeKind, Side } from '../src/sim/types.ts';
+import type { FollowerKind, Input, Journey, ShadeKind, Side } from '../src/sim/types.ts';
 import type { Village } from '../src/sim/villages.ts';
 import { emptyJourney, has, hold, testEachVillage } from './helpers.ts';
 
@@ -105,6 +105,39 @@ testEachVillage('two lights on one side slow no more than one', (village) => {
   const two = nightWith(village, 3);
   assert.deepEqual(two.followers.map((f) => f.side), [1, -1, 1]);
   assert.equal(pace(two, 'prowler', 1), pace(nightWith(village, 1), 'prowler', 1));
+});
+
+/** What a Brute, just beyond the barricade on the right, loses to the first blow of whoever is there to hit it. */
+function wound(j: Journey, input: Partial<Input> = {}): number {
+  const { hp } = CFG.SHADES.brute;
+  spawnShade(j, 'brute', barricadeAt(j, 1) + 20);
+  const shade = j.shades.at(-1)!;
+  for (let i = 0; i < 300 && shade.hp === hp; i++) hold(j, DT, input);
+  return hp - shade.hp;
+}
+
+testEachVillage('Shades in the light of a Lamplighter are hurt more by every blow, whoever strikes it', (village) => {
+  const { hurts } = CFG.LAMPLIGHT, near = (a: number, b: number, who: string): void => assert.ok(Math.abs(a - b) < 1e-9, `${who}: ${a} instead of ${b}`);
+  assert.ok(hurts > 1);
+  for (const [move, damage] of [['strike', CFG.STRIKE.damage], ['burst', CFG.BURST.damage], ['throw', CFG.THROW.damage]] as const) {
+    const at = (j: Journey): Journey => { j.bearer.x = barricadeAt(j, 1); return j; };
+    near(wound(at(nightWith(village, 0)), { [move]: true }), damage, `${move} in the dark`);
+    near(wound(at(nightWith(village, 1)), { [move]: true }), damage * hurts, `${move} in the light`);
+  }
+  for (const kind of ['guard', 'slinger'] as const) {
+    const beside = (j: Journey): Journey => { addFollower(j, kind, barricadeAt(j, 1)); j.followers.at(-1)!.side = 1; return j; };
+    near(wound(beside(nightWith(village, 0))), CFG.FOLLOWERS[kind].damage, `${kind} in the dark`);
+    near(wound(beside(nightWith(village, 1))), CFG.FOLLOWERS[kind].damage * hurts, `${kind} in the light`);
+  }
+});
+
+testEachVillage('two lights on one side weaken Shades no more than one, and by Day none does', (village) => {
+  const struck = (j: Journey): number => { j.bearer.x = barricadeAt(j, 1); return wound(j, { strike: true }); };
+  assert.equal(struck(nightWith(village, 3)), struck(nightWith(village, 1)));
+  const day = nightWith(village, 1);
+  day.phase = 'day';
+  day.cart.camped = true;
+  assert.equal(struck(day), CFG.STRIKE.damage);
 });
 
 testEachVillage('by Day the light is out and slows nobody', (village) => {

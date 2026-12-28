@@ -23,7 +23,7 @@ function dropEmber(j: Journey, x: number, fire: number): void {
 
 export function hurtShade(j: Journey, s: Shade, damage: number, dir: number, push = 1): void {
   if (s.hp <= 0) return;
-  s.hp -= damage;
+  s.hp -= damage * (inLamplight(j, s.x) ? CFG.LAMPLIGHT.hurts : 1);
   s.x += (dir * 3 * push) / CFG.SHADES[s.kind].weight;
   j.events.push({ type: 'shadeHit', id: s.id, x: s.x });
   if (s.hp > 0) return;

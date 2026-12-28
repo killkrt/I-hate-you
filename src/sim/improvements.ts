@@ -10,7 +10,7 @@ export interface Improvement {
 export const IMPROVEMENTS = {
   barricades: { name: 'Sturdier barricades', effect: 'Barricades take twice the blows' },
   torch: { name: 'Larger Torch', effect: `The Torch holds ${CFG.TORCH_LARGER} Fire, not ${CFG.TORCH_MAX}` },
-  lamplighters: { name: 'Lamplighters', effect: 'Meet people whose light slows Shades' },
+  lamplighters: { name: 'Lamplighters', effect: 'Meet people whose light makes Shades slow and frail' },
   companion: { name: 'Companion', effect: 'Set out with a Follower you choose' },
   wheels: { name: 'Better wheels', effect: 'The Cart slows down less uphill' },
   throw: { name: 'Stronger Throw', effect: 'A Throw does more damage' },
