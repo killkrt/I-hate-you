@@ -13,6 +13,8 @@ import type { ScreenSound } from '../sound/score.ts';
 import { CHANNELS, VOLUME, type Channel, type SoundSettings } from '../sound/settings.ts';
 import type { MenuCommand } from './controls.ts';
 
+declare const __VERSION__: string; // set in vite.config.ts
+
 const $ = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
 
 const LOSSES: Array<[LossCause, string]> = [
@@ -351,6 +353,7 @@ export class Screens {
     this.show('<h1>Paused</h1>', [['Resume', on.resume]], on.resume);
     this.addMore([['Sound', on.sound], ['Start over', on.restart], ['Leave', on.leave]]);
     if (!touch) this.root.firstElementChild!.insertAdjacentHTML('beforeend', keys());
+    this.root.firstElementChild!.insertAdjacentHTML('beforeend', `<p class="dim version">${__VERSION__}</p>`);
   }
 
   end(j: Journey, again: () => void, campaign: () => void): void {
