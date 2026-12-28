@@ -93,7 +93,7 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
   - None to three times in a Journey, about 40 seconds each.
   - About 20 seconds of warning: the sky closes, the wind rises, the Rain comes nearer from the horizon and lightning strikes every 5 seconds. A sign on the screen marks its first 3 seconds. No drop falls until the Rain takes Fire, so that the player knows when it begins. It can be read with the sound off.
   - The Cart loses about 3 Fire in a whole Rain, never the last one.
-  - Outside the light the Torch burns down three times as fast. The light of the Cart and of the Lamplighters spares it as usual.
+  - Outside the light the Torch burns down three times as fast. The light of the Cart and of the Lamplighters spares it as usual, and it is seen: there the drops go out against a dome of warm air over the Torch, while outside it steams and trembles.
   - Shades, Followers, the cost of the Moves and the reach of the light do not change.
   - When it falls is settled as the Journey starts: resuming from a dawn brings back the same Rain.
   - What it took is named among the losses at the end of the Journey.

@@ -54,6 +54,7 @@ Rain falls in Hollowmere at moments that change on every attempt. It eats away a
 
 - **Warning:** the sky closes within a few seconds, the wind rises, bending the flames, and the Rain is seen in the distance: a front that crosses the horizon from the right until it is here. After the sign, lightning strikes every 5 seconds; the last one comes as the Rain begins. No drop falls before that: a drop on the screen means that the Rain takes Fire (decided by the author on 2026-12-28, in place of the first drops). By Night lightning, front and flames must be enough, with the sound off too.
 - **Rain:** drops lit by the flames, a wet Road, a Cart's fire that hisses and smokes. A rainy Day is still daylight, with no sun and no moon.
+- **Torch under the Rain:** outside every light it steams and trembles, because the Rain is burning it down. In a light that spares it, a dome of warm air stands over it and the drops go out against it (asked by the author on 2026-12-28).
 - **Shelter:** a ruined arch of the viaduct standing across the Road, seen from far enough to plan for it. The Cart passes through it, and no drops fall beneath.
 - **HUD:** when the warning begins, a cloud with drops is shown for 3 seconds (changed on 2026-12-28: the author had not noticed the warning). No words and no gauge for the Rain. The Load going down is already on the screen. Where the action button offers Camp, it names the Shelter instead of the ground.
 - **End of the Journey:** the losses list the Rain.

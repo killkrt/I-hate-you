@@ -50,3 +50,8 @@ The Rain as it should look: drops that catch the light of the flames, a wet Road
 - For ticket 03: thunder could follow `boltOf`. The spec does not ask for it.
 - Checked again: of the 20 pictures without Rain 19 are pixel for pixel the same; in one of Ashford a single pixel differs, by 1 in 255, because the graphics card rounds differently now that the shader is longer.
 - Time of a frame at the size of a phone, on this computer: 1.25 ms by Day without Rain, 1.37 in the warning, 1.41 under the Rain; at Night 1.34, 1.45 and 1.51.
+
+### 2026-12-28 — what the Rain does to the Torch is seen
+
+- The author asked whether the Rain spares the Torch in the light. It does, as the spec says, and the rule stays; but nothing showed it. Now the Torch steams and trembles where the Rain burns it down, and a dome of warm air stands over it where a light spares it.
+- For ticket 04: under a Shelter no drops fall, so neither the steam nor the dome belongs there.
