@@ -1,3 +1,4 @@
+import type { Previews } from '../render/previews.ts';
 import { isTravelling, type Forecast } from '../sim/cart.ts';
 import { companionsOf, fireToSpend, improvementsOf, villagesOf, type Campaign, type Destination, type Offer, type VillageId } from '../sim/campaign.ts';
 import { CFG } from '../sim/config.ts';
@@ -206,6 +207,7 @@ export class Screens {
   private readonly control: SoundControl;
   private readonly answer: (sound: ScreenSound) => void;
   private onBack: (() => void) | null = null;
+  previews: Partial<Previews> = {}; // what the Improvements look like, once the Scene can draw them
   tuning = false; // whether the player is choosing how loud everything is: the Music has to be heard meanwhile
 
   /** `answer` has what the player does on a screen heard. Keyboard, gamepad and touch all end up in the same few places here, so they sound the same. */
@@ -302,7 +304,7 @@ export class Screens {
     const villages = villagesOf(c), endOfRoad = villages.filter((v) => v.id).at(-1)!.lit;
     const line = endOfRoad ? `The Road to ${villages.at(-1)!.name} is still dark.` : 'Choose the Village to bring the Fire to.';
     this.show(`<h1>The Campaign</h1>${refused ? '<p class="warning">This browser refuses to save: your progress will not be kept.</p>' : ''}
-      <p>${line}</p><div class="villages"></div><div class="companions" role="group" aria-label="Companion"></div><p><b>${fireToSpend(c)}</b> Fire to spend. An Improvement is yours for good.</p><div class="improvements"></div>`,
+      <p>${line}</p><div class="villages"></div><div class="companions" role="group" aria-label="Companion"></div><section class="shop"><h2>Spend your Fire</h2><p>${purseLine(c)}</p><div class="improvements"></div></section>`,
       villages.some((v) => v.lit) || c.improvements.length ? [['Erase the Campaign', on.erase]] : []);
     this.root.querySelector('.actions')!.classList.add('quiet');
     const row = this.root.querySelector('.villages')!;
@@ -321,7 +323,9 @@ export class Screens {
     }
     const shop = this.root.querySelector('.improvements')!;
     for (const offer of improvementsOf(c)) {
-      const button = this.addButton(shop, `<strong>${offer.name}</strong><span>${offer.effect}</span><em>${priceLine(offer)}</em>`, () => (offer.owned ? 'menuPress' : on.buy(offer.id) ? 'menuBuy' : 'menuRefused'));
+      const button = this.addButton(shop, `<strong>${offer.name}</strong><span>${offer.effect}</span><em>${priceLine(offer, fireToSpend(c))}</em>`, () => (offer.owned ? 'menuPress' : on.buy(offer.id) ? 'menuBuy' : 'menuRefused'));
+      const preview = this.previews[offer.id];
+      if (preview) button.prepend(preview);
       button.classList.toggle('owned', offer.owned);
       button.ariaDisabled = String(!offer.owned && !offer.buyable); // it can still be pressed, to hear that there is not enough Fire
       if (offer.id === pressed) button.dataset.pressed = '';
@@ -367,7 +371,17 @@ function villageLine(v: Destination, before: Destination | undefined): string {
   return v.id ? `Closed until ${before?.name} is lit` : 'Not reachable yet';
 }
 
-const priceLine = (o: Offer): string => (o.owned ? 'Yours' : `${o.price} Fire`);
+/** What there is to spend, or where it comes from as long as there is none. */
+function purseLine(c: Campaign): string {
+  if (improvementsOf(c).every((o) => o.owned)) return 'Every Improvement is yours.';
+  if (!villagesOf(c).some((v) => v.lit)) return 'The Fire you bring to a Village buys Improvements here, yours for good.';
+  return `<b class="purse">${fireToSpend(c)}</b> Fire to spend. An Improvement is yours for good.`;
+}
+
+function priceLine(o: Offer, fire: number): string {
+  if (o.owned) return 'Yours';
+  return o.buyable ? `Buy for ${o.price} Fire` : `${o.price} Fire${fire > 0 ? ` <small>${o.price - fire} short</small>` : ''}`;
+}
 
 const keys = (): string => `<div class="keys">${[
   ['A D', 'Walk'], ['J', 'Strike'], ['K', 'Burst'], ['L', 'Throw'], ['Space', 'Act on the nearest thing'],

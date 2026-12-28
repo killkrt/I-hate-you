@@ -22,10 +22,13 @@ interface Floating { text: string; x: number; y: number; life: number; colour: [
 interface Flash { x: number; y: number; radius: number; life: number; max: number; power: number }
 interface Remains { sprite: Sprite; x: number; flip: boolean; life: number; seed: number }
 interface Pebble { from: number; to: number; life: number }
+/** What a photograph shows: the place on the Road in the middle of it, and how much of the Road, in world units. */
+export interface Frame { x: number; wide: number }
 
 const HOUSES = [[92, 0], [152, 1], [214, 2], [284, 0]] as const; // distance past the end of the Road, kind
 const BEACON = 46;
 const VIEW_HEIGHT = 200; // the screen is this many world units tall; a person is about 24
+const PHOTO = { wide: 640, high: 360, ground: 0.86 }; // in pixels, and the share of it above the ground
 const MAX_PIXELS = 3.7e6; // more than this costs a lot and shows little
 const NEAR = 2.4; // people stand a little nearer to the viewer than the Cart
 const WHEEL = 8.5;
@@ -186,6 +189,27 @@ export class Scene {
     this.view.w = (VIEW_HEIGHT * w) / h;
     this.view.horizon = VIEW_HEIGHT * this.groundAt;
     this.gpu.resize(this.view.w, this.view.h);
+  }
+
+  /**
+   * A still of a Journey, as large as PHOTO. It takes the place of what the Scene was showing, on a screen of its own size:
+   * `reset` the Scene before the next frame, and nobody sees that it was away.
+   */
+  photograph(j: Journey, { x, wide }: Frame): HTMLCanvasElement {
+    const { canvas, view } = this, scale = PHOTO.wide / wide, photo = document.createElement('canvas'), high = PHOTO.high / scale;
+    this.fitScreen(); // or drawing would do it, and undo the size set here
+    view.w = wide * 1.6; // some room around it, for what stands just outside
+    canvas.width = Math.round(view.w * scale);
+    canvas.height = Math.round(view.h * scale);
+    this.gpu.resize(view.w, view.h);
+    this.reset(j);
+    this.camX = x;
+    this.camY = heightAt(j.road, x);
+    this.draw(j, { duskX: null, nights: 0 }, 0);
+    Object.assign(photo, { width: PHOTO.wide, height: PHOTO.high });
+    photo.getContext('2d')!.drawImage(canvas, (canvas.width - PHOTO.wide) / 2, (view.horizon - high * PHOTO.ground) * scale, PHOTO.wide, PHOTO.high, 0, 0, PHOTO.wide, PHOTO.high);
+    this.resize();
+    return photo;
   }
 
   get size(): string { return `${this.canvas.width}x${this.canvas.height}`; }

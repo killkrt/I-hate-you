@@ -1,4 +1,5 @@
 import { loadPictures } from './render/art.ts';
+import { takePreviews } from './render/previews.ts';
 import { Scene } from './render/scene.ts';
 import { CampaignSave, JourneySave, SoundSave } from './save.ts';
 import { buy, chooseCompanion, createCampaign, recordJourney, VILLAGE_IDS, villageIdOf, type VillageId } from './sim/campaign.ts';
@@ -60,7 +61,10 @@ async function start(): Promise<Scene> {
   try {
     const small = Math.min(window.screen.width, window.screen.height) * Math.min(devicePixelRatio || 1, 2) < 900;
     const [pictures] = await Promise.all([loadPictures(small), loadFont()]);
-    return new Scene(canvas, pictures, journey, touch);
+    const made = new Scene(canvas, pictures, journey, touch);
+    screens.previews = takePreviews(made);
+    made.reset(journey);
+    return made;
   } catch (error) {
     screen.textContent = error instanceof Error ? error.message : String(error);
     throw error;
