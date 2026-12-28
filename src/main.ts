@@ -13,7 +13,7 @@ import { Speakers } from './sound/instruments.ts';
 import { Score, silence, type ScreenSound } from './sound/score.ts';
 import { CHANNELS, type Channel, type SoundSettings } from './sound/settings.ts';
 import { Controls } from './ui/controls.ts';
-import { Hud, Screens } from './ui/hud.ts';
+import { Hud, offerFullScreen, Screens } from './ui/hud.ts';
 
 if (import.meta.env.DEV && new URLSearchParams(location.hash.slice(1)).has('sound')) {
   // Development only: #sound opens the sound test page in place of the game, which never starts
@@ -50,6 +50,7 @@ const controls = new Controls(touchLayer), hud = new Hud(), screens = new Screen
 }, (sound) => answers.push(sound));
 hud.onSwitch((channel) => changeSound(channel, { on: !soundSettings[channel].on }));
 heedSound();
+offerFullScreen();
 const scene = await start();
 
 async function start(): Promise<Scene> {

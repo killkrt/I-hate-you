@@ -55,6 +55,7 @@ This needs two settings on GitHub: *General → Default branch* set to `main`, a
 - The Journey in progress is saved apart from the Campaign, when it starts and at every dawn, and is dropped when it ends or is given up. It is saved whole, so anything added to `Journey` must survive `JSON.stringify`: no `Map`, no `Infinity`, no object that is reached from two places and changed later. If the browser refuses to save only the Journey, a message says so during play; if it refuses everything, the Campaign screen does.
 - A saved Journey is dropped if it is damaged or if the rules have changed since. New numbers, Villages, Improvements and fields of `Journey` are noticed on their own. When only the code of the rules changes, raise `RULES_VERSION` in `src/save.ts`.
 - On a screen, arrows or the gamepad's cross choose a button, Enter or A presses it, Escape or B goes back; on a slider, left and right move it. `Screens.show`, in `src/ui/hud.ts`, does this for every screen; where going back makes sense, tell it what that means.
+- The button for the full screen is `offerFullScreen`, in `src/ui/hud.ts`. It is one button for every screen and for a Journey, and it stays hidden where the browser has no full screen for a page, as on an iPhone. Chrome without a window refuses the full screen to any page, so try it in a real one.
 - A rule that holds everywhere is tested once per Village: write it with `testEachVillage`, in `test/helpers.ts`.
 
 ## How a Journey is heard
