@@ -97,7 +97,7 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
   - Shades, Followers, the cost of the Moves and the reach of the light do not change.
   - When it falls is settled as the Journey starts: resuming from a dawn brings back the same Rain.
   - What it took is named among the losses at the end of the Journey.
-- **Shelters** (agreed on 2026-12-28; built, rules accepted, the look of the arch still to be judged by the author). Under a Shelter it does not rain, on the Cart or on the Bearer. To stay there the player makes Camp and breaks it afterwards: the price is time. Each Road where it rains has three or four, always in the same places and never on High ground, so that a Night is spent either well placed or dry. In Hollowmere they are ruined arches of the viaduct: four, two at the bottom of a Hollow and two on level ground.
+- **Shelters** (agreed on 2026-12-28; built and accepted). Under a Shelter it does not rain, on the Cart or on the Bearer. To stay there the player makes Camp and breaks it afterwards: the price is time. Each Road where it rains has three or four, always in the same places and never on High ground, so that a Night is spent either well placed or dry. In Hollowmere they are ruined arches of the viaduct: four, two at the bottom of a Hollow and two on level ground.
 
 ## The Campaign
 

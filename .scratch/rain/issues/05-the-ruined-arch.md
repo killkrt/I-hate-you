@@ -1,6 +1,6 @@
 # 05 — The ruined arch
 
-Status: ready-for-human
+Status: resolved
 Blocked by: 04
 Spec: `.scratch/rain/spec.md`
 
@@ -11,7 +11,7 @@ The arch that takes the place of the stand-in: a piece of the viaduct on the hor
 ## Done when
 
 - [x] It is made by `npm run art`, and the other pictures do not change
-- [ ] It is recognised as a Shelter, and as part of the viaduct, before the Cart gets there, by Day and at Night
+- [x] It is recognised as a Shelter, and as part of the viaduct, before the Cart gets there, by Day and at Night
 - [x] It never hides the Bearer, a Shade or a flame enough to make a fight unclear
 - [x] It is lit by the flames that pass under it
 - [x] Where it is seen to end is where the Rain begins to be felt
@@ -32,3 +32,7 @@ The arch that takes the place of the stand-in: a piece of the viaduct on the hor
 - Frame time in the Rain, with the arch and without, median and 90th percentile in ms, on the graphics card of the Mac: 5.7 and 7.6 against 6.6 and 7.5 at 1280 x 720; 4.5 and 8.4 against 4.6 and 10.5 at 2560 x 1440; 7.0 and 9.0 against 7.2 and 8.8 at the size of a phone. No difference beyond the noise. Not measured on a real phone.
 - Seen in still pictures in a windowless Chrome: the four arches by Day, by Night, in the Rain, in a fight and at the size of a phone. Not seen in motion.
 - Open: whether it is recognised in time as a Shelter and as part of the viaduct is for the author to say. In the pictures it is, by Night as a dark outline.
+
+### 2026-12-28 — accepted
+
+The author asked to close the ticket. The arch and the pier that becomes see-through stay as they are. How it looks in motion and how smoothly it runs on a real phone are left to ticket 07.
