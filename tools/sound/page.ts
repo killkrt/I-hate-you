@@ -3,7 +3,6 @@ import { CFG } from '../../src/sim/config.ts';
 import { VILLAGES } from '../../src/sim/villages.ts';
 import { Speakers } from '../../src/sound/instruments.ts';
 import { Score, silence, type ContinuousSound, type Heard, type ShortSound } from '../../src/sound/score.ts';
-import { RAINS, type Candidate } from './candidates.ts';
 import { hear, LARGEST, RAINY, SOUNDS, usualSetting, type Setting } from './stage.ts';
 
 // The sound test page: every sound of the game with a button, and controls for what
@@ -30,7 +29,6 @@ const STYLE = `
 #sound-test label { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; align-items: baseline; }
 #sound-test label input { grid-column: 1 / -1; width: 100%; height: 40px; margin: 0; accent-color: var(--fire); }
 #sound-test output { color: var(--fire); }
-#sound-test .source { margin: 6px 0; color: var(--dim); font-size: 15px; }
 #sound-test .heard { margin: 0; white-space: pre-wrap; }
 `;
 
@@ -55,7 +53,6 @@ export function openSoundTest(): void {
   let waiting: { sound: ShortSound; until: number } | null = null; // a short sound asked for before the browser let any sound start
   let burning: number | null = null; // when the Torch was last seen burning down, since its button was pressed
   let raining: number | null = null; // when the Rain that comes and goes was last seen, since its button was pressed
-  let recording = RAINS[0]; // the one the Rain is played from
   let last: { sound: ShortSound; heard: Heard } | null = null; // the last short sound started, and what the Score said of it
   let pressedAt: number | null = null; // when the page was first pressed
 
@@ -118,13 +115,9 @@ export function openSoundTest(): void {
   const pass = make('button', { type: 'button', textContent: 'Let a Rain come and go' });
   pass.onclick = () => { on.add('wind').add('rain'); setting.village = 'hollowmere'; setting.rain = -CFG.RAIN.WARNING; raining = performance.now(); show(); };
 
-  const source = make('p', { className: 'source' });
-  refresh.push(() => { source.textContent = `From ${recording.source}`; });
-
   const page = make('div', { id: 'sound-test' },
     make('style', {}, STYLE),
     make('header', {}, make('h1', {}, 'Sound test'), state),
-    make('section', { className: 'sounds' }, ...choice('The Rain: choose one and hear it', RAINS, ({ name }) => name, () => recording, tryOut), source, pass), // first, for as long as there is something to choose
     make('section', { className: 'sounds' },
       make('h2', {}, 'Short: play once'), make('div', { className: 'row' }, ...buttonsOf(true)),
       make('h2', {}, 'Continuous: on or off'), make('div', { className: 'row' }, ...buttonsOf(false), musicButton),
@@ -143,6 +136,7 @@ export function openSoundTest(): void {
       ...choice('Day or Night', [false, true], (night) => (night ? 'Night' : 'Day'), () => setting.night, (night) => { setting.night = night; setting.clock = undefined; }),
       timeOfDay(),
       ...choice('The sky', ['dry', 'warning', 'falling'] as const, (sky) => ({ dry: 'Dry', warning: 'Rain is coming', falling: 'Rain' })[sky], skyNow, (sky) => { setting.rain = sky === 'dry' ? undefined : RAINY[sky]; raining = null; }),
+      pass,
       ...choice('The Cart', [false, true], (stoked) => (stoked ? 'Stoked' : 'Not Stoked'), () => setting.stoked, (stoked) => { setting.stoked = stoked; }),
       ...choice('The Journey', ['travelling', 'arrived', 'lost'] as const, (outcome) => words(outcome), () => setting.outcome, (outcome) => { setting.outcome = outcome; }),
       make('h2', {}, 'The Score says'), told,
@@ -153,17 +147,6 @@ export function openSoundTest(): void {
   function skyNow(): 'dry' | 'warning' | 'falling' {
     if (setting.rain === undefined || setting.rain >= CFG.RAIN.LASTS) return 'dry';
     return setting.rain < 0 ? 'warning' : 'falling';
-  }
-
-  /** Has the Rain played from this recording from now on. If it was not heard yet it starts to fall, over the wind of Hollowmere. */
-  function tryOut(candidate: Candidate): void {
-    recording = candidate;
-    if (skyNow() !== 'falling' || !on.has('rain')) {
-      on.add('wind').add('rain');
-      Object.assign(setting, { village: 'hollowmere', rain: RAINY.falling });
-      raining = null;
-    }
-    speakers.tryOut('rain', candidate.address).catch((error: unknown) => console.warn(error));
   }
 
   /** Starts the short sound that is waiting, as soon as the browser lets sound start; one asked for too long ago is dropped. */

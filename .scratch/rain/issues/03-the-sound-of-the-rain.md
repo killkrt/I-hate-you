@@ -1,6 +1,6 @@
 # 03 — The sound of the Rain
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 Spec: `.scratch/rain/spec.md`
 
@@ -19,7 +19,7 @@ Freesound and OpenGameArt forbid automated downloads; the film libraries on the 
 - [x] Source and licence are in `src/sound/recordings/CC0.txt`; the size added to the download is written under Comments
 - [x] With the file missing, the game plays without it and without a message
 - [x] The tests of the spec on the Score pass
-- [ ] The author has chosen
+- [x] The author has chosen
 
 ## Comments
 
@@ -34,4 +34,8 @@ Freesound and OpenGameArt forbid automated downloads; the film libraries on the 
 - The wind does not follow `windOf`, in `src/render/look.ts`, to the letter: that one is at its hardest after 3 seconds, while here the ticket asks for a wind that rises through the whole warning. More than half of the rise still comes in the first 4 seconds.
 - The Rain is silent in the warning and under the screens, pause included, as everything of a Journey but its wind.
 - For ticket 04: the Rain is heard the same everywhere. Whether it is fainter under a Shelter is not decided.
-- Once the author has chosen: the chosen file becomes `rain-loop.wav`, with its line in `CC0.txt`; `tools/sound/candidates.ts`, its folder and `tryOut` go away.
+
+### 2026-12-28 — chosen by the author
+
+- A, single drops on stone, 6 dB quieter: it is now about as loud as the wind. The other three and the means to compare them are gone from the sound test page; *The sky* and *Let a Rain come and go* stay.
+- `npm run sounds` passes again. A real phone is left to ticket 07.
