@@ -5,7 +5,7 @@ import { addFollower } from './followers.ts';
 import { barricadeHp, torchSize } from './improvements.ts';
 import { inLight } from './light.ts';
 import { clamp } from './math.ts';
-import { isRaining } from './rain.ts';
+import { rainsOn } from './rain.ts';
 import { hurtShade } from './shades.ts';
 import type { ActionTarget, Input, Journey, MoveKind, Shade, Side } from './types.ts';
 
@@ -42,7 +42,7 @@ export function updateBearer(j: Journey, input: Input, dt: number): void {
   if (away < CFG.TORCH_REFILL_RANGE) refillTorch(j, Math.min(CFG.TORCH_REFILL * dt, torchSize(j) - b.torch));
   else if (!inLight(j, b.x)) {
     burnTorch(j, CFG.TORCH_DARK_DRAIN * dt, 'dark');
-    if (isRaining(j)) burnTorch(j, CFG.TORCH_DARK_DRAIN * (CFG.RAIN.TORCH - 1) * dt, 'rain'); // only what is beyond the usual
+    if (rainsOn(j, b.x)) burnTorch(j, CFG.TORCH_DARK_DRAIN * (CFG.RAIN.TORCH - 1) * dt, 'rain'); // only what is beyond the usual
   }
 
   gatherEmbers(j);

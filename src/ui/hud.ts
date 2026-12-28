@@ -6,7 +6,7 @@ import { torchSize, type ImprovementId } from '../sim/improvements.ts';
 import { deliveredFire } from '../sim/journey.ts';
 import { inLight } from '../sim/light.ts';
 import { justWarned } from '../sim/rain.ts';
-import { groundAt, heightAt } from '../sim/road.ts';
+import { groundAt, heightAt, isSheltered } from '../sim/road.ts';
 import type { ActionTarget, FollowerKind, GameEvent, Journey, LossCause } from '../sim/types.ts';
 import type { ScreenSound } from '../sound/score.ts';
 import { CHANNELS, VOLUME, type Channel, type SoundSettings } from '../sound/settings.ts';
@@ -20,6 +20,8 @@ const LOSSES: Array<[LossCause, string]> = [
 ];
 const FOLLOWER: Record<FollowerKind, string> = { guard: 'Guard', slinger: 'Slinger', lamplighter: 'Lamplighter' };
 const GROUND = { high: 'High ground', level: 'level ground', hollow: 'a Hollow' };
+/** Where a Camp would be, or is. */
+const campSite = (j: Journey): string => (isSheltered(j.road, j.cart.x) ? 'under a Shelter' : `on ${GROUND[groundAt(j.road, j.cart.x)]}`);
 
 /** Text only where the scene itself cannot say it. */
 export class Hud {
@@ -59,7 +61,7 @@ export class Hud {
     for (const e of events) {
       if (e.type === 'nightfall') this.say(`Night falls on ${GROUND[groundAt(j.road, j.cart.x)]}`);
       if (e.type === 'dawn') this.say(`Day ${e.day}`);
-      if (e.type === 'camp') this.say(e.made ? `Camp on ${GROUND[groundAt(j.road, j.cart.x)]}` : 'The Cart moves on');
+      if (e.type === 'camp') this.say(e.made ? `Camp ${campSite(j)}` : 'The Cart moves on');
       if (e.type === 'fall') this.say('Your Torch is out');
       if (e.type === 'lurkerWakes' && j.clock > 1) this.say('Something was waiting', 1.6);
       if (e.type === 'refused') this.say({ load: 'Not enough Fire', torch: 'Your Torch is too low', target: 'No Shade ahead' }[e.reason], 1.2);
@@ -154,8 +156,7 @@ function actionLabel(j: Journey, t: ActionTarget): { short: string; long: string
     case 'repair': return { short: `Hold:\nRepair\n${cost}`, long: `Hold ${key} Repair the barricade, ${cost}` };
     case 'cart': {
       if (j.cart.camped) return { short: 'Hold:\nbreak\nCamp', long: `Hold ${key} Break Camp` };
-      const ground = GROUND[groundAt(j.road, j.cart.x)];
-      return { short: `Stoke ${t.cost}\nHold:\nCamp`, long: `Tap ${key} Stoke, ${cost} / Hold: Camp on ${ground}` };
+      return { short: `Stoke ${t.cost}\nHold:\n${isSheltered(j.road, j.cart.x) ? 'Shelter' : 'Camp'}`, long: `Tap ${key} Stoke, ${cost} / Hold: Camp ${campSite(j)}` };
     }
   }
 }

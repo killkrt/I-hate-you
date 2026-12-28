@@ -1,5 +1,5 @@
 import { randomFrom } from '../sim/math.ts';
-import { heightAt, type Road } from '../sim/road.ts';
+import { heightAt, isSheltered, type Road } from '../sim/road.ts';
 import type { Village } from '../sim/villages.ts';
 import { sprite, type Sprite } from './art.ts';
 import type { Batch, DrawOptions } from './batch.ts';
@@ -78,10 +78,11 @@ export class Backdrop {
   }
 
   drawGround(out: Batch, v: View): void {
-    const g = this.ground, left = v.camX - v.w / 2, look = [0, 0, 1, 1, 0, 0, 0, 0];
+    const g = this.ground, left = v.camX - v.w / 2, open = [0, 0, 1, 1, 0, 0, 0, 0], edge = [0, 0, 1, 0.05, 0, 0, 0, 0], dry = [0, 0, 1, 0, 0, 0, 0, 0];
     for (let x = Math.floor(left / STEP) * STEP; x < left + v.w; x += STEP) {
       const y0 = groundY(this.road, x), y1 = groundY(this.road, x + STEP);
       const along = (((x % g.w) + g.w) % g.w) / g.w, top = v.camY + v.horizon + g.y;
+      const under = [x, x + STEP].filter((end) => isSheltered(this.road, end)).length, look = under === 2 ? dry : under ? edge : open;
       // a hair wider than it should be, so that no gap shows between the pieces
       out.quad(x - left, y0 + top, STEP + 0.02, y1 - y0, 0, g.h, g.u + along * g.uw, g.v, (STEP / g.w) * g.uw, g.vh, look);
     }

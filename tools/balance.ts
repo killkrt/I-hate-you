@@ -4,7 +4,7 @@ import { CFG } from '../src/sim/config.ts';
 import { FIRST_COMPANION, FOLLOWER_KINDS, KIND_NEEDS } from '../src/sim/followers.ts';
 import { IMPROVEMENTS, type ImprovementId } from '../src/sim/improvements.ts';
 import { createJourney, deliveredFire, step } from '../src/sim/journey.ts';
-import { groundAt, prominenceAt, type Ground } from '../src/sim/road.ts';
+import { groundAt, isSheltered, prominenceAt, type Ground } from '../src/sim/road.ts';
 import type { FollowerKind, Journey, LossCause } from '../src/sim/types.ts';
 import { VILLAGES } from '../src/sim/villages.ts';
 import { createBot, STYLES } from './bot.ts';
@@ -25,6 +25,9 @@ import { createBot, STYLES } from './bot.ts';
 // Lamplighters who were there are counted apart.
 // Minutes, nights and delivered describe the Journeys that arrive; the other
 // columns are averages over all of them.
+// Where there are Shelters, it also says what stopping there in a Rain is worth to the
+// skilled player: the same Journeys are played with and without stopping, and both again
+// with a Rain that takes nothing, because stopping alone already moves where Night falls.
 // At the end, every Night of the average player is played again on the highest
 // ground of the Road and in its deepest Hollow, to show what the Camp site is worth.
 
@@ -35,6 +38,8 @@ interface NightCost { fire: number; followers: number; out: boolean }
 
 const CAMPS = 'camps'; // the job that compares Camp sites, beside one job per style
 const CAMPER = 'average'; // the style whose Nights are compared
+const STOPS = { 'as it is': 'stops', 'that takes nothing': 'stops in a harmless Rain' }; // the jobs that say what a Shelter is worth, by the Rain they play with
+const STOPPER = 'skilled'; // the style that stops there
 const CAUSES: LossCause[] = ['hired', 'built', 'stoked', 'moves', 'struck', 'dark', 'rain', 'falls', 'stolen'];
 /** The Rain has a column only where it can rain. */
 const causesIn = (village: Order['village']): LossCause[] => CAUSES.filter((cause) => cause !== 'rain' || VILLAGES[village].rains);
@@ -151,10 +156,31 @@ function compareCamps({ village, improvements, companion, runs }: Order): string
   ].join('\n');
 }
 
+/** The same Journeys with and without stopping under the Shelters. A lost one delivers nothing. */
+function compareStops(rain: string, { village, improvements, companion, runs }: Order): string {
+  if (rain !== 'as it is') Object.assign(CFG.RAIN, { LOAD: 0, TORCH: 1 }); // this thread does nothing else
+  const play = (seed: number, shelters: boolean): { fire: number; stopped: boolean } => {
+    const j = createJourney(seed * 7919, VILLAGES[village], improvements, companion), bot = createBot({ ...STYLES[STOPPER], shelters });
+    let stopped = false;
+    while (j.outcome === 'travelling' && j.time < 3600) {
+      step(j, bot(j));
+      if (j.events.some((e) => e.type === 'camp' && e.made) && isSheltered(j.road, j.cart.x)) stopped = true;
+    }
+    return { fire: j.outcome === 'arrived' ? deliveredFire(j) : 0, stopped };
+  };
+  const pairs = Array.from({ length: runs }, (_, i) => ({ passes: play(i + 1, false), stops: play(i + 1, true) }));
+  const gains = pairs.map(({ passes, stops }) => stops.fire - passes.fire), gain = mean(gains), error = Math.sqrt(mean(gains.map((g) => (g - gain) ** 2)) / runs);
+  const arrive = (which: 'passes' | 'stops'): string => `${((100 * pairs.filter((p) => p[which].fire > 0).length) / runs).toFixed(1)}%`;
+  const used = gains.filter((_, i) => pairs[i].stops.stopped);
+  return `  With a Rain ${rain}: ${mean(pairs.map((p) => p.passes.fire)).toFixed(2)} Fire without stopping, ${mean(pairs.map((p) => p.stops.fire)).toFixed(2)} stopping, a gain of ${gain.toFixed(2)} (give or take ${error.toFixed(2)}); ` +
+    `arrives ${arrive('passes')} and ${arrive('stops')}; stops in ${Math.round((100 * used.length) / runs)}% of the Journeys, and gains ${mean(used).toFixed(2)} in those`;
+}
+
 if (isMainThread) {
   const order = readOrder(process.argv.slice(2));
   applySettings(order.settings); // fail early on a wrong name
-  const names = [...Object.keys(STYLES), CAMPS], rows: string[] = [];
+  const stops = VILLAGES[order.village].road.shelters.length ? Object.values(STOPS) : [];
+  const names = [...Object.keys(STYLES), ...stops, CAMPS], rows: string[] = [];
   let next = 0;
   const lane = async (): Promise<void> => {
     while (next < names.length) {
@@ -170,9 +196,13 @@ if (isMainThread) {
   const owned = [...new Set(order.improvements)].map((id) => IMPROVEMENTS[id].name + (id === 'companion' ? ` (${order.companion})` : ''));
   console.log(`${VILLAGES[order.village].name}, ${order.runs} Journeys per style, ${owned.length ? `with ${owned.join(' and ')}` : 'no Improvements'}`);
   console.log(['style'.padEnd(14), ...['arrive %', 'minutes', 'nights', 'delivered', 'falls', 'gathered', ...causesIn(order.village)].map((h) => cell(h))].join(' '));
-  console.log(rows.join('\n'));
+  const styles = names.length - stops.length - 1;
+  console.log(rows.slice(0, styles).join('\n'));
+  if (stops.length) console.log(`What stopping under a Shelter in a Rain is worth to the ${STOPPER} player, in Fire delivered, a lost Journey counting as 0:\n${rows.slice(styles, -1).join('\n')}`);
+  console.log(rows.at(-1));
 } else {
   applySettings(workerData.order.settings);
   const { name, order } = workerData;
-  parentPort!.postMessage(name === CAMPS ? compareCamps(order) : report(name, order));
+  const rain = Object.entries(STOPS).find(([, job]) => job === name)?.[0];
+  parentPort!.postMessage(name === CAMPS ? compareCamps(order) : rain ? compareStops(rain, order) : report(name, order));
 }

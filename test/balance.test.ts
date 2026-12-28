@@ -68,3 +68,9 @@ test('in the balance report the same Night costs more Followers in a Hollow than
     }
   }
 });
+
+test('the balance report says what a Shelter is worth, where there are any', () => {
+  const line = /^ +With a Rain (.+): \S+ Fire without stopping, \S+ stopping, a gain of \S+ \(give or take \S+\)/gm;
+  assert.deepEqual([...balance('hollowmere', '2').matchAll(line)].map((m) => m[1]), ['as it is', 'that takes nothing']);
+  assert.doesNotMatch(balance('2'), /Shelter/);
+});

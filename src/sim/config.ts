@@ -72,6 +72,7 @@ export const CFG = {
     SPREAD: 600, // about how long a Journey lasts: the Rains are spread over this time
     LOAD: 3, // Fire taken from the Load by a whole Rain
     TORCH: 3, // outside every light the Torch burns down this many times as fast
+    SHELTER: 32, // how far from its middle a Shelter keeps the Rain off, on each side
   },
 
   // ---- Shades. burn = Fire the Bearer loses when struck; steal = Fire taken from the Cart

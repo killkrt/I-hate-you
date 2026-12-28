@@ -5,10 +5,11 @@ import { CFG, DT } from '../src/sim/config.ts';
 import { addFollower } from '../src/sim/followers.ts';
 import { createJourney, step } from '../src/sim/journey.ts';
 import { isRaining, justWarned } from '../src/sim/rain.ts';
+import { groundAt } from '../src/sim/road.ts';
 import type { Journey } from '../src/sim/types.ts';
 import { VILLAGES, type Village } from '../src/sim/villages.ts';
 import { createBot, STYLES } from '../tools/bot.ts';
-import { emptyJourney, hold, testEachVillage } from './helpers.ts';
+import { emptyJourney, has, hold, testEachVillage } from './helpers.ts';
 
 const { MOST, LASTS, WARNING, LOAD, TORCH } = CFG.RAIN;
 const SEEDS = Array.from({ length: 2000 }, (_, i) => i * 7919);
@@ -148,4 +149,65 @@ testEachVillage('the warning changes no rule', (village) => {
 test('the sign of a coming Rain is shown only in the first seconds of its warning', () => {
   const j = { ...emptyJourney(VILLAGES.hollowmere), rains: [100] }, shown = (time: number): boolean => justWarned({ ...j, time });
   assert.deepEqual([100 - WARNING - 0.1, 100 - WARNING, 100 - WARNING + 2.9, 100 - WARNING + 3, 100].map(shown), [false, true, true, false, false]);
+});
+
+testEachVillage('Shelters stand only where it rains, three or four of them, and no part of one is on High ground', (village) => {
+  const { shelters, length } = village.road, { SHELTER } = CFG.RAIN;
+  assert.ok(village.rains ? shelters.length === 3 || shelters.length === 4 : shelters.length === 0, String(shelters));
+  for (const at of shelters) {
+    assert.ok(at - SHELTER > 0 && at + SHELTER < length);
+    for (let x = at - SHELTER; x <= at + SHELTER; x++) assert.notEqual(groundAt(village.road, x), 'high', `${at}, at ${x}`);
+  }
+});
+
+/** The Road of a Village with one Shelter, far enough along to be out of the way of everything else. */
+const withShelter = (village: Village, at: number): Village => ({ ...village, road: { ...village.road, shelters: [at] } });
+
+testEachVillage('under a Shelter the Cart loses nothing, while the Bearer outside gets wet', (village) => {
+  const j = rainyJourney(withShelter(village, 400)), { load } = j;
+  j.cart.x = 400;
+  j.bearer.x = 800;
+  hold(j, 10);
+  assert.equal(j.load, load);
+  near(j.losses.rain, 10 * CFG.TORCH_DARK_DRAIN * (TORCH - 1));
+});
+
+testEachVillage('under a Shelter outside the light the Torch burns down at the usual pace, while the Cart outside gets wet', (village) => {
+  const j = rainyJourney(withShelter(village, 800)), { load } = j, { torch } = j.bearer;
+  j.cart.x = 400;
+  j.bearer.x = 800;
+  hold(j, 10);
+  near(torch - j.bearer.torch, 10 * CFG.TORCH_DARK_DRAIN);
+  near(j.losses.rain, (LOAD * 10) / LASTS);
+  near(j.load, load - (LOAD * 10) / LASTS);
+});
+
+testEachVillage('a Cart that passes under a Shelter without stopping is dry for that moment', (village) => {
+  const j = rainyJourney(withShelter(village, 400)), under: number[] = [], outside: number[] = [];
+  Object.assign(j.cart, { x: 360, camped: false });
+  let { load } = j;
+  hold(j, 15, {}, (now) => {
+    (Math.abs(now.cart.x - 400) < CFG.RAIN.SHELTER ? under : outside).push(load - now.load);
+    load = now.load;
+  });
+  assert.ok(under.length > 60 && outside.length > 60);
+  assert.ok(under.every((lost) => lost === 0));
+  assert.ok(outside.every((lost) => lost > 0));
+});
+
+testEachVillage('by Day a whole Rain is waited out in a Camp under a Shelter, which is then broken', (village) => {
+  const j = rainyJourney(withShelter(village, 400)), { load } = j;
+  Object.assign(j.cart, { x: 400, camped: false });
+  j.bearer.x = 400;
+  assert.ok(has(hold(j, CFG.CAMP_HOLD + 0.1, { action: true }), 'camp'));
+  const { x } = j.cart;
+  assert.ok(j.cart.camped);
+  hold(j, LASTS);
+  assert.equal(isRaining(j), false);
+  assert.equal(j.load, load);
+  assert.equal(j.cart.x, x);
+  assert.ok(has(hold(j, CFG.CAMP_HOLD + 0.1, { action: true }), 'camp'));
+  assert.equal(j.cart.camped, false);
+  hold(j, 1);
+  assert.ok(j.cart.x > x);
 });

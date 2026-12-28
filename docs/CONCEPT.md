@@ -97,7 +97,7 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
   - Shades, Followers, the cost of the Moves and the reach of the light do not change.
   - When it falls is settled as the Journey starts: resuming from a dawn brings back the same Rain.
   - What it took is named among the losses at the end of the Journey.
-- **Shelters** (agreed on 2026-12-28, not built yet). Under a Shelter it does not rain, on the Cart or on the Bearer. To stay there the player makes Camp and breaks it afterwards: the price is time. Each Road where it rains has three or four, always in the same places and never on High ground, so that a Night is spent either well placed or dry. In Hollowmere they are ruined arches of the viaduct.
+- **Shelters** (agreed on 2026-12-28; the rules are built, with a stand-in for the arch, and wait for the author's judgement). Under a Shelter it does not rain, on the Cart or on the Bearer. To stay there the player makes Camp and breaks it afterwards: the price is time. Each Road where it rains has three or four, always in the same places and never on High ground, so that a Night is spent either well placed or dry. In Hollowmere they are ruined arches of the viaduct: four, two at the bottom of a Hollow and two on level ground.
 
 ## The Campaign
 
@@ -239,7 +239,7 @@ The average player in Hollowmere, 400 Journeys each. Where there is a Companion,
 - **The balance rests on scripted players.** They never miss and never panic, and a mistake in one of them had made both Villages too easy. Only people playing can say whether the new numbers are fair.
 - **Size.** Seven hand-shaped Roads, about eight kinds of Followers, eight to ten kinds of Shades, Weather, Sites, modelled art and shaders on two platforms is a lot for a personal project. Build in layers and expect to cut.
 - **Random Weather on a learnable Road.** Weather that changes without the player's doing can undo a plan; the warning must be early and readable.
-- **Shelters may not be worth a stop.** In a rough trial (2026-12-28, 600 Journeys in Hollowmere on a copy of the rules) the skilled scripted player, stopping at every Shelter it was under when it rained, lost by it when a Rain took 2 Fire and broke about even at 3 or 4. The average one gained as much from the same stops with no Rain at all, so its gain says nothing about Shelters. To be measured again with the real rules.
+- **Shelters are worth a stop only when it is well chosen.** Measured on 2026-12-28 over 400 Journeys to Hollowmere: the skilled scripted player gains 0.6 Fire on average by stopping when the wait does not spoil the next Night, and nothing from the same stops with a Rain that takes nothing. It happens in a quarter of the Journeys and gains about 2.6 Fire in those. Stopping in every Rain gained nothing, in a first try with other places. Whether a person sees when it pays is for the author to judge.
 - **Rain makes Hollowmere harder.** In the same trial, with 3 Fire lost in a Rain, the average player arrived 52% of the time instead of 59%. The starting Fire or the waves are to be adjusted, to bring it back to about the 56% measured before the Rain.
 - **Shaders on phones.** Full-resolution lighting must stay cheap enough for mobile browsers.
 - **Two sources of sound.** Recordings sit beside a wind made by code (decided on 2026-12-27, after blows and then fires made by code sounded false). They may not seem to belong to one place, and only the author's ear can judge that.
@@ -250,7 +250,6 @@ The average player in Hollowmere, 400 Journeys each. Where there is a Companion,
 - The Improvements beyond the first four, and their prices.
 - The names of the Villages after Cairnwick.
 - The exact Sites, and the effects of wind and fog.
-- Exactly where the Shelters of Hollowmere stand.
 - What makes the final Journey different, beyond being longer and harder.
 
 ## Build order
@@ -261,5 +260,5 @@ The average player in Hollowmere, 400 Journeys each. Where there is a Companion,
 4. **Mini-campaign** — built: Ashford, Hollowmere and the first four Improvements. Cairnwick is shown but closed. No Sites, Weather or sound. Played by a person on a PC and on a real phone on 2026-12-27.
 5. **Sound** — built: ambience and effects as described under *Look and sound*, with a sound test page to judge them by ear. No music. Every sound that was in doubt was chosen by the author, by ear, on 2026-12-27. Branch `milestone-sound`.
 6. **Music** — specified in `.scratch/music/spec.md`, chosen by ear on a prototype. Branch `milestone-music`, after step 5.
-7. **Rain** — in progress, specified in `.scratch/rain/spec.md`: Rain and Shelters as described under *The Road*. The rules of the Rain, its look and its sound are built; the Shelters and the balance are not. Branch `milestone-rain`.
+7. **Rain** — in progress, specified in `.scratch/rain/spec.md`: Rain and Shelters as described under *The Road*. The Rain is built, with its look and its sound; the Shelters have their rules and a stand-in for the arch; the balance is not done. Branch `milestone-rain`.
 8. Everything after that is to be planned.

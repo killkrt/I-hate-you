@@ -47,11 +47,13 @@ const ashford: Village = {
       [130, 0], [300, 14], [430, 6], [620, 34], [800, 4], [980, 30], [1130, 12], [1330, 42],
       [1540, 2], [1700, 26], [1830, 14], [2040, 40], [2230, 8], [2350, 3],
     ],
+    shelters: [],
   },
 };
 
 // Hollowmere's three Hollows lie where Night finds a Cart that is neither Stoked
-// nor stopped early; the rim before each of them is the only High ground.
+// nor stopped early; the rim before each of them is the only High ground. Two of the
+// Shelters stand at the bottom of a Hollow, so that a Night there is dry but badly placed.
 const hollowmere: Village = {
   name: 'Hollowmere',
   startLoad: 20,
@@ -73,6 +75,7 @@ const hollowmere: Village = {
       [120, 34], [320, 48], [545, 56], [685, 40], [815, 0], [890, 2], [1010, 32], [1180, 54], [1315, 58], [1465, 42],
       [1595, 2], [1670, 4], [1790, 34], [1960, 56], [2095, 60], [2245, 44], [2375, 4], [2450, 6], [2570, 36], [2670, 44],
     ],
+    shelters: [860, 1230, 1820, 2420],
   },
 };
 

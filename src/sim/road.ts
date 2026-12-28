@@ -5,6 +5,7 @@ import { clamp } from './math.ts';
 export interface Road {
   length: number; // where the Village begins
   points: ReadonlyArray<readonly [x: number, height: number]>;
+  shelters: readonly number[]; // the middle of each Shelter; never on High ground
 }
 
 export function heightAt(road: Road, x: number): number {
@@ -30,6 +31,9 @@ export function groundAt(road: Road, x: number): Ground {
   const p = prominenceAt(road, x);
   return p > 8 ? 'high' : p < -8 ? 'hollow' : 'level';
 }
+
+/** Whether x is under a Shelter, where the Rain does not reach. */
+export const isSheltered = (road: Road, x: number): boolean => road.shelters.some((at) => Math.abs(x - at) < CFG.RAIN.SHELTER);
 
 export function cartSpeedAt(road: Road, x: number, load: number): number {
   const weight = clamp(load / CFG.HEAVY_AT, 0, 1), s = slopeAt(road, x);

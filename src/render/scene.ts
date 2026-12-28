@@ -5,8 +5,8 @@ import { clamp } from '../sim/math.ts';
 import { canSpend, LOW_TORCH } from '../sim/fire.ts';
 import { barricadeHp, torchSize } from '../sim/improvements.ts';
 import { inLamplight, inLight } from '../sim/light.ts';
-import { isRaining } from '../sim/rain.ts';
-import { heightAt, slopeAt } from '../sim/road.ts';
+import { rainsOn } from '../sim/rain.ts';
+import { heightAt, isSheltered, slopeAt } from '../sim/road.ts';
 import type { Follower, FollowerKind, GameEvent, Journey, ShadeKind, Side } from '../sim/types.ts';
 import type { Listener } from '../sound/score.ts';
 import { frames, glowOf, sprite, type Pictures, type Point, type Sprite } from './art.ts';
@@ -33,7 +33,14 @@ const DROPS = 340, SPLASHES = 80; // of a whole Rain, on a view as wide as this:
 const DROPS_WIDE = 400;
 const DROP_LEAN = 0.16, BLOWN = 0.5; // how far a drop drifts for every unit it falls, and how much farther in the strongest gust
 
+const ROOF = 84; // how high a Shelter stands above the Road
 const AURA = 17; // how far from the flame of a sheltered Torch the drops go out
+
+/** A stand-in until the arch is modelled: one bay of the viaduct on the horizon, cut out of its picture. */
+const SHELTER = ((): Sprite => {
+  const v = sprite('viaduct'), [left, top, right, bottom] = [759 / 1360, 24 / 400, 839 / 1360, 160 / 400], w = 2 * CFG.RAIN.SHELTER + 4;
+  return { name: 'shelter', u: v.u + left * v.uw, v: v.v + top * v.vh, uw: (right - left) * v.uw, vh: (bottom - top) * v.vh, x: -w / 2, y: -ROOF, w, h: ROOF + 5, points: {} };
+})();
 
 const SHADES: Record<ShadeKind, { frames: Sprite[]; stride: number; tall: number; wide: number }> = {
   prowler: { frames: frames('prowler'), stride: 13, tall: 19, wide: 13 },
@@ -104,6 +111,7 @@ export class Scene {
   private feeding = 0; // 0..1, how strongly the Torch is drinking from the Cart's fire
   private hungry = false; // it has drunk enough to be worth a flash once it is full
   private spared = 0; // 0..1, how much the light shelters the Torch from a Rain that is falling
+  private exposed = 1; // 0..1, how much of the Rain reaches the Cart: none under a Shelter
   private soaked = 0; // 0..1, how much that Rain is burning the Torch down
   private aura: Point = { x: 0, y: 0 }; // the middle of the shelter, on screen
   private cartFire: Point = { x: 0, y: 0 }; // the heart of the Cart's fire, on screen
@@ -134,6 +142,7 @@ export class Scene {
     this.lastCartX = j.cart.x;
     this.lastBearerX = j.bearer.x;
     this.relit = this.strikeTime = this.burstTime = this.hurt = this.feeding = this.spared = this.soaked = 0;
+    this.exposed = isSheltered(j.road, j.cart.x) ? 0 : 1;
     this.hungry = false;
     this.particles = [];
     this.floating = [];
@@ -251,9 +260,11 @@ export class Scene {
     this.backdrop.drawBehind(sprites, view);
     this.drawVillage(j);
     this.backdrop.drawGround(sprites, view);
+    this.drawShelters(j);
     this.drawThings(j, dt);
     this.drawCamp(j);
-    this.drawCart(j, drops ** 3, dt); // it begins and ends little by little
+    const hiss = drops ** 3 * this.exposed; // it begins and ends little by little
+    this.drawCart(j, hiss, dt);
     this.drawShades(j, dt);
     this.drawFollowers(j); // in front of the Shades, so that their blows can be seen
     this.drawBearer(j, dt);
@@ -266,7 +277,7 @@ export class Scene {
     const [power, place] = boltOf(j);
     // the moon crosses its part of the sky once per Journey
     const { moon: m, fog } = placeOf(j.village), moon = [view.w * (m.x + m.way * clamp(j.cart.x / j.road.length, 0, 1)), m.y, m.radius] as const, [east, up] = sunAt(j);
-    this.gpu.draw(sprites, overlay, fires, view, { time: this.time, hurt: this.hurt * 0.8, fog: 0.5 * fog * look.mist[0] ** 1.5, smoke: j.load > 0 ? (0.35 + 0.65 * clamp(j.load / 30, 0, 1)) * (1 + 0.9 * drops ** 3) : 0, drops, wet: wetOf(j), gust, far: farOf(j), bolt: [power, view.w * place], look, moon, sun: [view.w * east, view.horizon * up, 6.5] });
+    this.gpu.draw(sprites, overlay, fires, view, { time: this.time, hurt: this.hurt * 0.8, fog: 0.5 * fog * look.mist[0] ** 1.5, smoke: j.load > 0 ? (0.35 + 0.65 * clamp(j.load / 30, 0, 1)) * (1 + 0.9 * hiss) : 0, drops, wet: wetOf(j), gust, far: farOf(j), bolt: [power, view.w * place], look, moon, sun: [view.w * east, view.horizon * up, 6.5] });
   }
 
   private sx(x: number): number { return x - this.camX + this.view.w / 2; }
@@ -307,7 +318,8 @@ export class Scene {
     // the same conditions as in updateBearer
     const missing = torchSize(j) - b.torch, drinks = b.fallen <= 0 && j.outcome === 'travelling' && j.load > 1 && missing > 0.02 && Math.abs(b.x - j.cart.x) < CFG.TORCH_REFILL_RANGE;
     this.feeding = clamp(this.feeding + (drinks ? dt / 0.2 : -dt / 0.3), 0, 1);
-    const rained = isRaining(j) && b.fallen <= 0 && j.outcome === 'travelling', safe = inLight(j, b.x) || Math.abs(b.x - j.cart.x) < CFG.TORCH_REFILL_RANGE;
+    this.exposed = clamp(this.exposed + (isSheltered(j.road, j.cart.x) ? -dt : dt) / 0.5, 0, 1);
+    const rained = rainsOn(j, b.x) && b.fallen <= 0 && j.outcome === 'travelling', safe = inLight(j, b.x) || Math.abs(b.x - j.cart.x) < CFG.TORCH_REFILL_RANGE;
     this.spared = clamp(this.spared + (rained && safe ? dt : -dt) / 0.35, 0, 1);
     this.soaked = clamp(this.soaked + (rained && !safe ? dt : -dt) / 0.35, 0, 1);
     if (drinks && missing > 0.8) this.hungry = true;
@@ -366,6 +378,10 @@ export class Scene {
       this.fires.flame(flame.x, flame.y + 1, 44 * k, 8);
       this.fires.light(flame.x, flame.y - 12, 260 * k, 3.6 * k, 1.6 * k, 0.5 * k);
     }
+  }
+
+  private drawShelters(j: Journey): void {
+    for (const x of j.road.shelters) if (this.inView(x, SHELTER.w)) this.place(SHELTER, x, { haze: 0.04, mist: 0.08, block: 0.1, seed: 1 });
   }
 
   private drawThings(j: Journey, dt: number): void {
@@ -638,10 +654,17 @@ export class Scene {
       const [r, g, b] = this.fires.reaching(x, y), glow = (v: number): number => 1 - Math.exp(-v * 0.9); // never brighter than a flame
       return [sky + (1 - sky) * glow(r), sky * 1.05 + (1 - sky) * glow(g), sky * 1.12 + (1 - sky) * glow(b)];
     };
+    const roofs = this.road.shelters.filter((at) => this.inView(at)).map((at) => ({ x: this.sx(at), y: this.sy(groundY(this.road, at)) - ROOF }));
+    const under = (x: number, y: number): { x: number; y: number } | undefined => roofs.find((roof) => Math.abs(x - roof.x) < CFG.RAIN.SHELTER && y > roof.y);
     for (let i = 0; i < Math.round((share * DROPS * wide) / w); i++) {
       const own = scatter(i, 1), near = 0.4 + 0.6 * scatter(i, 2), long = 16 * near; // a near one is longer, wider, faster and brighter
       const fallen = this.time * (1.5 + 1.5 * near) + own * 7, turn = Math.floor(fallen), y = (fallen - turn) * (h + long) - long;
       const x = ((scatter(i, turn + 3) * wide - this.camX * near) % wide + wide) % wide - y * lean;
+      const roof = under(x - long * lean, y + long) ?? under(x, y);
+      if (roof) { // it ends on the arch
+        if (y < roof.y) drawGlyph(overlay, 'dot', x - long * lean, roof.y + 1, 4, 1.6, ...lit(x, roof.y), 0.5 * near, 0.4);
+        continue;
+      }
       if (this.spared > 0) {
         const { aura } = this, r = AURA * this.spared, tip = Math.hypot(x - long * lean - aura.x, y + long - aura.y);
         if (tip < r) { // it goes out against the shelter of the Torch, with a glint
@@ -655,6 +678,7 @@ export class Scene {
     for (let i = 0; i < Math.round(share * SPLASHES); i++) {
       const landed = this.time * (2.6 + scatter(i, 5)) + scatter(i, 6) * 7, turn = Math.floor(landed), age = landed - turn;
       const x = ((scatter(i, turn + 9) * w - this.camX) % w + w) % w, y = this.sy(groundY(this.road, x + this.camX - w / 2)) + 34 * scatter(i, turn + 21) ** 2;
+      if (under(x, y)) continue;
       const [r, g, b] = lit(x, y), fade = 0.6 * (1 - age);
       drawGlyph(overlay, 'dot', x, y, 2 + 5 * age, 1 + 0.8 * age, r, g, b, fade, 0.4);
       drawGlyph(overlay, 'dot', x + 1.5 * age, y - 5 * age * (1.3 - age), 1.1, 1.6, r, g, b, fade, 0.4);

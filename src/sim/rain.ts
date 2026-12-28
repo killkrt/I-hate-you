@@ -1,6 +1,7 @@
 import { CFG } from './config.ts';
 import { rainOnLoad } from './fire.ts';
 import { randomFrom } from './math.ts';
+import { isSheltered } from './road.ts';
 import type { Journey } from './types.ts';
 import type { Village } from './villages.ts';
 
@@ -20,12 +21,19 @@ export function rainsOf(village: Village, seed: number): number[] {
 
 export const isRaining = (j: Journey): boolean => j.rains.some((from) => j.time >= from && j.time < from + CFG.RAIN.LASTS);
 
+/** Whether the Rain falls on what is at x: under a Shelter it does not. The Cart and the Bearer are judged apart. */
+export const rainsOn = (j: Journey, x: number): boolean => isRaining(j) && !isSheltered(j.road, x);
+
 export const SIGN = 3; // seconds the sign of a coming Rain stays on the screen; no rule depends on it
+
+/** Seconds until the Rain that is falling, or whose warning has begun, is over; 0 when there is none. */
+export const rainLeft = (j: Journey): number =>
+  Math.max(0, ...j.rains.map((from) => (j.time >= from - CFG.RAIN.WARNING ? from + CFG.RAIN.LASTS - j.time : 0)));
 
 /** Whether the warning of a Rain has just begun. */
 export const justWarned = (j: Journey): boolean =>
   j.rains.some((from) => { const since = j.time - (from - CFG.RAIN.WARNING); return since >= 0 && since < SIGN; });
 
 export function updateRain(j: Journey, dt: number): void {
-  if (isRaining(j)) rainOnLoad(j, (CFG.RAIN.LOAD / CFG.RAIN.LASTS) * dt);
+  if (rainsOn(j, j.cart.x)) rainOnLoad(j, (CFG.RAIN.LOAD / CFG.RAIN.LASTS) * dt);
 }
