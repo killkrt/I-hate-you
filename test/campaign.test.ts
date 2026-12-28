@@ -126,6 +126,15 @@ test('the Fire to spend is never below zero, even if the prices have gone up sin
   assert.equal(fireToSpend(c), 0);
 });
 
+test('with the 22 Fire of an average player, either of the two later Improvements can be bought with two others, and even both with a third', () => {
+  for (const wanted of [['wheels', 'companion', 'barricades'], ['throw', 'companion', 'torch'], ['wheels', 'throw', 'lamplighters']] as const) {
+    const c = createCampaign();
+    end(c, 'ashford', 'arrived', 15);
+    end(c, 'hollowmere', 'arrived', 7);
+    for (const id of wanted) assert.equal(buy(c, id), true, `${id} of ${wanted}`);
+  }
+});
+
 test('Better wheels and Stronger Throw are neither shown nor sold until Hollowmere is relit', () => {
   const names = (c: Campaign) => improvementsOf(c).map((i) => i.name), first = ['Sturdier barricades', 'Larger Torch', 'Lamplighters', 'Companion'];
   const c = createCampaign();

@@ -83,8 +83,8 @@ const hollowmere: Village = {
 // The climb to the pass is most of the Road, and the pass is its only High ground. An
 // unhurried Cart is on a slope at nightfall: to spend the Night on a terrace it stops
 // early, and to reach the pass by the second Night it needs a light Load or some Stoking.
-// The Shelters stand on the two terraces and on the ledge of the descent.
-// The numbers of the Nights are provisional: see .scratch/cairnwick/issues/08-balance-and-prices.md
+// The Shelters stand on the two terraces and on the first ledge of the descent. The third
+// Night finds an unhurried Cart on the slope beyond that ledge; Better wheels take it on to the second.
 const cairnwick: Village = {
   name: 'Cairnwick',
   startLoad: 20,
@@ -92,14 +92,15 @@ const cairnwick: Village = {
   nights: [
     { gap: 13, from: 1, to: 3, thief: 0.1, brute: 0.04, hurler: 0 },
     { gap: 12, from: 2, to: 5, thief: 0.2, brute: 0.04, hurler: 0.08 },
-    { gap: 11, from: 3, to: 9, thief: 0.22, brute: 0.065, hurler: 0.08 },
+    { gap: 11, from: 3, to: 10, thief: 0.22, brute: 0.065, hurler: 0.08 },
   ],
   loneShades: [{ kind: 'hurler', night: 1, at: 35 }],
   rains: true,
   road: {
     length: 2520,
     points: [
-      [130, 6], [510, 66], [660, 70], [1020, 130], [1170, 134], [1500, 182], [1600, 202], [1980, 124], [2110, 121], [2430, 72],
+      [130, 6], [510, 66], [660, 70], [1020, 130], [1170, 134], [1500, 182], [1600, 202], [1980, 124], [2110, 121],
+      [2300, 98], [2430, 95], [2540, 86],
     ],
     shelters: [600, 1100, 2050],
   },

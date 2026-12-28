@@ -102,6 +102,7 @@ export const CFG = {
 
   // ---- Improvements, in Delivered Fire. The average player brings about 15 from Ashford, enough
   // for about two. A Slinger as the Companion is worth far more than the others, so it costs more.
-  // Those of the last two are provisional: see .scratch/cairnwick/issues/08-balance-and-prices.md
-  PRICES: { barricades: 6, torch: 4, lamplighters: 6, companion: 10, wheels: 6, throw: 6 },
+  // The last two are sold once it has about 22, enough for three. Stronger Throw helps the most in
+  // Cairnwick and hardly anywhere else; Better wheels help less there, but in every Village.
+  PRICES: { barricades: 6, torch: 4, lamplighters: 6, companion: 10, wheels: 6, throw: 8 },
 };

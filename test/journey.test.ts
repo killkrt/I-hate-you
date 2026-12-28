@@ -151,7 +151,7 @@ test('in Cairnwick a Hurler comes alone on the first Night, and in the waves of 
   assert.ok(later > 2 * first, `${later} in the later Nights`);
 });
 
-test("Cairnwick's Road climbs to a pass that is its only High ground, with level terraces on the way and no deep Hollow", () => {
+test("Cairnwick's Road climbs to a pass that is its only High ground, with level terraces on the way, two ledges beyond it and no deep Hollow", () => {
   const { road } = CAIRNWICK, places = along(road), top = most(road, (x) => heightAt(road, x)), high = places.filter((x) => groundAt(road, x) === 'high');
   assert.ok(Math.abs(heightAt(road, top) - 200) < 10);
   assert.ok(top > road.length / 2, 'the climb is the longer part');
@@ -160,6 +160,8 @@ test("Cairnwick's Road climbs to a pass that is its only High ground, with level
   const flat = (x: number): boolean => Math.abs(slopeAt(road, x)) < 0.06;
   const terraces = places.filter((x) => x > 200 && x < high[0] && flat(x) && !flat(x - 10));
   assert.ok(terraces.length === 2 || terraces.length === 3, `terraces from ${terraces}`);
+  const ledges = places.filter((x) => x > high.at(-1)! && x < road.length - 50 && flat(x) && !flat(x - 10));
+  assert.equal(ledges.length, 2, `ledges from ${ledges}`);
   for (const at of road.shelters) for (let x = at - CFG.RAIN.SHELTER; x <= at + CFG.RAIN.SHELTER; x++) assert.ok(flat(x) && groundAt(road, x) === 'level', `the Shelter at ${at}`);
 });
 

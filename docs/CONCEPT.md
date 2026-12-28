@@ -98,14 +98,14 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
   - Shades, Followers, the cost of the Moves and the reach of the light do not change.
   - When it falls is settled as the Journey starts: resuming from a dawn brings back the same Rain.
   - What it took is named among the losses at the end of the Journey.
-- **Shelters** (agreed on 2026-12-28; built and accepted). Under a Shelter it does not rain, on the Cart or on the Bearer. To stay there the player makes Camp and breaks it afterwards: the price is time. Each Road where it rains has three or four, always in the same places and never on High ground, so that a Night is spent either well placed or dry. In Hollowmere they are ruined arches of the viaduct: four, two at the bottom of a Hollow and two on level ground. In Cairnwick they are overhanging rocks (built on 2026-12-28): three, on the terraces and on the ledge.
+- **Shelters** (agreed on 2026-12-28; built and accepted). Under a Shelter it does not rain, on the Cart or on the Bearer. To stay there the player makes Camp and breaks it afterwards: the price is time. Each Road where it rains has three or four, always in the same places and never on High ground, so that a Night is spent either well placed or dry. In Hollowmere they are ruined arches of the viaduct: four, two at the bottom of a Hollow and two on level ground. In Cairnwick they are overhanging rocks (built on 2026-12-28): three, on the terraces and on the first ledge of the descent.
 
 ## The Campaign
 
 - Six Villages in a fixed order, then one longer and harder final Journey.
 - The first three Villages are **Ashford**, **Hollowmere** and **Cairnwick**. A Village opens when the one before it is relit.
 - Hollowmere takes as long as Ashford but its Road is harsher: long climbs, deep Hollows and little High ground.
-- Cairnwick (agreed on 2026-12-28; its Road and its Nights are built, with a provisional difficulty) lies beyond a long mountain pass, much higher than any Road before it. On a slope the two sides differ: Shades rush down from above and climb slowly from below. Two terraces break the climb, a ledge breaks the descent, and the top of the pass is the only High ground. A Shelter stands on each terrace and on the ledge. It takes as long as the others.
+- Cairnwick (agreed on 2026-12-28; its Road and its Nights are built and measured) lies beyond a long mountain pass, much higher than any Road before it. On a slope the two sides differ: Shades rush down from above and climb slowly from below. Two terraces break the climb, two ledges break the descent, and the top of the pass is the only High ground. A Shelter stands on each terrace and on the first ledge. It takes as long as the others.
 - After Cairnwick the Campaign screen says that the Road beyond is still dark, and names no other Village until one can be reached.
 - Delivered Fire buys **Improvements** in four areas: the Cart, the Bearer, new kinds of Wanderers on the Road, and the Companion. The first four:
 
@@ -116,7 +116,7 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 | Wanderers | Lamplighters can be met and hired along the Road |
 | Companion | One Follower of any available kind sets out with the Bearer, chosen before each Journey at no cost |
 
-- Two more are offered once Hollowmere is relit (agreed on 2026-12-28; built, with provisional prices of 6 Fire each), because by then the average player has earned about 22 Fire and the first four cost 26 in all: **Better wheels** (the Cart slows down less uphill) and **Stronger Throw** (a Throw does more damage at the same cost).
+- Two more are offered once Hollowmere is relit (agreed on 2026-12-28; built; the first costs 6 Fire and the second 8), because by then the average player has earned about 22 Fire and the first four cost 26 in all: **Better wheels** (the Cart slows down less uphill) and **Stronger Throw** (a Throw does more damage at the same cost).
 - Improvements are bought for good, on a simple screen between Journeys, and also count when replaying a Village. After Ashford the player can afford about two of the four.
 - Improvements help but are never required: a Village can be relit without them.
 - A relit Village can be replayed. Only the best result counts: replaying pays just the difference when the player does better.
@@ -250,6 +250,63 @@ The six pairs arrive 79% of the time on average, over every kind of Companion.
 - **Lamplighters save Journeys, not Fire.** They take the place of a third of the fighters, so the Bearer fights more. A Lamplighter as the Companion arrives 81% of the time and delivers 3 Fire. So little Fire is left with them that the Rain weighs more: with Lamplighters alone the average player arrives 84% of the time when it never rains and 55% with three Rains.
 - **A Lamplighter survives.** Of those with the Caravan at nightfall, 98% are alive at dawn on the first Night, 98% on the second and 87% on the third; in Ashford almost all of them. Nights in which the Fire goes out are left out of this count.
 
+## What was measured for Cairnwick
+
+Measured on 2026-12-28 with 400 Journeys per scripted player, with Rain and Shelters and without Improvements. The numbers of the first two Villages did not change.
+
+| Player | Arrives | Delivers |
+|---|---|---|
+| Skilled: picks the Camp site | 67% | 7 Fire |
+| Average: camps wherever night falls | 41% | 4 Fire |
+| Fights well but never spends | 0% | |
+
+- **It is much harder than Hollowmere for good play too:** there the skilled player arrives 97% of the time. Improvements are not required, but they are missed.
+- **Two numbers were settled.** The waves of the third Night grow to 10 Shades per side (9 before), and the descent has a second ledge. Without it Better wheels were worth nothing: they carried the Cart to the worst place of the Road just as the third Night fell.
+
+What the same Night costs the average player's Caravan, by where it camps (about 95 Journeys):
+
+| Camp | Fire lost, third Night | Followers lost | The Fire goes out |
+|---|---|---|---|
+| On a slope | 24.8 | 3.1 | 54% |
+| On a terrace or a ledge | 24.5 | 2.9 | 47% |
+| On the pass | 25.0 | 0.7 | 15% |
+
+- **A slope and a terrace hardly differ.** The gap is 7 points on the third Night, about 1 Fire on the second and next to nothing on the first. Only the pass is clearly better, and on the first two Nights it saves Followers, not Fire. A terrace is worth stopping on for its Shelter, not for its level ground.
+
+### The six Improvements in Cairnwick
+
+The average player, 400 Journeys each. Where there is a Companion, the first number is with a Slinger and the second with a Guard.
+
+| Improvement | Price | Arrives | Delivers |
+|---|---|---|---|
+| None | | 41% | 4 |
+| Larger Torch | 4 | 47% | 4 |
+| Sturdier barricades | 6 | 53% | 6 |
+| Lamplighters | 6 | 22% | 1 |
+| Companion | 10 | 82% / 53% | 8 / 6 |
+| Better wheels | 6 | 59% | 4 |
+| Stronger Throw | 8 | 73% | 8 |
+
+With three Improvements, 200 Journeys for each set and each kind of Companion:
+
+| Sets of three | Arrives |
+|---|---|
+| All twenty | 69% |
+| The ten without Lamplighters | 85% |
+| The ten with Lamplighters | 53% |
+
+What the two new ones do where they count in replays, 400 Journeys each:
+
+| Improvement | Ashford: arrives | delivers | Hollowmere: arrives | delivers |
+|---|---|---|---|---|
+| Neither | 96% | 15 | 56% | 7 |
+| Better wheels | 99% | 25 | 84% | 7 |
+| Stronger Throw | 95% | 16 | 64% | 8 |
+
+- **Prices.** With 22 Fire every set of three can be bought except the three that cost 24: Companion and Stronger Throw together with Sturdier barricades, Lamplighters or Better wheels.
+- **Neither of the two new ones is clearly the best buy.** Stronger Throw is the better one for going straight to Cairnwick, and does little elsewhere. Better wheels help in every Village: in Ashford the Cart often arrives before the third Night, so a replay there brings about 9 Fire more, which is more than they cost.
+- **Lamplighters do harm in Cairnwick.** They take the place of a third of the fighters met on the Road, and there their light does not make up for it, even without Hurlers. They are bought for good, so who chose them for Hollowmere is worse off. This is why the sets of three miss the target of 75%. The author chose on 2026-12-28 to keep the difficulty and to correct Lamplighters in a ticket of their own.
+
 ## Open risks
 
 - **Core rule judged by one person only.** The author played the first Journey and finds that "every Move costs Fire" together with "the Torch is the Bearer's life" works (2026-12-26). Nobody else has tried it yet.
@@ -267,7 +324,8 @@ The six pairs arrive 79% of the time on average, over every kind of Companion.
 ## Not decided yet
 
 - The kinds of Followers and Shades beyond those listed, and which Village introduces which.
-- The Improvements beyond the first six, and the prices of the last two.
+- The Improvements beyond the first six.
+- What to do about Lamplighters in Cairnwick, where they do more harm than good.
 - The names of the Villages after Cairnwick.
 - The exact Sites, and the effects of wind and fog.
 - What makes the final Journey different, beyond being longer and harder.
