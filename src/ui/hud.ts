@@ -21,8 +21,6 @@ const LOSSES: Array<[LossCause, string]> = [
 const FOLLOWER: Record<FollowerKind, string> = { guard: 'Guard', slinger: 'Slinger', lamplighter: 'Lamplighter' };
 const GROUND = { high: 'High ground', level: 'level ground', hollow: 'a Hollow' };
 
-const RAIN_SIGN = 3; // seconds the sign of a coming Rain stays on the screen
-
 /** Text only where the scene itself cannot say it. */
 export class Hud {
   private readonly load = $('#load');
@@ -81,7 +79,7 @@ export class Hud {
     });
     this.torch.classList.toggle('burning', j.bearer.fallen <= 0 && !inLight(j, j.bearer.x));
 
-    this.rain.classList.toggle('on', j.outcome === 'travelling' && justWarned(j, RAIN_SIGN));
+    this.rain.classList.toggle('on', j.outcome === 'travelling' && justWarned(j));
     this.messageTime -= dt;
     if (this.messageTime <= 0) this.message.classList.remove('on');
     this.showAction(j);

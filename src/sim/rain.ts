@@ -20,9 +20,11 @@ export function rainsOf(village: Village, seed: number): number[] {
 
 export const isRaining = (j: Journey): boolean => j.rains.some((from) => j.time >= from && j.time < from + CFG.RAIN.LASTS);
 
-/** Whether the warning of a Rain began less than this many seconds ago. */
-export const justWarned = (j: Journey, seconds: number): boolean =>
-  j.rains.some((from) => { const since = j.time - (from - CFG.RAIN.WARNING); return since >= 0 && since < seconds; });
+export const SIGN = 3; // seconds a warning is only a sign on the screen, wind and clouds, before the first drops fall; no rule depends on it
+
+/** Whether the warning of a Rain has just begun, and its first drops are still to fall. */
+export const justWarned = (j: Journey): boolean =>
+  j.rains.some((from) => { const since = j.time - (from - CFG.RAIN.WARNING); return since >= 0 && since < SIGN; });
 
 export function updateRain(j: Journey, dt: number): void {
   if (isRaining(j)) rainOnLoad(j, (CFG.RAIN.LOAD / CFG.RAIN.LASTS) * dt);

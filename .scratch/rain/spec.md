@@ -52,10 +52,10 @@ Rain falls in Hollowmere at moments that change on every attempt. It eats away a
 
 ## What is seen and heard
 
-- **Warning:** the sky closes within a few seconds, the wind rises, bending drops and flames, and the first drops fall. By Night the sky is already dark, so drops and wind must be enough; with the sound off, the drops alone.
+- **Warning:** the sky closes within a few seconds, the wind rises, bending flames and drops, and after 3 seconds the first drops fall. By Night the sky is already dark, so drops and wind must be enough; with the sound off, the drops alone.
 - **Rain:** drops lit by the flames, a wet Road, a Cart's fire that hisses and smokes. A rainy Day is still daylight, with no sun and no moon.
 - **Shelter:** a ruined arch of the viaduct standing across the Road, seen from far enough to plan for it. The Cart passes through it, and no drops fall beneath.
-- **HUD:** when the warning begins, a cloud with drops is shown for 3 seconds (changed on 2026-12-28: the author had not noticed the warning). No words and no gauge for the Rain. The Load going down is already on the screen. Where the action button offers Camp, it names the Shelter instead of the ground.
+- **HUD:** when the warning begins, a cloud with drops is shown for 3 seconds, before any drop falls (changed on 2026-12-28: the author had not noticed the warning). No words and no gauge for the Rain. The Load going down is already on the screen. Where the action button offers Camp, it names the Shelter instead of the ground.
 - **End of the Journey:** the losses list the Rain.
 - **Sound:** the Rain is a CC0 recording, chosen by the author among lettered alternatives; the wind stays made by code. It belongs to the ambience, so a theft and the gasps of the Torch stay audible over it. The Music does not change.
 

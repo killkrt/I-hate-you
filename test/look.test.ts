@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { dropsOf, lookOf, wetOf, windOf, type Look } from '../src/render/look.ts';
 import { placeOf } from '../src/render/places.ts';
 import { CFG } from '../src/sim/config.ts';
+import { SIGN } from '../src/sim/rain.ts';
 import { random } from '../src/sim/shades.ts';
 import type { Journey } from '../src/sim/types.ts';
 import { VILLAGES } from '../src/sim/villages.ts';
@@ -64,11 +65,12 @@ testEachVillage('the sky closes and opens without a jump, and before and after a
   }
 });
 
-test('a few drops fall through the whole warning, all of them only once the Rain takes Fire', () => {
+test('no drop falls while the sign is shown, a few through the rest of the warning, all of them only once the Rain takes Fire', () => {
   const j = emptyJourney(VILLAGES.hollowmere), { WARNING, LASTS } = CFG.RAIN, drops = (since: number): number => dropsOf(rained(j, since));
   assert.equal(dropsOf(j), 0);
   assert.equal(drops(-WARNING - 1), 0);
-  for (let since = -WARNING + 2; since < 0; since++) assert.ok(drops(since) > 0.05 && drops(since) < 0.5, String(since));
+  for (let since = -WARNING; since <= SIGN - WARNING; since += 0.5) assert.equal(drops(since), 0, String(since));
+  for (let since = SIGN - WARNING + 1; since < 0; since++) assert.ok(drops(since) > 0.05 && drops(since) < 0.5, String(since));
   for (let since = 1; since <= LASTS; since++) assert.equal(drops(since), 1);
   assert.equal(drops(LASTS + 5), 0);
 });

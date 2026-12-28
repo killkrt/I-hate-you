@@ -1,5 +1,6 @@
 import { CFG } from '../sim/config.ts';
 import { clamp, lerp, nextRandom } from '../sim/math.ts';
+import { SIGN } from '../sim/rain.ts';
 import type { Journey } from '../sim/types.ts';
 import { placeOf } from './places.ts';
 
@@ -57,10 +58,10 @@ function underClouds(sky: Look): Look {
 
 const FIRST_DROPS = 0.45; // how thick the drops of the warning get, against those of the Rain
 
-/** How thick the drops fall, 0..1. A few through the warning, then all at once: that is when the Rain begins to take Fire. */
+/** How thick the drops fall, 0..1. None while the sign of the Rain is shown, a few through the rest of the warning, then all at once: that is when the Rain begins to take Fire. */
 export const dropsOf = (j: Journey): number => Math.max(0, ...j.rains.map((from) => {
   const { WARNING, LASTS } = CFG.RAIN, since = j.time - from;
-  if (since < 0) return FIRST_DROPS * ramp(since, -WARNING, -WARNING + 4); // enough of them early on: at Night they are all the warning there is
+  if (since < 0) return FIRST_DROPS * ramp(since, SIGN - WARNING, SIGN - WARNING + 4); // enough of them early on: at Night they are all the warning there is
   return lerp(FIRST_DROPS, 1, ramp(since, 0, 1)) * ramp(since, LASTS + 2, LASTS);
 }));
 
@@ -78,7 +79,7 @@ const DAMP = 0.2; // how wet the first drops leave it
 /** How wet the Road is, 0..1. It is only a picture: no rule knows of it. */
 export const wetOf = (j: Journey): number => Math.max(0, ...j.rains.map((from) => {
   const { WARNING, LASTS } = CFG.RAIN, since = j.time - from;
-  return since < 0 ? DAMP * ramp(since, -WARNING, 0) : lerp(DAMP, 1, ramp(since, 0, SOAKS)) * ramp(since, LASTS + DRIES, LASTS);
+  return since < 0 ? DAMP * ramp(since, SIGN - WARNING, 0) : lerp(DAMP, 1, ramp(since, 0, SOAKS)) * ramp(since, LASTS + DRIES, LASTS);
 }));
 
 /** Where the sun is, as shares of the view's width and of the sky's height: it rises on the right and sets on the left. */

@@ -146,6 +146,6 @@ testEachVillage('the warning changes no rule', (village) => {
 });
 
 test('the sign of a coming Rain is shown only in the first seconds of its warning', () => {
-  const j = { ...emptyJourney(VILLAGES.hollowmere), rains: [100] }, shown = (time: number): boolean => justWarned({ ...j, time }, 3);
+  const j = { ...emptyJourney(VILLAGES.hollowmere), rains: [100] }, shown = (time: number): boolean => justWarned({ ...j, time });
   assert.deepEqual([100 - WARNING - 0.1, 100 - WARNING, 100 - WARNING + 2.9, 100 - WARNING + 3, 100].map(shown), [false, true, true, false, false]);
 });

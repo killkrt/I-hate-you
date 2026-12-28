@@ -40,4 +40,5 @@ The Rain as it should look: drops that catch the light of the flames, a wet Road
 - The sky closes in 7 seconds instead of 20 and gets darker, more of the first drops fall, and gusts bend drops, flames and smoke.
 - The author asked for a sign too: a cloud with drops in the middle of the screen, for the first 3 seconds of the warning. The spec said there would be no message: it has been changed.
 - Checked again: the 20 pictures without Rain are still pixel for pixel the same, and at the size of a phone the Rain adds about 0.1 ms to a frame.
+- Then the author saw that the sign came together with the first drops: now they fall only once it has gone, 3 seconds into the warning.
 - For ticket 03: `windOf`, in `src/render/look.ts`, says how hard the wind blows.
