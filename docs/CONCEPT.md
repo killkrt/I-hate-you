@@ -80,7 +80,7 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 ## The Dark
 
 - **Shades** come for the Fire. What they are is never explained.
-- Kinds so far: **Prowler** (walks in and steals), **Thief** (grabs Fire and flees — it can be caught), **Brute** (large, slow, hard-hitting), **Lurker** (hides along the Road by Day), and from Cairnwick on **Hurler** (stays in the dark and hurls stones; its rules are built, its final look and its sound are not).
+- Kinds so far: **Prowler** (walks in and steals), **Thief** (grabs Fire and flees — it can be caught), **Brute** (large, slow, hard-hitting), **Lurker** (hides along the Road by Day), and from Cairnwick on **Hurler** (stays in the dark and hurls stones; it groans like a huge tree, and its stone is heard in the air and as it lands).
 - Ashford has Prowlers, Thieves, Lurkers and a single Brute, on the third Night. From Hollowmere on, Brutes are a regular part of the Night. Each later Village introduces one new kind.
 - **Hurler** (agreed on 2026-12-28; the rules are built). In Cairnwick one comes alone on the first Night, and from the second on they are part of the waves. It stops beyond the reach of the Slingers and hurls stones at whatever stands first between it and the Cart: a barricade, a Follower or the Bearer. Its arm goes back before each stone, and the stone flies slowly to the place it was aimed at: the Bearer avoids it by moving, or by standing behind a barricade. With nothing left to hit it walks in and steals. The answers are a Throw, or leaving the light to reach it.
 
@@ -105,7 +105,7 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 - Six Villages in a fixed order, then one longer and harder final Journey.
 - The first three Villages are **Ashford**, **Hollowmere** and **Cairnwick**. A Village opens when the one before it is relit.
 - Hollowmere takes as long as Ashford but its Road is harsher: long climbs, deep Hollows and little High ground.
-- Cairnwick (agreed on 2026-12-28; its Road and its Nights are built, with a provisional difficulty and the sounds of Ashford) lies beyond a long mountain pass, much higher than any Road before it. On a slope the two sides differ: Shades rush down from above and climb slowly from below. Two terraces break the climb, a ledge breaks the descent, and the top of the pass is the only High ground. A Shelter stands on each terrace and on the ledge. It takes as long as the others.
+- Cairnwick (agreed on 2026-12-28; its Road and its Nights are built, with a provisional difficulty) lies beyond a long mountain pass, much higher than any Road before it. On a slope the two sides differ: Shades rush down from above and climb slowly from below. Two terraces break the climb, a ledge breaks the descent, and the top of the pass is the only High ground. A Shelter stands on each terrace and on the ledge. It takes as long as the others.
 - After Cairnwick the Campaign screen says that the Road beyond is still dark, and names no other Village until one can be reached.
 - Delivered Fire buys **Improvements** in four areas: the Cart, the Bearer, new kinds of Wanderers on the Road, and the Companion. The first four:
 
@@ -156,7 +156,7 @@ At the Cart, a press let go halfway between tap and hold does nothing, and walki
   - **The two fires speak.** The Cart's fire is full and deep with a large Load, thin and broken with a small one; its crackles are heard in full inside its light, and fade to nothing beyond it. The Torch is the one the player must always hear: it stands out over the Cart's, gets duller as it burns down, gasps faster and faster when it is low, and is heard drinking from the Cart until it is full.
   - **Shades** have sounds that are neither human nor animal, one per kind, so that a kind can be told by ear.
   - **People have no voice:** Bearer, Followers and Wanderers are heard only through bodies and tools.
-  - **The land** is wind, creaking trees, the Cart's wheels, and a few distant crows by Day that fall silent at nightfall. Every Village uses the same sounds with its own settings; Day and Night sound different.
+  - **The land** is wind, creaking trees, the Cart's wheels, and a few distant crows by Day that fall silent at nightfall. Every Village uses the same sounds with its own settings; Day and Night sound different. In Cairnwick the wind is thin and high by Day and gusty at Night, creaks are rare and crows are more frequent (chosen by the author on 2026-12-28).
   - **Left and right.** A sound comes from the side where it happens, as seen from the centre of the screen, and fades with distance, down to silence about one screen beyond the edge.
   - **Nightfall, dawn, arrival and the loss of the Fire** are marked by the sounds of the world changing, and by the Music: a sparse beat comes in at dusk and is gone at dawn. No single note or chord announces them (changed on 2026-12-27: they used to be marked by the world only).
   - **The Music** is made by code (see [ADR 0004](adr/0004-music-is-generated-by-code.md)) and has no melody in front. By Day it is only atmosphere. Shades nearby fill the drums and the bass; a Torch that is going out muffles everything; the Load warms the chords; a **Defence** that gives way makes the drums fall apart. On the screens it is a distant atmosphere, without drums.

@@ -100,7 +100,8 @@ export type GameEvent =
   | { type: 'shadeDies'; x: number; kind: ShadeKind }
   | { type: 'shadeBurns'; x: number; kind: ShadeKind }
   | { type: 'lurkerWakes'; x: number }
-  | { type: 'stoneLands'; x: number }
+  | { type: 'stoneFlies'; x: number } // from where it was hurled
+  | { type: 'stoneLands'; x: number; on: 'wood' | 'person' | 'ground' }
   | { type: 'followerHit'; id: number }
   | { type: 'followerAttacks'; id: number; kind: FollowerKind; x: number; to: number }
   | { type: 'followerDies'; x: number }

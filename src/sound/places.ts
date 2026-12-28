@@ -39,8 +39,14 @@ const hollowmere: PlaceSound = {
   byChance: { creak: { every: 11, loudness: 0.9, pitch: 0.85 }, crow: { every: 45, loudness: 0.8, pitch: 0.93 } },
 };
 
-// Cairnwick borrows the sounds of Ashford until it has its own: .scratch/cairnwick/issues/07-the-sounds-of-cairnwick.md
-const PLACES: Record<VillageId, PlaceSound> = { ashford, hollowmere, cairnwick: ashford };
+// A bare pass: a high, thin wind that hardly rests by Day and howls in gusts at Night. Next to no wood is left to creak; crows are at home among the stones.
+const cairnwick: PlaceSound = {
+  day: { level: 0.78, body: 0.05, broken: 0.35 },
+  night: { level: 0.62, body: 0.4, broken: 0.55 },
+  byChance: { creak: { every: 40, loudness: 0.7, pitch: 1.2 }, crow: { every: 26, loudness: 1, pitch: 1.1 } },
+};
+
+const PLACES: Record<VillageId, PlaceSound> = { ashford, hollowmere, cairnwick };
 const byName = new Map(VILLAGE_IDS.map((id) => [VILLAGES[id].name, PLACES[id]]));
 
 export const soundOf = (village: Village): PlaceSound => byName.get(village.name)!;

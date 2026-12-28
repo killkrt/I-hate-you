@@ -27,6 +27,8 @@ function nightWith(village: Village, side: Side = 1): { j: Journey; hurler: Shad
   return { j, hurler: j.shades[0] };
 }
 const barricade = (j: Journey, side: Side): void => { j.barricades.push({ side, x: j.cart.x + side * CFG.BARRICADE.distance, hp: CFG.BARRICADE.hp }); };
+/** What the stones that came down landed on. */
+const landedOn = (events: GameEvent[]): string[] => events.flatMap((event) => (event.type === 'stoneLands' ? [event.on] : []));
 /** Waits, with the given buttons held, until a stone leaves its hand. */
 function untilHurled(j: Journey): void {
   for (let i = 0; i < 60 * 10 && !j.stones.length; i++) hold(j, DT);
@@ -69,6 +71,7 @@ testEachVillage('a stone hits a Bearer who has not moved, burns the Torch and le
   untilHurled(j);
   const events = hold(j, flight + DT);
   assert.ok(has(events, 'struck'));
+  assert.deepEqual(landedOn(events), ['person']);
   assert.ok(Math.abs(j.losses.struck - HURLER.burn) < 1e-9);
   assert.ok(j.bearer.mercy > 0);
 });
@@ -79,7 +82,7 @@ testEachVillage('a stone misses a Bearer who has moved', (village) => {
     j.bearer.x = j.cart.x + 50;
     untilHurled(j);
     const events = hold(j, 2 * hits / CFG.BEARER_SPEED, { move }).concat(hold(j, flight));
-    assert.ok(has(events, 'stoneLands'));
+    assert.deepEqual(landedOn(events), ['ground']);
     assert.equal(has(events, 'struck'), false);
     assert.equal(j.losses.struck, 0);
   }
@@ -91,6 +94,7 @@ testEachVillage('a barricade covers the Bearer behind it, and takes the blows', 
   j.bearer.x = j.cart.x + CFG.BARRICADE.distance - 4;
   const events = hold(j, 2 * CYCLE);
   assert.ok(has(events, 'barricadeHit'));
+  assert.ok(landedOn(events).length > 0 && landedOn(events).every((what) => what === 'wood'));
   assert.equal(j.losses.struck, 0);
   assert.ok(j.barricades[0].hp <= CFG.BARRICADE.hp - HURLER.damage);
 });
@@ -102,7 +106,9 @@ testEachVillage('stepping back behind a barricade is enough, however near the st
   untilHurled(j);
   assert.equal(j.stones[0].target, 'bearer');
   j.bearer.x = wall - 2;
-  assert.equal(has(hold(j, flight + DT), 'struck'), false);
+  const events = hold(j, flight + DT);
+  assert.equal(has(events, 'struck'), false);
+  assert.deepEqual(landedOn(events), ['ground']);
 });
 
 testEachVillage('a stone hurts a Follower, and never a Shade', (village) => {
@@ -114,7 +120,7 @@ testEachVillage('a stone hurts a Follower, and never a Shade', (village) => {
   spawnShade(j, 'brute', slinger.x);
   j.shades[1].cooldown = Infinity; // it only stands there
   slinger.cooldown = Infinity;
-  hold(j, flight + DT);
+  assert.deepEqual(landedOn(hold(j, flight + DT)), ['person']);
   assert.equal(slinger.hp, CFG.FOLLOWERS.slinger.hp - HURLER.damage);
   assert.equal(j.shades[1].hp, CFG.SHADES.brute.hp);
 });

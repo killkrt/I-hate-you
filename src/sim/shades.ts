@@ -125,6 +125,7 @@ function hurls(j: Journey, s: Shade, dir: number, dt: number): boolean {
   s.arm = 0;
   s.cooldown = CFG.SHADES.hurler.rate;
   j.stones.push({ id: j.nextId++, from: s.x, to: first.x, target: first.who, time: 0 });
+  j.events.push({ type: 'stoneFlies', x: s.x });
   return true;
 }
 
@@ -134,9 +135,10 @@ export function updateStones(j: Journey, dt: number): void {
   j.stones = j.stones.filter((stone) => {
     stone.time += dt;
     if (stone.time < flight) return true;
-    j.events.push({ type: 'stoneLands', x: stone.to });
     const target = obstacles(j).find((o) => o.who === stone.target && Math.abs(o.x - stone.to) <= hits);
-    if (target && !j.barricades.some((b) => (b.x - stone.from) * (target.x - b.x) > 0)) target.hit(damage, burn);
+    const isHit = target !== undefined && !j.barricades.some((b) => (b.x - stone.from) * (target.x - b.x) > 0);
+    j.events.push({ type: 'stoneLands', x: stone.to, on: !isHit ? 'ground' : target.who === 'bearer' || target.who.startsWith('f') ? 'person' : 'wood' });
+    if (isHit) target.hit(damage, burn);
     return false;
   });
 }

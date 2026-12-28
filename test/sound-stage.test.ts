@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CONTINUOUS_SOUNDS, Score, SCREEN_SOUNDS, SHORT_SOUNDS, type Cue, type Heard, type Listener } from '../src/sound/score.ts';
 import type { GameEvent, Journey } from '../src/sim/types.ts';
+import { VILLAGE_IDS } from '../src/sim/campaign.ts';
 import { VILLAGES } from '../src/sim/villages.ts';
 import { hear, musicMoments, RAINY, THIRSTY, toMeasure, usualSetting, type Setting } from '../tools/sound/stage.ts';
 
@@ -136,9 +137,9 @@ test('a sound the Score gives no side to is measured once, with no left or right
 
 test('Village, Day or Night and the Rain change the wind, and it is measured as it is in each', () => {
   const wind = (setting: Partial<Setting>): string => JSON.stringify(hear(new Score(), { ...usualSetting(), ...setting }, { on: ['wind'] }).tones.wind);
-  const all = (['ashford', 'hollowmere'] as const).flatMap((village) => [false, true].map((night) => wind({ village, night })));
+  const all = VILLAGE_IDS.flatMap((village) => [false, true].map((night) => wind({ village, night })));
   all.push(...Object.values(RAINY).map((rain) => wind({ village: 'hollowmere', rain })));
-  assert.equal(new Set(all).size, 6);
+  assert.equal(new Set(all).size, 8);
   const measured = toMeasure().find((sound) => sound.name === 'wind')!;
   assert.deepEqual(new Set([measured.centre, ...measured.elsewhere].map((heard) => JSON.stringify(heard.tones.wind))), new Set(all));
 });

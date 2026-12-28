@@ -17,6 +17,8 @@ const BEFORE = 6, AFTER = 8; // seconds heard before the most crowded moment and
 const THEFTS = [-2, -1, 0, 1]; // seconds from the most crowded moment at which Fire is stolen, whether or not it was
 const LOW = { from: 2, torch: 0.8 }; // seconds after it from which the Torch is about to go out, and the Fire left in it
 
+const STONES = [...THEFTS, 3, 4, 5, 6, 7]; // the same, at which a stone leaves the hand of a Hurler and another hits a barricade, where Hurlers come
+
 /** What must be heard there: a theft, and the Torch as it gasps, its flame included. */
 export const MUST_BE_HEARD: ReadonlyArray<{ sound: ShortSound; over?: ContinuousSound }> = [{ sound: 'steal' }, { sound: 'torchLow', over: 'torch' }];
 
@@ -33,6 +35,8 @@ function play(village: VillageId, style: string, seed: number, onStep: (j: Journ
   const j = createJourney(seed, VILLAGES[village]), bot = createBot(STYLES[style]);
   while (j.outcome === 'travelling') { step(j, bot(j)); onStep(j); }
 }
+
+const hurlersCome = (village: VillageId): boolean => VILLAGES[village].nights.some(({ hurler }) => hurler > 0);
 
 /** Finds the moment of a Night with most happening at once, among a few Journeys, and says what is heard around it, under each sky. */
 export function mostCrowded(village: VillageId): Stretch[] {
@@ -59,6 +63,7 @@ function around(village: VillageId, style: string, seed: number, at: number, rai
     if (from < -BEFORE || from > AFTER) return;
     const events: GameEvent[] = [...j.events], low = from >= LOW.from;
     if (THEFTS.some((theft) => from >= theft && from - DT < theft)) events.push({ type: 'steal', x: j.cart.x, fire: 1 });
+    if (hurlersCome(village) && STONES.some((stone) => from >= stone && from - DT < stone)) events.push({ type: 'stoneFlies', x: j.cart.x + CFG.HURL.distance }, { type: 'stoneLands', x: j.cart.x + CFG.BARRICADE.distance, on: 'wood' });
     Object.assign(shown, j, { rains }, low ? { bearer: { ...j.bearer, fallen: 0, torch: LOW.torch }, cart: { ...j.cart, x: j.cart.x + 60 } } : {}); // out of reach of a refill, which would silence it
     heard.push(score.read(shown, events, listenerOf(j)));
   });

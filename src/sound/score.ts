@@ -17,6 +17,7 @@ export const SHORT_SOUNDS = [
   'torchLow', 'torchFull', 'step', 'struck', 'refused', 'hire', 'build', 'makeCamp', 'breakCamp',
   'guardBlow', 'slingerShot', 'followerHit', 'followerDies', 'barricadeHit', 'barricadeBreaks',
   'shadeHit', 'shadeDies', 'shadeBurns', 'ambush',
+  'stoneFlies', 'stoneOnWood', 'stoneOnPerson', 'stoneOnGround',
   'creak', 'crow',
   'menuMove', 'menuPress', 'menuBack', 'menuBuy', 'menuRefused',
 ] as const;
@@ -40,13 +41,9 @@ export type EventlessSound = (typeof WITHOUT_EVENT)[number];
 /** Every sound that goes on for as long as its level is above zero. */
 export const CONTINUOUS_SOUNDS = [
   'wind', 'rain', 'cartFire', 'torch', 'refill', 'wheels',
-  'prowlerLeft', 'prowlerRight', 'thiefLeft', 'thiefRight', 'bruteLeft', 'bruteRight', 'lurkerLeft', 'lurkerRight', // never one voice per Shade: one per kind and per side of the screen
+  'prowlerLeft', 'prowlerRight', 'thiefLeft', 'thiefRight', 'bruteLeft', 'bruteRight', 'lurkerLeft', 'lurkerRight', 'hurlerLeft', 'hurlerRight', // never one voice per Shade: one per kind and per side of the screen
 ] as const;
 export type ContinuousSound = (typeof CONTINUOUS_SOUNDS)[number];
-
-/** The kinds of Shades with a sound of their own. The Hurler has none yet: see `.scratch/cairnwick/issues/07-the-sounds-of-cairnwick.md`. */
-export const VOICED_SHADES = ['prowler', 'thief', 'brute', 'lurker'] as const satisfies readonly ShadeKind[];
-export type VoicedShade = (typeof VOICED_SHADES)[number];
 
 /** How important a sound is, from 1, what decides the Journey, to 5, the ambience. While a sound plays, those of the ranks below it are turned down. */
 export const RANKS = [1, 2, 3, 4, 5] as const;
@@ -63,6 +60,7 @@ const SHORT: Record<ShortSound, { rank: Rank; lasts: number }> = {
   rise: { rank: 2, lasts: 0.95 }, struck: { rank: 2, lasts: 0.4 }, refused: { rank: 2, lasts: 0.15 },
   // the Shades
   shadeHit: { rank: 3, lasts: 0.6 }, shadeDies: { rank: 3, lasts: 1.55 }, shadeBurns: { rank: 3, lasts: 0.5 }, ambush: { rank: 3, lasts: 1.2 },
+  stoneFlies: { rank: 3, lasts: 1.35 }, stoneOnWood: { rank: 3, lasts: 0.6 }, stoneOnPerson: { rank: 3, lasts: 0.5 }, stoneOnGround: { rank: 3, lasts: 0.75 },
   // the Caravan: Followers, barricades, and what the Bearer does for it
   gather: { rank: 4, lasts: 0.35 }, stoke: { rank: 4, lasts: 2.1 }, torchFull: { rank: 4, lasts: 1.1 }, hire: { rank: 4, lasts: 0.85 },
   build: { rank: 4, lasts: 1.4 }, makeCamp: { rank: 4, lasts: 1.95 }, breakCamp: { rank: 4, lasts: 0.9 }, guardBlow: { rank: 4, lasts: 0.5 },
@@ -76,7 +74,7 @@ const SHORT: Record<ShortSound, { rank: Rank; lasts: number }> = {
 /** The rank of every continuous sound. Only the Shades turn others down for as long as they are heard: the rest is nearly always there, and nothing would ever be at its usual level. The Torch does so in its gasps, when it is low. */
 const CONTINUOUS: Record<ContinuousSound, Rank> = {
   torch: 1,
-  prowlerLeft: 3, prowlerRight: 3, thiefLeft: 3, thiefRight: 3, bruteLeft: 3, bruteRight: 3, lurkerLeft: 3, lurkerRight: 3,
+  prowlerLeft: 3, prowlerRight: 3, thiefLeft: 3, thiefRight: 3, bruteLeft: 3, bruteRight: 3, lurkerLeft: 3, lurkerRight: 3, hurlerLeft: 3, hurlerRight: 3,
   refill: 4,
   wind: 5, rain: 5, cartFire: 5, wheels: 5,
 };
@@ -94,12 +92,16 @@ const SOUND_OF: Partial<Record<EventType, ShortSound>> = {
   steal: 'steal', gain: 'gather', stoke: 'stoke', fall: 'fall', rise: 'rise',
   struck: 'struck', refused: 'refused', hire: 'hire', build: 'build',
   followerHit: 'followerHit', followerDies: 'followerDies', barricadeHit: 'barricadeHit', barricadeBreaks: 'barricadeBreaks',
-  shadeHit: 'shadeHit', shadeDies: 'shadeDies', shadeBurns: 'shadeBurns', lurkerWakes: 'ambush',
+  shadeHit: 'shadeHit', shadeDies: 'shadeDies', shadeBurns: 'shadeBurns', lurkerWakes: 'ambush', stoneFlies: 'stoneFlies',
 };
+
+/** What a stone lands on is heard, in place of the usual blow on it. */
+const STONE_ON = { wood: 'stoneOnWood', person: 'stoneOnPerson', ground: 'stoneOnGround' } as const satisfies Record<string, ShortSound>;
 
 /** The same, for the events that sound different from one time to the next. */
 function soundFor(event: GameEvent): ShortSound | undefined {
   if (event.type === 'followerAttacks') return event.kind === 'slinger' ? 'slingerShot' : 'guardBlow';
+  if (event.type === 'stoneLands') return STONE_ON[event.on];
   if (event.type === 'camp') return event.made ? 'makeCamp' : 'breakCamp';
   return SOUND_OF[event.type];
 }
@@ -111,7 +113,6 @@ const TO_MANY: readonly ShortSound[] = ['shadeHit', 'shadeDies', 'shadeBurns'];
 export const SILENT_EVENTS: readonly EventType[] = [
   'spend', // always comes with what the Fire was spent on: a hire, a barricade, a Stoke, a rise. Only that is heard
   'nightfall', 'dawn', // heard in the wind, which drops or opens up again
-  'stoneLands', // not made yet. What it hits is heard: a barricade, a Follower or the Bearer
   'arrived', 'lost', // heard in the Cart's fire, which flares or dies
 ];
 
@@ -146,7 +147,7 @@ const ONE_SHADE = 0.35; // how loud a single Shade is at the centre of the scree
 export const MOST_AT_ONCE = 8; // short sounds playing together: only the worst moments of a crowded Night have more
 /** How much of each rank, and of the Music, is left while a sound of a rank above it plays at its loudest. */
 const LEAVES: Record<Rank, Partial<Record<Part, number>>> = {
-  1: { 2: 0.45, 3: 0.3, 4: 0.25, 5: 0.25, music: 0.35 },
+  1: { 2: 0.36, 3: 0.27, 4: 0.25, 5: 0.25, music: 0.35 },
   2: { 3: 0.55, 4: 0.5, 5: 0.5, music: 0.6 },
   3: { 4: 0.65, 5: 0.6 },
   4: { 5: 0.8 },
@@ -242,6 +243,7 @@ export class Score {
       const sound = soundFor(event), x = placeOf(event, j, listener);
       if (!sound || x === undefined) return;
       if (event.type === 'shadeHit' && events[i + 1]?.type === 'shadeDies') return; // the blow that kills it is heard as its death
+      if (isBlowOf(events[i - 1], event)) return; // heard as the stone
       started.push(...this.cue(sound, x, listener));
     });
     if (j !== this.journey) this.forget();
@@ -259,6 +261,7 @@ export class Score {
       thiefLeft: shades(j, 'thief', -1, listener), thiefRight: shades(j, 'thief', 1, listener),
       bruteLeft: shades(j, 'brute', -1, listener), bruteRight: shades(j, 'brute', 1, listener),
       lurkerLeft: shades(j, 'lurker', -1, listener), lurkerRight: shades(j, 'lurker', 1, listener),
+      hurlerLeft: shades(j, 'hurler', -1, listener), hurlerRight: shades(j, 'hurler', 1, listener),
     };
     const { room, dropped } = this.makeRoom(cues, passed);
     this.shares = j.outcome === 'travelling' ? this.turnDown(tones, passed) : ALL; // an ending is heard whole
@@ -394,6 +397,9 @@ function muffled(j: Journey): number {
 const isOfScreens = (sound: ShortSound): sound is ScreenSound => (SCREEN_SOUNDS as readonly ShortSound[]).includes(sound);
 const isByChance = (sound: ShortSound): sound is ChanceSound => (BY_CHANCE as readonly ShortSound[]).includes(sound);
 
+/** Whether an event is the blow of the stone that has just landed: the rules report the two one after the other. What it breaks and whom it burns are heard too. */
+const isBlowOf = (before: GameEvent | undefined, event: GameEvent): boolean => before?.type === 'stoneLands' && before.on !== 'ground' && (event.type === 'barricadeHit' || event.type === 'followerHit');
+
 /** Where an event is heard from. What has no place is heard from the centre. None for a hit that killed a Follower: they are gone, and heard dying. */
 function placeOf(event: GameEvent, j: Journey, listener: Listener): number | undefined {
   if ('x' in event) return event.x;
@@ -458,7 +464,7 @@ function wheels(j: Journey, listener: Listener): Tone {
 }
 
 /** All the Shades of a kind on one side of the screen: louder the more there are and above all the nearer, dull when far, and fuller when they are many. One that still lies hidden is not a Shade yet, so nothing gives it away. */
-function shades(j: Journey, kind: VoicedShade, side: Side, listener: Listener): Tone {
+function shades(j: Journey, kind: ShadeKind, side: Side, listener: Listener): Tone {
   if (j.outcome !== 'travelling') return SILENT;
   let crowd = 0, sides = 0, nearest = 0, near = 0; // each Shade counts for as much as it is heard
   for (const s of j.shades) {

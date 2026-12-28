@@ -1,15 +1,16 @@
 import { clamp, randomFrom } from '../sim/math.ts';
+import type { ShadeKind } from '../sim/types.ts';
 import type { Matter } from './matter.ts';
 import { Music } from './music.ts';
 import { CHANNELS, type Channel } from './settings.ts';
-import { CONTINUOUS_SOUNDS, rankOf, RANKS, SHORT_SOUNDS, SILENT, type ContinuousSound, type Cue, type Heard, type Part, type ShortSound, type Tone, type VoicedShade } from './score.ts';
+import { CONTINUOUS_SOUNDS, rankOf, RANKS, SHORT_SOUNDS, SILENT, type ContinuousSound, type Cue, type Heard, type Part, type ShortSound, type Tone } from './score.ts';
 
 // The Instruments make what the Score describes, with the browser's Web Audio and
 // no library. The wind and the refill are made by code; the Rain, the fires, the wheels, the Shades and
 // every short sound are recordings (docs/adr/0003); the Music is in music.ts. No rule of the game lives here, only how each sound is made.
 // Every number below is tuning, to be judged by ear.
 
-const VOLUME = 0.76; // of everything together
+const VOLUME = 0.73; // of everything together
 const FADE = 0.4; // seconds a continuous sound takes to follow what the Score says of it
 const CUT = 0.05; // the same, for a short sound that is cut: fast, but without a click
 const TURN = 0.05; // the same, for a volume the player changes: it has to answer the hand
@@ -238,6 +239,42 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
     takes: [new URL('./recordings/ambush-1.wav', import.meta.url).href],
     loudness: 1.9,
   },
+  // an arrow going by, slowed down
+  stoneFlies: {
+    takes: [
+      new URL('./recordings/stone-flies-1.wav', import.meta.url).href,
+      new URL('./recordings/stone-flies-2.wav', import.meta.url).href,
+      new URL('./recordings/stone-flies-3.wav', import.meta.url).href,
+    ],
+    loudness: 1.2,
+  },
+  // a thump on something large and hollow, of wood
+  stoneOnWood: {
+    takes: [
+      new URL('./recordings/stone-on-wood-1.wav', import.meta.url).href,
+      new URL('./recordings/stone-on-wood-2.wav', import.meta.url).href,
+      new URL('./recordings/stone-on-wood-3.wav', import.meta.url).href,
+    ],
+    loudness: 1.1,
+  },
+  // a single dry thump
+  stoneOnPerson: {
+    takes: [
+      new URL('./recordings/stone-on-person-1.wav', import.meta.url).href,
+      new URL('./recordings/stone-on-person-2.wav', import.meta.url).href,
+      new URL('./recordings/stone-on-person-3.wav', import.meta.url).href,
+    ],
+    loudness: 1.0,
+  },
+  // a shovel poked into the ground, slowed down
+  stoneOnGround: {
+    takes: [
+      new URL('./recordings/stone-on-ground-1.wav', import.meta.url).href,
+      new URL('./recordings/stone-on-ground-2.wav', import.meta.url).href,
+      new URL('./recordings/stone-on-ground-3.wav', import.meta.url).href,
+    ],
+    loudness: 1.0,
+  },
   // the wood of a large tree straining
   creak: {
     takes: [
@@ -297,7 +334,7 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
 };
 
 /** The recordings played over and over: their end is blended into their start. */
-const LOOPS: Record<'rain' | 'cartFire' | 'torch' | 'wheels' | VoicedShade, string> = {
+const LOOPS: Record<'rain' | 'cartFire' | 'torch' | 'wheels' | ShadeKind, string> = {
   rain: new URL('./recordings/rain-loop.wav', import.meta.url).href, // rain on a hard surface, each drop apart from the others
   cartFire: new URL('./recordings/cart-fire-loop.wav', import.meta.url).href, // a fire burning, close up
   torch: new URL('./recordings/torch-loop.wav', import.meta.url).href, // a steady flame that crackles
@@ -306,6 +343,7 @@ const LOOPS: Record<'rain' | 'cartFire' | 'torch' | 'wheels' | VoicedShade, stri
   thief: new URL('./recordings/thief-loop.wav', import.meta.url).href, // quick movement in dry leaves
   brute: new URL('./recordings/brute-loop.wav', import.meta.url).href, // a great weight dragged on the ground, much slowed down
   lurker: new URL('./recordings/lurker-loop.wav', import.meta.url).href, // an eerie wind
+  hurler: new URL('./recordings/hurler-loop.wav', import.meta.url).href, // a giant tree groaning
 };
 
 /** Each continuous sound, built once and left running; what comes out of it is turned up and down, and placed, by what the Score says. */
@@ -402,11 +440,13 @@ const CONTINUOUS: Record<ContinuousSound, (kit: Kit) => Voice> = {
   bruteRight: (kit) => shades(kit, 'brute', 0.5),
   lurkerLeft: (kit) => shades(kit, 'lurker', 0),
   lurkerRight: (kit) => shades(kit, 'lurker', 0.5),
+  hurlerLeft: (kit) => shades(kit, 'hurler', 0),
+  hurlerRight: (kit) => shades(kit, 'hurler', 0.5),
 };
 
 /** The Shades of one kind on one side. The first moves alone; as there are more, a second and a third join in, each at a pace of its own, so that many sound like many.
  * `from` is where in its recording it starts, as a share of it: the two sides must not move together. */
-function shades({ ctx, replay }: Kit, kind: VoicedShade, from: number): Voice {
+function shades({ ctx, replay }: Kit, kind: ShadeKind, from: number): Voice {
   const all = ctx.createGain(), far = ctx.createBiquadFilter();
   all.gain.value = 1.4;
   far.type = 'lowpass';
