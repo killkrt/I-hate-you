@@ -141,7 +141,9 @@ testEachVillage('Journeys start under different skies, and Days follow each othe
 });
 
 test('each Village has a light of its own, by Day and at Night', () => {
-  const [a, h] = [VILLAGES.ashford, VILLAGES.hollowmere].map((v) => emptyJourney(v));
-  assert.notDeepEqual(at(a, 1, 'night', 50), at(h, 1, 'night', 50));
-  for (const one of DAYS) for (const other of DAYS) assert.notDeepEqual(at(a, one, 'day', 40), at(h, other, 'day', 40));
+  const all = Object.values(VILLAGES).map((v) => emptyJourney(v));
+  for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) {
+    assert.notDeepEqual(at(a, 1, 'night', 50), at(b, 1, 'night', 50));
+    for (const one of DAYS) for (const other of DAYS) assert.notDeepEqual(at(a, one, 'day', 40), at(b, other, 'day', 40), `${a.village.name} and ${b.village.name}`);
+  }
 });

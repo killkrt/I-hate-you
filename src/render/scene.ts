@@ -10,7 +10,7 @@ import { heightAt, isSheltered, slopeAt } from '../sim/road.ts';
 import type { Follower, FollowerKind, GameEvent, Journey, Shade, ShadeKind, Side, Stone } from '../sim/types.ts';
 import type { Listener } from '../sound/score.ts';
 import { frames, glowOf, sprite, type Pictures, type Point, type Sprite } from './art.ts';
-import { Backdrop, groundY } from './backdrop.ts';
+import { Backdrop, groundY, lieOn } from './backdrop.ts';
 import { Batch, type DrawOptions } from './batch.ts';
 import { drawGlyph, dropGlyph, paintGlyphs } from './glyphs.ts';
 import { FireList, Gpu, type View } from './gpu.ts';
@@ -491,7 +491,7 @@ export class Scene {
   }
 
   private drawThings(j: Journey, dt: number): void {
-    const wood = sprite('wood'), lantern = sprite('lantern'), bush = sprite('bush0');
+    const wood = sprite('wood'), lantern = sprite('lantern'), { bare } = placeOf(j.village), hiding = sprite(bare ? 'rock1' : 'bush0'); // a Lurker hides behind what is common there
     for (const t of j.things) {
       if (!this.inView(t.x)) continue;
       if (t.kind === 'wood') { this.shadow(t.x, 24); this.place(wood, t.x, { block: 0.4 }); }
@@ -507,7 +507,7 @@ export class Scene {
         const blink = Math.sin(this.time * 0.9 + t.x) > -0.75;
         this.shadow(t.x, 26);
         if (blink) for (const dx of [-0.9, 0.9]) drawGlyph(this.overlay, 'dot', this.sx(t.x + dx), this.sy(groundY(this.road, t.x) - 7), 1.7, 1.5, 0.9, 0.93, 1, 0.9, 0);
-        this.place(bush, t.x, { block: 0.3, shade: 0.6 }, -NEAR);
+        this.place(hiding, t.x, bare ? { block: 0.3, shade: 0.85, bare: true, slope: lieOn(this.road, t.x, hiding.w).slope } : { block: 0.3, shade: 0.6 }, -NEAR);
         if (chance(1.4, dt)) this.smoke(t.x + (Math.random() - 0.5) * 14, groundY(this.road, t.x) - 5);
       }
     }

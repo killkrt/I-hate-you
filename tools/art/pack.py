@@ -16,7 +16,7 @@ import numpy as np
 from kit import save
 
 WIDTH, GAP = 4096, 8  # the gap keeps neighbours from mixing when pictures are drawn small
-REPEATED = ('ground', 'hillFar', 'hillMid', 'hillNear')  # strips whose ends meet
+REPEATED = ('ground', 'hillFar', 'hillMid', 'hillNear', 'peaks', 'crags')  # strips whose ends meet
 
 
 def tiled_noise(size, cells, seed):
@@ -68,23 +68,28 @@ def air(path, size=1024):
     save(path, np.stack([stretch(clouds), stretch(mist), stretch(detail)], 2).astype(np.float32), 90)
 
 
-class Skyline:
-    """Places rectangles as high up as they fit."""
+class Sheet:
+    """Places rectangles as high up as they fit, in the holes between earlier ones too."""
 
     def __init__(self, width):
-        self.tops = np.zeros(width, int)
+        self.free = np.array([[0, 0, width, 1 << 20]])  # the largest empty rectangles, which overlap: left, top, right, bottom
+        self.height = 0
 
     def place(self, w, h):
-        best = None
-        n = len(self.tops) - w
-        # the highest top under a window starting at each column where the outline changes
-        starts = np.r_[0, np.flatnonzero(np.diff(self.tops)) + 1]
-        for x in {int(s) for s in starts if s <= n} | {int(s) - w for s in starts if s >= w}:
-            y = int(self.tops[x:x + w].max())
-            if best is None or (y, x) < best:
-                best = (y, x)
-        y, x = best
-        self.tops[x:x + w] = y + h
+        left, top, right, bottom = self.free.T
+        fits = self.free[(right - left >= w) & (bottom - top >= h)]
+        x, y = (int(v) for v in fits[np.lexsort((fits[:, 0], fits[:, 1]))[0]][:2])
+        x1, y1 = x + w, y + h
+        self.height = max(self.height, y1)
+        hit = (left < x1) & (right > x) & (top < y1) & (bottom > y)
+        l, t, r, b = self.free[hit].T
+        full = lambda v: np.full(len(l), v)
+        parts = np.concatenate([np.stack(p, 1) for p in ((l, t, full(x), b), (full(x1), t, r, b), (l, t, r, full(y)), (l, full(y1), r, b))])
+        parts = parts[(parts[:, 2] > parts[:, 0]) & (parts[:, 3] > parts[:, 1])]
+        every = np.unique(np.concatenate([self.free[~hit], parts]), axis=0)
+        l, t, r, b = every.T
+        inside = (l[:, None] >= l) & (t[:, None] >= t) & (r[:, None] <= r) & (b[:, None] <= b)
+        self.free = every[inside.sum(1) == 1]  # only itself holds it
         return x, y
 
 
@@ -111,12 +116,11 @@ d = np.hypot(*np.mgrid[-1:1:64j, -1:1:64j]).clip(0, 1)
 items.append(('shadow', np.zeros((64, 64, 3), np.uint8), (255 * (1 - d) ** 1.4).astype(np.uint8)[..., None], np.dstack([np.full((64, 64), 128, np.uint8), np.full((64, 64), 20, np.uint8), np.full((64, 64), 60, np.uint8)]), (-0.5, -0.5, 1, 1), {}))
 
 items.sort(key=lambda i: (-i[1].shape[0], i[0]))
-items.sort(key=lambda i: i[1].shape[1] < 2000)  # the long strips first
-sky, places = Skyline(WIDTH), {}
+sheet, places = Sheet(WIDTH), {}
 for name, colour, *_ in items:
     h, w = colour.shape[:2]
-    places[name] = sky.place(w + GAP, h + GAP)
-height = int(np.ceil(sky.tops.max() / 4) * 4)
+    places[name] = sheet.place(w + GAP, h + GAP)
+height = int(np.ceil(sheet.height / 4) * 4)
 atlas, relief = np.zeros((height, WIDTH, 4), np.float32), np.full((height, WIDTH, 3), 0.5, np.float32)
 sprites = {}
 for name, colour, alpha, facing, rect, points in items:

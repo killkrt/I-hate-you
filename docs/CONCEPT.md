@@ -105,7 +105,7 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 - Six Villages in a fixed order, then one longer and harder final Journey.
 - The first three Villages are **Ashford**, **Hollowmere** and **Cairnwick**. A Village opens when the one before it is relit.
 - Hollowmere takes as long as Ashford but its Road is harsher: long climbs, deep Hollows and little High ground.
-- Cairnwick (agreed on 2026-12-28; its Road and its Nights are built, with a provisional difficulty and the look and sounds of Ashford) lies beyond a long mountain pass, much higher than any Road before it. On a slope the two sides differ: Shades rush down from above and climb slowly from below. Two terraces break the climb, a ledge breaks the descent, and the top of the pass is the only High ground. A Shelter stands on each terrace and on the ledge. It takes as long as the others.
+- Cairnwick (agreed on 2026-12-28; its Road and its Nights are built, with a provisional difficulty and the sounds of Ashford) lies beyond a long mountain pass, much higher than any Road before it. On a slope the two sides differ: Shades rush down from above and climb slowly from below. Two terraces break the climb, a ledge breaks the descent, and the top of the pass is the only High ground. A Shelter stands on each terrace and on the ledge. It takes as long as the others.
 - After Cairnwick the Campaign screen says that the Road beyond is still dark, and names no other Village until one can be reached.
 - Delivered Fire buys **Improvements** in four areas: the Cart, the Bearer, new kinds of Wanderers on the Road, and the Companion. The first four:
 
@@ -147,7 +147,7 @@ At the Cart, a press let go halfway between tap and hold does nothing, and walki
   - **The land:** wooded hills in layers of mist, a ruined castle, dead trees, heavy clouds; the moon shows only from dusk to dawn.
   - **Colour of the dark:** muted, almost grey, against the orange of the Fire. Day is clearly daylight, with no moon, and its sky changes from one Day to the next: half are sunny, the others half cloudy or overcast (changed on 2026-12-26: it used to be as dark as the reference). This is only a look; Weather that changes the rules is still to come. Night is dark, as in the reference, and slightly blue.
   - **Hollowmere** has the same land in another air: pale green mist that never quite clears, mostly dead trees, a larger moon, and a broken viaduct across a valley instead of the castle. Everything above about light and dark holds there too, but none of its Days is fully clear and its Night is slightly green instead of blue.
-  - **Cairnwick** (agreed on 2026-12-28, not built yet) is bare stone in cold, clear, bluish air, with hardly a tree and many stars. A great beacon, long gone out, stands on the pass among cairns.
+  - **Cairnwick** (agreed and built on 2026-12-28) is bare stone in cold, clear, bluish air, with hardly a tree and many stars. A great beacon, long gone out, stands on the pass among cairns.
   - **Scale:** the screen is 200 units tall; a person is about 24.
   - **Lettering:** Cinzel, capitals as if cut in stone, for titles and buttons; EB Garamond for texts and numbers (2026-12-26: they replaced a terminal font).
 - Sound is ambience first: wind, steps, and a fire whose crackle tells how much Load is left. Dark, modern electronic music follows what is happening rather than playing as a fixed soundtrack. Decided on 2026-12-27:

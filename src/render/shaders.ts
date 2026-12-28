@@ -61,7 +61,11 @@ void main(){
   float foot = smoothstep(.25, 1., local.y);
   float drift = texture(uAir, vec2((pos.x + uCam.x * B.w) * .0021 + uTime * .0016, pos.y * .006)).g;
   float haze = clamp(A.x + A.y * foot * (.35 + 1.1 * drift), 0., 1.);
-  colour = vec4(c.rgb * A.z, c.a);
+  if (A.z < 0.) {                                    // on bare land: the colours of stone in place of those of earth and grass
+    float grey = dot(c.rgb, vec3(.34, .5, .16));
+    c.rgb = mix(c.rgb, grey * vec3(1.12, 1.22, 1.32), .85);
+  }
+  colour = vec4(c.rgb * abs(A.z), c.a);
   relief = vec4(n * .5 + .5, r.z, 1.) * c.a;
   float lane = (local.y - .105) / .045;                // the ground is wettest where the Cart rolls
   air = vec4(haze, glow, A.w * (exp(-lane * lane) + .10 * smoothstep(.8, .15, local.y)), 1.) * c.a;

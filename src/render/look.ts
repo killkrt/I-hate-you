@@ -10,7 +10,7 @@ export interface Look {
   sunlight: number[]; // what the sun throws on the land
   disc: number[]; // how much of the sun itself is seen
   day: number[]; // 1 while the sun rules the sky, 0 while the moon does
-  clear: number[]; // 0 a closed sky, 1 almost no clouds
+  clear: number[]; // 0 a closed sky, 1 almost no clouds, above 1 fewer still
   mist: number[]; // how much the air hides what is far away
   moon: number[]; stars: number[];
 }
