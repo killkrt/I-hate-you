@@ -124,6 +124,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: none; }
 #screen .improvements .owned { cursor: default; border-color: var(--fire); }
 #screen .improvements .owned em { background: none; color: var(--fire); }
 #screen .improvements .owned em::before { content: '\2713\00a0'; }
+#screen .version { margin-bottom: 0; font-size: 15px; }
 #screen .warning { color: var(--danger); }
 #screen dl { display: grid; grid-template-columns: repeat(2, auto auto); gap: 4px 14px; justify-content: center; margin: 0 0 14px; }
 #screen dt { text-align: left; color: var(--dim); }

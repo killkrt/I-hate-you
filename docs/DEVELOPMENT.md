@@ -25,6 +25,8 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md). The design is in [C
 
 Every push to `main` runs the tests, builds the game and publishes it at <https://killkrt.github.io/I-hate-you/> (`.github/workflows/pages.yml`). It can also be started by hand from the *Actions* tab on GitHub.
 
+The pause screen says which version is being played: the number in `package.json`, raised by hand, and the commit it was built from. With `npm run dev` it says *development* instead of the commit.
+
 This needs two settings on GitHub: *General → Default branch* set to `main`, and *Pages → Source* set to *GitHub Actions*.
 
 ## How the code is split
