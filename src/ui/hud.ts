@@ -163,6 +163,22 @@ function actionLabel(j: Journey, t: ActionTarget): { short: string; long: string
 
 function setText(el: HTMLElement, text: string): void { if (el.textContent !== text) el.textContent = text; }
 
+/** The button for the full screen, on every screen and during a Journey. It stays hidden where the browser does not allow it, as on an iPhone. */
+export function offerFullScreen(): void {
+  const button = $<HTMLButtonElement>('#full');
+  if (!document.fullscreenEnabled) return;
+  const show = (): void => button.setAttribute('aria-pressed', String(!!document.fullscreenElement));
+  button.onmousedown = (e) => e.preventDefault(); // the chosen button of a screen stays chosen
+  button.onclick = () => {
+    button.blur(); // or Space, which acts, would press it again
+    const turned = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    turned.catch(() => {}); // refused: everything stays as it was
+  };
+  document.addEventListener('fullscreenchange', show); // the player can leave it without this button too
+  show();
+  button.hidden = false;
+}
+
 // ---------------------------------------------------------------- screens
 
 /** What a button does. It is heard as a press, unless it says otherwise. */
