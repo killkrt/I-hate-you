@@ -15,7 +15,7 @@ import { Batch, type DrawOptions } from './batch.ts';
 import { drawGlyph, dropGlyph, paintGlyphs } from './glyphs.ts';
 import { FireList, Gpu, type View } from './gpu.ts';
 import { boltOf, dropsOf, farOf, lookOf, sunAt, wetOf, windOf, type Look } from './look.ts';
-import { placeOf } from './places.ts';
+import { placeOf, type ShelterPlan } from './places.ts';
 
 interface Particle { kind: 'spark' | 'smoke' | 'steam'; x: number; y: number; vx: number; vy: number; wobble: number; seed: number; life: number; max: number; size?: number }
 interface Floating { text: string; x: number; y: number; life: number; colour: [number, number, number] }
@@ -42,13 +42,11 @@ const DROPS = 340, SPLASHES = 80; // of a whole Rain, on a view as wide as this:
 const DROPS_WIDE = 400;
 const DROP_LEAN = 0.16, BLOWN = 0.5; // how far a drop drifts for every unit it falls, and how much farther in the strongest gust
 
-const ROOF = 96; // how high the top of a Shelter stands above the ground at its pier: `deck` of ARCH, in tools/art/land.py
-const PIER = 28; // how far that pier, and the fallen one on the other side, stand from the middle
-const OPENS = 11, OPEN = 0.72; // that pier can be seen through, this much, for whoever is this near to being behind it
+const OPENS = 11, OPEN = 0.72; // the near pier of a Shelter can be seen through, this much, for whoever is this near to being behind it
 const AURA = 17; // how far from the flame of a sheltered Torch the drops go out
 
-/** An arch in pieces, so that whoever is under it is drawn between its far side and its near one. */
-const ARCH = { far: sprite('archFar'), near: sprite('archNear'), stump: sprite('archStump') };
+/** A Shelter in sight: its middle, the side on which its near pier stands, and the height of the ground its top is measured from. */
+interface Roof { x: number; side: Side; floor: number }
 
 const SHADES: Record<ShadeKind, { frames: Sprite[]; stride: number; tall: number; wide: number }> = {
   prowler: { frames: frames('prowler'), stride: 13, tall: 19, wide: 13 },
@@ -113,6 +111,7 @@ export class Scene {
   private readonly view: View = { w: 1, h: VIEW_HEIGHT, horizon: 0, camX: 0, camY: 0 };
   private backdrop: Backdrop;
   private road: Journey['road'];
+  private shelter?: ShelterPlan; // how the Shelters of this Road look
   private groundAt: number; // share of the screen above the ground
   private camX = 0;
   private camY = 0;
@@ -147,6 +146,7 @@ export class Scene {
   constructor(canvas: HTMLCanvasElement, pictures: Pictures, j: Journey, touch: boolean) {
     this.canvas = canvas;
     this.road = j.road;
+    this.shelter = placeOf(j.village).shelter;
     this.groundAt = touch ? 0.7 : 0.76;
     this.backdrop = new Backdrop(j.village);
     this.gpu = new Gpu(canvas, pictures, paintGlyphs());
@@ -157,6 +157,7 @@ export class Scene {
   reset(j: Journey): void {
     if (this.road !== j.road) this.backdrop = new Backdrop(j.village);
     this.road = j.road;
+    this.shelter = placeOf(j.village).shelter;
     this.camX = j.bearer.x;
     this.camY = heightAt(j.road, j.bearer.x);
     this.lastCartX = j.cart.x;
@@ -406,8 +407,9 @@ export class Scene {
     const rained = rainsOn(j, b.x) && b.fallen <= 0 && j.outcome === 'travelling', safe = inLight(j, b.x) || Math.abs(b.x - j.cart.x) < CFG.TORCH_REFILL_RANGE;
     this.spared = clamp(this.spared + (rained && safe ? dt : -dt) / 0.35, 0, 1);
     this.soaked = clamp(this.soaked + (rained && !safe ? dt : -dt) / 0.35, 0, 1);
-    for (const { x, side } of this.shelters()) {
-      const pier = x + side * PIER, behind = [b, ...j.shades, ...j.followers, ...j.things.filter((t) => t.kind === 'wanderer')].some((who) => Math.abs(who.x - pier) < OPENS);
+    const pierAt = this.shelter?.near?.at;
+    if (pierAt !== undefined) for (const { x, side } of this.shelters()) {
+      const pier = x + side * pierAt, behind = [b, ...j.shades, ...j.followers, ...j.things.filter((t) => t.kind === 'wanderer')].some((who) => Math.abs(who.x - pier) < OPENS);
       this.opened.set(x, clamp((this.opened.get(x) ?? 0) + (behind ? dt : -dt) / 0.25, 0, 1));
     }
     if (drinks && missing > 0.8) this.hungry = true;
@@ -475,18 +477,25 @@ export class Scene {
     }
   }
 
-  /** The Shelters in sight: the middle of each, and the side on which its near pier still stands, which changes from one to the next. */
-  private shelters(): { x: number; side: Side }[] {
-    return this.road.shelters.map((x, i) => ({ x, side: (i % 2 ? -1 : 1) as Side })).filter(({ x }) => this.inView(x));
+  /** The Shelters in sight. The side changes from one to the next; the whole of one stands as high as its near pier, if it has any. */
+  private shelters(): Roof[] {
+    const pier = this.shelter?.near?.at ?? 0;
+    return this.road.shelters.map((x, i): Roof => {
+      const side = i % 2 ? -1 : 1;
+      return { x, side, floor: groundY(this.road, x + side * pier) };
+    }).filter(({ x }) => this.inView(x));
   }
 
-  /** The far side goes behind the ground, which hides its feet; the near one in front of whoever passes under the arch. */
+  /** The far side goes behind the ground, which hides its feet; the near one, if there is one, in front of whoever passes under it. */
   private drawShelters(part: 'far' | 'near'): void {
-    for (const { x, side } of this.shelters()) {
-      const flip = side < 0, level = groundY(this.road, x) - groundY(this.road, x + side * PIER); // the whole arch stands as high as its pier
-      if (part === 'far') { this.place(ARCH.far, x, { flip, haze: 0.05, mist: 0.1, block: 0.1, seed: 1 }, level); continue; }
-      this.place(ARCH.stump, x - side * PIER, { flip });
-      this.place(ARCH.near, x, { flip, shade: 0.8, open: OPEN * ease(this.opened.get(x) ?? 0) }, level);
+    if (!this.shelter) return;
+    const { far, near } = this.shelter;
+    for (const { x, side, floor } of this.shelters()) {
+      const flip = side < 0, level = groundY(this.road, x) - floor;
+      if (part === 'far') { this.place(sprite(far), x, { flip, haze: 0.05, mist: 0.1, block: 0.1, seed: 1 }, level); continue; }
+      if (!near) continue;
+      this.place(sprite(near.stump), x - side * near.at, { flip });
+      this.place(sprite(near.pier), x, { flip, shade: 0.8, open: OPEN * ease(this.opened.get(x) ?? 0) }, level);
     }
   }
 
@@ -790,14 +799,14 @@ export class Scene {
       const [r, g, b] = this.fires.reaching(x, y), glow = (v: number): number => 1 - Math.exp(-v * 0.9); // never brighter than a flame
       return [sky + (1 - sky) * glow(r), sky * 1.05 + (1 - sky) * glow(g), sky * 1.12 + (1 - sky) * glow(b)];
     };
-    const roofs = this.shelters().map(({ x, side }) => ({ x: this.sx(x), y: this.sy(groundY(this.road, x + side * PIER)) - ROOF }));
+    const roofs = this.shelters().map(({ x, floor }) => ({ x: this.sx(x), y: this.sy(floor) - (this.shelter?.roof ?? 0) }));
     const under = (x: number, y: number): { x: number; y: number } | undefined => roofs.find((roof) => Math.abs(x - roof.x) < CFG.RAIN.SHELTER && y > roof.y);
     for (let i = 0; i < Math.round((share * DROPS * wide) / w); i++) {
       const own = scatter(i, 1), near = 0.4 + 0.6 * scatter(i, 2), long = 16 * near; // a near one is longer, wider, faster and brighter
       const fallen = this.time * (1.5 + 1.5 * near) + own * 7, turn = Math.floor(fallen), y = (fallen - turn) * (h + long) - long;
       const x = ((scatter(i, turn + 3) * wide - this.camX * near) % wide + wide) % wide - y * lean;
       const roof = under(x - long * lean, y + long) ?? under(x, y);
-      if (roof) { // it ends on the arch
+      if (roof) { // it ends on the roof
         if (y < roof.y) drawGlyph(overlay, 'dot', x - long * lean, roof.y + 1, 4, 1.6, ...lit(x, roof.y), 0.5 * near, 0.4);
         continue;
       }

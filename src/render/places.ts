@@ -14,6 +14,13 @@ export interface HillPlan {
 /** The one thing on the horizon that is seen nowhere else. It stands between the first hills and the second. */
 export interface LandmarkPlan { picture: string; x: number; parallax: number; sink: number; scale: number; haze: number; mist: number }
 
+/** What stands over the Road where the Rain does not reach. Every other one along a Road is mirrored. */
+export interface ShelterPlan {
+  far: string; // drawn before the ground, which hides its feet
+  roof: number; // how high its top stands above the ground: there the drops end
+  near?: { pier: string; stump: string; at: number }; // what stands in front of the Road, and how far from the middle
+}
+
 export interface Place {
   days: Look[]; // they follow each other in this order; where a Journey starts in it depends on the seed it started from
   dusk: Look;
@@ -22,6 +29,7 @@ export interface Place {
   moon: { x: number; way: number; y: number; radius: number }; // x and way are shares of the view's width: where it starts and how far it goes in a Journey
   hills: HillPlan[]; // from far to near
   landmark: LandmarkPlan;
+  shelter?: ShelterPlan; // missing where it never rains
   pineShare: number; // how many trees of the wood behind the Road are pines, 0..1; the others are dead
   bare?: { trees: number }; // a land of stone: how many of the trees still stand there, 0..1. The grass has no colour, and cairns mark the Road
 }
@@ -93,6 +101,7 @@ const hollowmere: Place = {
     { picture: 'hillNear', flip: true, parallax: 0.3, scale: 1.3, squash: 0.85, foot: 6, shift: -120, haze: 0.32, mist: 1 },
   ],
   landmark: { picture: 'viaduct', x: 90, parallax: 0.075, sink: -42, scale: 0.86, haze: 0.5, mist: 0.9 },
+  shelter: { far: 'archFar', roof: 96, near: { pier: 'archNear', stump: 'archStump', at: 28 } }, // roof: `deck` of ARCH, in tools/art/land.py
   pineShare: 0.3,
 };
 
@@ -131,6 +140,7 @@ const cairnwick: Place = {
     { picture: 'crags', parallax: 0.42, scale: 1.2, squash: 0.85, foot: 50, shift: 40, haze: 0.14, mist: 0.6 }, // below the Road: seen only from its slopes
   ],
   landmark: { picture: 'oldBeacon', x: 160, parallax: 0.1, sink: -44, scale: 0.9, haze: 0.3, mist: 0.6 },
+  shelter: { far: 'overhang', roof: 88 }, // roof: `top` of OVERHANG, in tools/art/land.py
   pineShare: 0.4,
   bare: { trees: 0.07 },
 };
