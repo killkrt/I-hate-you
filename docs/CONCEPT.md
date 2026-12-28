@@ -273,5 +273,5 @@ The six pairs arrive 79% of the time on average, over every kind of Companion.
 4. **Mini-campaign** — built: Ashford, Hollowmere and the first four Improvements. Cairnwick is shown but closed. No Sites, Weather or sound. Played by a person on a PC and on a real phone on 2026-12-27.
 5. **Sound** — built: ambience and effects as described under *Look and sound*, with a sound test page to judge them by ear. No music. Every sound that was in doubt was chosen by the author, by ear, on 2026-12-27. Branch `milestone-sound`.
 6. **Music** — specified in `.scratch/music/spec.md`, chosen by ear on a prototype. Branch `milestone-music`, after step 5.
-7. **Rain** — in progress, specified in `.scratch/rain/spec.md`: Rain and Shelters as described under *The Road*. The Rain is built, with its look and its sound; the Shelters have their rules and their arch; Hollowmere is settled again under it. The trial by a person is missing. Branch `milestone-rain`.
+7. **Rain** — done, specified in `.scratch/rain/spec.md`: Rain and Shelters as described under *The Road*. The Rain is built, with its look and its sound; the Shelters have their rules and their arch; Hollowmere is settled again under it. Closed by the author on 2026-12-28. Branch `milestone-rain`.
 8. Everything after that is to be planned.
