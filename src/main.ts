@@ -269,7 +269,7 @@ showControls();
 requestAnimationFrame(frame);
 
 if (import.meta.env.DEV) {
-  // Development only: #village=hollowmere&seed=1&bot=skilled&skip=120&speed=4&rain=130&improvements=torch,companion&companion=slinger
+  // Development only: #village=hollowmere&seed=1&bot=skilled&skip=120&speed=4&rain=130&hurler=20&improvements=torch,companion&companion=slinger
   const options = new URLSearchParams(location.hash.slice(1));
   const chosen = VILLAGE_IDS.find((id) => id === options.get('village'));
   if (chosen) village = chosen;
@@ -279,6 +279,9 @@ if (import.meta.env.DEV) {
   trialCompanion = FOLLOWER_KINDS.find((kind) => kind === options.get('companion'));
   speed = Number(options.get('speed') ?? 1);
   if (options.has('rain')) trialRain = Number(options.get('rain')) || 0;
+  if (options.has('hurler')) { // a lone Shade of every Village, on every Night. Other rules, so what is saved now is dropped when the page is opened again
+    for (const id of VILLAGE_IDS) for (let night = 1; night <= 20; night++) VILLAGES[id].loneShades.push({ kind: 'hurler', night, at: Number(options.get('hurler')) || 0 });
+  }
   if (options.has('seed') || options.has('bot')) begin(Number(options.get('seed') ?? 1));
   else if (chosen) begin();
   for (let t = Number(options.get('skip') ?? 0); t > 0 && isPlaying(); t -= DT) advance(player ? player(journey) : NO_INPUT);

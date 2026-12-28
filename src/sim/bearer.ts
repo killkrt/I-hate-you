@@ -106,14 +106,14 @@ function burst(j: Journey): void {
   }
 }
 
-/** The Shade a Throw would hit: a Thief running with loot first, then the nearest one ahead. */
+/** The Shade a Throw would hit: a Thief running with loot first, then a Hurler, then the nearest one ahead. */
 export function throwTarget(j: Journey): Shade | null {
   const b = j.bearer;
   let best: Shade | null = null, bestScore = Infinity;
   for (const s of j.shades) {
     const ahead = (s.x - b.x) * b.face;
     if (s.hp <= 0 || ahead < 0 || ahead > CFG.THROW.range) continue;
-    const score = ahead - (s.loot > 0 ? 1000 : 0);
+    const score = ahead - (s.loot > 0 ? 2000 : s.kind === 'hurler' ? 1000 : 0);
     if (score < bestScore) { best = s; bestScore = score; }
   }
   return best;

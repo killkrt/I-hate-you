@@ -1,13 +1,13 @@
 import { throwTarget } from '../sim/bearer.ts';
 import { cartSpeed, isTravelling, lightRadius, type Forecast } from '../sim/cart.ts';
 import { CFG } from '../sim/config.ts';
-import { clamp } from '../sim/math.ts';
+import { clamp, lerp } from '../sim/math.ts';
 import { canSpend, LOW_TORCH } from '../sim/fire.ts';
 import { barricadeHp, torchSize } from '../sim/improvements.ts';
 import { inLamplight, inLight } from '../sim/light.ts';
 import { rainsOn } from '../sim/rain.ts';
 import { heightAt, isSheltered, slopeAt } from '../sim/road.ts';
-import type { Follower, FollowerKind, GameEvent, Journey, ShadeKind, Side } from '../sim/types.ts';
+import type { Follower, FollowerKind, GameEvent, Journey, Shade, ShadeKind, Side } from '../sim/types.ts';
 import type { Listener } from '../sound/score.ts';
 import { frames, glowOf, sprite, type Pictures, type Point, type Sprite } from './art.ts';
 import { Backdrop, groundY } from './backdrop.ts';
@@ -20,7 +20,7 @@ import { placeOf } from './places.ts';
 interface Particle { kind: 'spark' | 'smoke' | 'steam'; x: number; y: number; vx: number; vy: number; wobble: number; seed: number; life: number; max: number; size?: number }
 interface Floating { text: string; x: number; y: number; life: number; colour: [number, number, number] }
 interface Flash { x: number; y: number; radius: number; life: number; max: number; power: number }
-interface Remains { sprite: Sprite; x: number; flip: boolean; life: number; seed: number }
+interface Remains { sprite: Sprite; scale?: number; stretch?: number; x: number; flip: boolean; life: number; seed: number }
 interface Pebble { from: number; to: number; life: number }
 /** What a photograph shows: the place on the Road in the middle of it, and how much of the Road, in world units. */
 export interface Frame { x: number; wide: number }
@@ -44,12 +44,15 @@ const AURA = 17; // how far from the flame of a sheltered Torch the drops go out
 /** An arch in pieces, so that whoever is under it is drawn between its far side and its near one. */
 const ARCH = { far: sprite('archFar'), near: sprite('archNear'), stump: sprite('archStump') };
 
-const SHADES: Record<ShadeKind, { frames: Sprite[]; stride: number; tall: number; wide: number }> = {
+const SHADES: Record<ShadeKind, { frames: Sprite[]; stride: number; tall: number; wide: number; scale?: number; stretch?: number }> = { // stretch: height only
   prowler: { frames: frames('prowler'), stride: 13, tall: 19, wide: 13 },
   lurker: { frames: frames('prowler'), stride: 13, tall: 19, wide: 13 },
   thief: { frames: frames('thief'), stride: 15, tall: 13, wide: 14 },
   brute: { frames: frames('brute'), stride: 13, tall: 34, wide: 20 },
+  hurler: { frames: frames('prowler'), stride: 16, tall: 38, wide: 16, scale: 1.2, stretch: 1.65 }, // a stand-in, until it has pictures of its own
 };
+/** The arm of a Hurler, in radians from hanging down, forwards: at rest, all the way back, and at the end of a throw, over the head and back to rest. */
+const ARM = { rest: 0.5, back: -2.5, thrown: 0.5 - 2 * Math.PI, throwTime: 0.4, shoulder: 27, upper: 13, fore: 15 };
 const PEOPLE = {
   bearer: { still: sprite('bearer0'), walk: frames('bearerWalk'), stride: 23 },
   guard: { still: sprite('guard0'), walk: frames('guardWalk'), stride: 15.2 },
@@ -237,11 +240,12 @@ export class Scene {
         case 'rise': this.flashes.push({ x: e.x, y: y(e.x) - 16, radius: 90, life: 0.6, max: 0.6, power: 2 }); this.sparks(e.x, y(e.x) - 10, 14, 1); break;
         case 'shadeHit': this.hitTimes.set(e.id, 0.14); break;
         case 'shadeDies': case 'shadeBurns': {
-          this.remains.push({ sprite: this.shadeFrame(e.kind, e.x), x: e.x, flip: e.x > j.cart.x, life: 0, seed: (e.x * 0.37) % 1 });
+          this.remains.push({ sprite: this.shadeFrame(e.kind, e.x), scale: SHADES[e.kind].scale, stretch: SHADES[e.kind].stretch, x: e.x, flip: e.x > j.cart.x, life: 0, seed: (e.x * 0.37) % 1 });
           this.sparks(e.x, y(e.x) - 8, e.type === 'shadeBurns' ? 8 : 5, 0.7);
           break;
         }
         case 'lurkerWakes': for (let i = 0; i < 10; i++) this.smoke(e.x + (Math.random() - 0.5) * 16, y(e.x) - 6); break;
+        case 'stoneLands': for (let i = 0; i < 7; i++) this.steam(e.x + (Math.random() - 0.5) * 8, y(e.x) - 2, 0.55); break;
         case 'followerHit': this.hitTimes.set(e.id, 0.14); break;
         case 'followerAttacks': this.stances.set(e.id, { up: 1, turn: 0, blow: 0 }); if (e.kind === 'slinger') this.pebbles.push({ from: e.x, to: e.to, life: 0 }); break;
         case 'followerDies': for (let i = 0; i < 12; i++) this.smoke(e.x + (Math.random() - 0.5) * 8, y(e.x) - Math.random() * 18); break;
@@ -306,6 +310,7 @@ export class Scene {
     this.drawFollowers(j); // in front of the Shades, so that their blows can be seen
     this.drawBearer(j, dt);
     this.drawThrown(j);
+    this.drawStones(j);
     this.drawEmbers(j);
     this.drawShelters('near');
     this.backdrop.drawFront(sprites, view);
@@ -555,20 +560,21 @@ export class Scene {
 
   private drawShades(j: Journey, dt: number): void {
     for (const r of this.remains) {
-      this.place(r.sprite, r.x, { flip: r.flip, burn: Math.max(0.01, r.life), seed: r.seed }, -NEAR);
+      this.place(r.sprite, r.x, { flip: r.flip, scale: r.scale, squash: r.stretch, burn: Math.max(0.01, r.life), seed: r.seed }, -NEAR);
       if (chance(26, dt)) this.sparks(r.x + (Math.random() - 0.5) * r.sprite.w * 0.6, groundY(this.road, r.x) - Math.random() * r.sprite.h, 1, 0.6);
     }
     for (const s of j.shades) {
       if (!this.inView(s.x)) continue;
       const kind = SHADES[s.kind], biting = s.cooldown > CFG.SHADES[s.kind].rate - 0.15 && s.loot === 0 ? s.face * 3 : 0;
-      const picture = this.shadeFrame(s.kind, s.x * s.face), o: DrawOptions = { flip: s.face < 0, squash: 1 - 0.018 * (1 + Math.sin(this.time * 3.1 + s.id * 1.7)) };
+      const { scale = 1, stretch = 1 } = kind, picture = this.shadeFrame(s.kind, (s.x * s.face) / scale), o: DrawOptions = { flip: s.face < 0, scale, squash: stretch * (1 - 0.018 * (1 + Math.sin(this.time * 3.1 + s.id * 1.7))) };
       this.shadow(s.x, kind.wide * 1.15);
       this.place(picture, s.x + biting, { ...o, shade: 1.9, block: 0.6, flash: this.hitTimes.has(s.id) ? 1 : 0 }, -NEAR);
       this.shine(picture, s.x + biting, 1.5, o, -NEAR);
+      if (s.kind === 'hurler') this.drawArm(s);
       // their eyes are the first thing to be seen in the dark
       const eyes = glowOf(picture), red = s.kind === 'brute';
       if (eyes) {
-        const x = this.sx(s.x + biting + s.face * (eyes.x + eyes.w / 2)), y = this.sy(groundY(this.road, s.x + biting) + NEAR + eyes.y + eyes.h / 2);
+        const x = this.sx(s.x + biting + s.face * scale * (eyes.x + eyes.w / 2)), y = this.sy(groundY(this.road, s.x + biting) + NEAR + scale * stretch * (eyes.y + eyes.h / 2));
         drawGlyph(this.overlay, 'dot', x, y, 2.2, 1.8, 1, red ? 0.5 : 0.95, red ? 0.25 : 0.9, 1, 0);
         drawGlyph(this.overlay, 'dot', x, y, 7, 6, red ? 1 : 0.6, red ? 0.25 : 0.7, red ? 0.1 : 0.9, 0.22, 0);
       }
@@ -579,6 +585,32 @@ export class Scene {
         this.fires.light(p.x, p.y, 54, 1.7, 0.72, 0.2);
       }
       if (chance(5, dt)) this.smoke(s.x + (Math.random() - 0.5) * kind.wide, groundY(this.road, s.x) - Math.random() * kind.tall);
+    }
+  }
+
+  /** Goes back before a stone and comes over with it. Part of the stand-in for the Hurler: dots, because no picture has an arm this long. */
+  private drawArm(s: Shade): void {
+    const { rate } = CFG.SHADES.hurler, back = ease(clamp(s.arm / (CFG.HURL.windup * 0.6), 0, 1)), since = rate - s.cooldown, thrown = s.cooldown > 0 && since < ARM.throwTime;
+    const a = thrown ? lerp(ARM.back, ARM.thrown, ease(since / ARM.throwTime)) : lerp(ARM.rest, ARM.back, back), bend = thrown ? 0.2 : lerp(0.5, -0.5, back);
+    let x = this.sx(s.x + s.face * 1.5), y = this.sy(groundY(this.road, s.x) + NEAR - ARM.shoulder);
+    const [r, g, b] = this.fires.reaching(x, y), pale = 1 + 1.6 * (thrown ? 1 - since / ARM.throwTime : back), lit = (v: number, own: number): number => own * pale + 0.2 * (1 - Math.exp(-v * 0.5));
+    for (const [angle, long, wide] of [[a, ARM.upper, 5], [a + bend, ARM.fore, 3.8]] as const) for (let i = 0; i < long; i++) {
+      drawGlyph(this.overlay, 'dot', x, y, wide, wide, lit(r, 0.1), lit(g, 0.11), lit(b, 0.15), 1, 1);
+      x += Math.sin(angle) * s.face;
+      y += Math.cos(angle);
+    }
+    if (s.arm > 0) this.drawStone(x, y, back);
+  }
+  private drawStone(x: number, y: number, glow: number): void {
+    drawGlyph(this.overlay, 'dot', x, y, 15, 15, 0.55, 0.68, 0.95, 0.35 * glow, 0);
+    for (const size of [8, 6]) drawGlyph(this.overlay, 'dot', x, y, size, size * 0.9, 0.62, 0.66, 0.74, 1, 1);
+  }
+  /** Every stone in the air, and a pale mark on the ground that closes on the place where it will land. */
+  private drawStones(j: Journey): void {
+    for (const stone of j.stones) {
+      const k = clamp(stone.time / CFG.HURL.flight, 0, 1), x = lerp(stone.from, stone.to, k), from = groundY(this.road, stone.from) - 46, to = groundY(this.road, stone.to) - 6;
+      this.drawStone(this.sx(x), this.sy(lerp(from, to, k) - Math.sin(k * Math.PI) * 30), 1);
+      for (const side of [-1, 1]) this.glint(stone.to + side * (CFG.HURL.hits + 14 * (1 - k)), -NEAR, 7, 0.6, 0.72, 1, 0.3 + 0.6 * k);
     }
   }
 

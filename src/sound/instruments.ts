@@ -1,9 +1,8 @@
 import { clamp, randomFrom } from '../sim/math.ts';
-import type { ShadeKind } from '../sim/types.ts';
 import type { Matter } from './matter.ts';
 import { Music } from './music.ts';
 import { CHANNELS, type Channel } from './settings.ts';
-import { CONTINUOUS_SOUNDS, rankOf, RANKS, SHORT_SOUNDS, SILENT, type ContinuousSound, type Cue, type Heard, type Part, type ShortSound, type Tone } from './score.ts';
+import { CONTINUOUS_SOUNDS, rankOf, RANKS, SHORT_SOUNDS, SILENT, type ContinuousSound, type Cue, type Heard, type Part, type ShortSound, type Tone, type VoicedShade } from './score.ts';
 
 // The Instruments make what the Score describes, with the browser's Web Audio and
 // no library. The wind and the refill are made by code; the Rain, the fires, the wheels, the Shades and
@@ -298,7 +297,7 @@ const SHORT: Record<ShortSound, ShortRecipe> = {
 };
 
 /** The recordings played over and over: their end is blended into their start. */
-const LOOPS: Record<'rain' | 'cartFire' | 'torch' | 'wheels' | ShadeKind, string> = {
+const LOOPS: Record<'rain' | 'cartFire' | 'torch' | 'wheels' | VoicedShade, string> = {
   rain: new URL('./recordings/rain-loop.wav', import.meta.url).href, // rain on a hard surface, each drop apart from the others
   cartFire: new URL('./recordings/cart-fire-loop.wav', import.meta.url).href, // a fire burning, close up
   torch: new URL('./recordings/torch-loop.wav', import.meta.url).href, // a steady flame that crackles
@@ -407,7 +406,7 @@ const CONTINUOUS: Record<ContinuousSound, (kit: Kit) => Voice> = {
 
 /** The Shades of one kind on one side. The first moves alone; as there are more, a second and a third join in, each at a pace of its own, so that many sound like many.
  * `from` is where in its recording it starts, as a share of it: the two sides must not move together. */
-function shades({ ctx, replay }: Kit, kind: ShadeKind, from: number): Voice {
+function shades({ ctx, replay }: Kit, kind: VoicedShade, from: number): Voice {
   const all = ctx.createGain(), far = ctx.createBiquadFilter();
   all.gain.value = 1.4;
   far.type = 'lowpass';

@@ -125,6 +125,7 @@ function campAt(j: Journey, x: number): Journey {
   moved.bearer.x += by;
   for (const one of [...moved.followers, ...moved.shades, ...moved.barricades]) one.x += by;
   for (const fire of moved.thrown) { fire.from += by; fire.x += by; fire.to += by; }
+  for (const stone of moved.stones) { stone.from += by; stone.to += by; }
   moved.things = moved.things.filter((t) => t.kind !== 'lurker'); // the Lurkers of another stretch of Road are not part of this Night
   return moved;
 }

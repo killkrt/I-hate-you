@@ -8,11 +8,11 @@ import { isRaining } from '../src/sim/rain.ts';
 import { JourneySave } from '../src/save.ts';
 import { addFollower } from '../src/sim/followers.ts';
 import { spawnShade } from '../src/sim/shades.ts';
-import type { GameEvent, Input, Journey, ShadeKind, Side } from '../src/sim/types.ts';
+import type { GameEvent, Input, Journey, Side } from '../src/sim/types.ts';
 import { VILLAGES, type Village } from '../src/sim/villages.ts';
 import { Speakers } from '../src/sound/instruments.ts';
 import { soundOf } from '../src/sound/places.ts';
-import { CONTINUOUS_SOUNDS, MOST_AT_ONCE, rankOf, RANKS, Score, SCREEN_SOUNDS, SHORT_SOUNDS, SILENT_EVENTS, silence, WITHOUT_EVENT, type ChanceSound, type Cue, type Heard, type Listener, type Rank, type Tone } from '../src/sound/score.ts';
+import { CONTINUOUS_SOUNDS, MOST_AT_ONCE, rankOf, RANKS, Score, SCREEN_SOUNDS, SHORT_SOUNDS, SILENT_EVENTS, silence, VOICED_SHADES, WITHOUT_EVENT, type ChanceSound, type Cue, type Heard, type Listener, type Rank, type Tone, type VoicedShade } from '../src/sound/score.ts';
 import { createBot, STYLES } from '../tools/bot.ts';
 import { mostCrowded } from '../tools/sound/night.ts';
 import { EVENTS, EVERY_EVENT } from '../tools/sound/stage.ts';
@@ -134,7 +134,7 @@ testEachVillage('every kind of event either starts a sound or is on the list of 
     const sounds = new Score().read(j, [event], listenerAt(0)).cues.length > 0;
     assert.notEqual(sounds, silent.includes(event.type), `${event.type} ${sounds ? 'starts a sound and is listed as silent' : 'is neither heard nor listed as silent'}`);
   }
-  assert.deepEqual([...silent].sort(), ['arrived', 'dawn', 'lost', 'nightfall', 'spend'], 'only what is silent on purpose');
+  assert.deepEqual([...silent].sort(), ['arrived', 'dawn', 'lost', 'nightfall', 'spend', 'stoneLands'], 'only what is silent on purpose');
 });
 
 testEachVillage('the lists of sounds name exactly what can be heard', (village) => {
@@ -547,10 +547,10 @@ testEachVillage('a Follower that is hit is heard from where it stands, and one t
 
 // ---------------------------------------------------------------- the Shades
 
-const KINDS = Object.keys(CFG.SHADES) as ShadeKind[];
+const KINDS = VOICED_SHADES;
 
 /** How the Shades of a kind are heard on each side of the screen, whose centre is at 0. */
-function shadesHeard(village: Village, kind: ShadeKind, at: number[]): Record<'left' | 'right', Tone> {
+function shadesHeard(village: Village, kind: VoicedShade, at: number[]): Record<'left' | 'right', Tone> {
   const j = emptyJourney(village);
   for (const x of at) spawnShade(j, kind, x);
   const { tones } = new Score().read(j, [], listenerAt(0));

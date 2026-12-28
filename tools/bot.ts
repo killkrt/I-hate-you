@@ -17,13 +17,14 @@ export interface Style {
   shelters: boolean; // waits for the end of a Rain that finds the Cart under a Shelter, unless that spoils the next Night
   scouts: boolean; // leaves the Cart by Day to gather
   reaction: number; // seconds between decisions
+  slow: number; // seconds before it does something about a Hurler, or about a stone in the air
 }
 export const STYLES: Record<string, Style> = {
-  skilled: { hires: true, builds: true, fights: true, picksCamp: true, shelters: true, scouts: true, reaction: 0.15 },
-  average: { hires: true, builds: true, fights: true, picksCamp: false, shelters: false, scouts: true, reaction: 0.3 },
-  'never spends': { hires: false, builds: false, fights: true, picksCamp: false, shelters: false, scouts: true, reaction: 0.3 },
-  'never fights': { hires: true, builds: true, fights: false, picksCamp: true, shelters: false, scouts: true, reaction: 0.3 },
-  'does nothing': { hires: false, builds: false, fights: false, picksCamp: false, shelters: false, scouts: false, reaction: 1 },
+  skilled: { hires: true, builds: true, fights: true, picksCamp: true, shelters: true, scouts: true, reaction: 0.15, slow: 0.2 },
+  average: { hires: true, builds: true, fights: true, picksCamp: false, shelters: false, scouts: true, reaction: 0.3, slow: 1 },
+  'never spends': { hires: false, builds: false, fights: true, picksCamp: false, shelters: false, scouts: true, reaction: 0.3, slow: 1 },
+  'never fights': { hires: true, builds: true, fights: false, picksCamp: true, shelters: false, scouts: true, reaction: 0.3, slow: 1 },
+  'does nothing': { hires: false, builds: false, fights: false, picksCamp: false, shelters: false, scouts: false, reaction: 1, slow: Infinity },
 };
 
 const LAST_CALL = 3; // seconds before the Cart leaves a Shelter in which there is still time to reach it and make Camp
@@ -40,7 +41,19 @@ function worthWaiting(j: Journey, seconds: number): boolean {
 export function createBot(style: Style): (j: Journey) => Input {
   let wait = 0, held: Input = decide();
   let pressed = 0; // how long the action button has been down
+  let hurlerFor = 0; // how long a Hurler has been within range of a Throw
   function decide(j?: Journey): Input {
+    const input = choose(j);
+    if (j && j.bearer.fallen <= 0) dodge(j, input);
+    return input;
+  }
+  /** Whatever it is doing, it leaves the place where a stone is about to land, and does not walk back into it. */
+  function dodge(j: Journey, input: Input): void {
+    const b = j.bearer, clear = CFG.HURL.hits + CFG.BEARER_SPEED * style.reaction; // by one decision more than it needs
+    const stone = j.stones.find((s) => s.target === 'bearer' && s.time > style.slow && Math.abs(b.x - s.to) < clear);
+    if (stone) input.move = Math.sign(b.x - stone.to || j.cart.x - b.x || 1) as Input['move'];
+  }
+  function choose(j?: Journey): Input {
     const input: Input = { move: 0, strike: false, burst: false, throw: false, action: false };
     if (!j || j.bearer.fallen > 0) return input;
     const b = j.bearer, cart = j.cart.x;
@@ -60,7 +73,15 @@ export function createBot(style: Style): (j: Journey) => Input {
     // 1. a Torch that is nearly out comes first
     if (b.torch < 1.8 && j.load > 3) { goTo(cart, 12); if (live.some((s) => near(s, 20)) && b.torch > 0.5 && style.fights) input.strike = true; return input; }
 
-    // 2. fight
+    // 2. a Hurler is out of reach of everything but a Throw
+    const hurler = live.find((s) => s.kind === 'hurler' && near(s, CFG.THROW.range - 5));
+    if (style.fights && hurler && hurlerFor > style.slow && b.torch > 3 && b.cooldown.throw === 0 && !live.some((s) => near(s, CFG.STRIKE.range))) {
+      if (Math.sign(hurler.x - b.x) !== b.face) input.move = hurler.x > b.x ? 1 : -1;
+      else input.throw = b.ready.throw; // let go of the button between one Throw and the next
+      return input;
+    }
+
+    // 3. fight
     if (style.fights && live.length) {
       const safe = lightRadius(j) - 8; // chasing Shades into the dark burns the Torch
       const threats = live.filter((s) => Math.abs(s.x - cart) < safe || inLamplight(j, s.x) || (near(s, 60) && s.loot > 0));
@@ -82,7 +103,7 @@ export function createBot(style: Style): (j: Journey) => Input {
       }
     }
 
-    // 3. Camp early on High ground when Night would fall somewhere worse
+    // 4. Camp early on High ground when Night would fall somewhere worse
     if (j.phase === 'day' && style.picksCamp && !j.cart.camped && CFG.DAY - j.clock < 32) {
       const dusk = forecast(j).duskX;
       const here = prominenceAt(j.road, cart);
@@ -92,7 +113,7 @@ export function createBot(style: Style): (j: Journey) => Input {
       }
     }
 
-    // 4. under a Shelter wait for the end of a Rain, then go on
+    // 5. under a Shelter wait for the end of a Rain, then go on
     const left = rainLeft(j), waiting = style.shelters && j.phase === 'day' && j.cart.camped && isSheltered(j.road, cart);
     if (waiting && left === 0) {
       if (goTo(cart, 6)) input.action = pressed < CFG.CAMP_HOLD + 0.2;
@@ -105,7 +126,7 @@ export function createBot(style: Style): (j: Journey) => Input {
       return input;
     }
 
-    // 5. spend and gather
+    // 6. spend and gather
     const barricade = [-1, 1].map((side) => cart + side * CFG.BARRICADE.distance);
     const forNight = !waiting || CFG.DAY - j.clock < left; // barricades are left behind when Camp is broken
     if (!isTravelling(j) && style.builds && forNight) {
@@ -134,6 +155,7 @@ export function createBot(style: Style): (j: Journey) => Input {
 
   return (j) => {
     wait -= 1 / 60;
+    hurlerFor = j.shades.some((s) => s.kind === 'hurler' && Math.abs(s.x - j.bearer.x) < CFG.THROW.range) ? hurlerFor + 1 / 60 : 0;
     if (wait <= 0) {
       wait = style.reaction;
       held = decide(j);

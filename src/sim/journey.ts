@@ -4,7 +4,7 @@ import { CFG, DT } from './config.ts';
 import { addFollower, availableKinds, FIRST_COMPANION, removeDeadFollowers, updateFollowers } from './followers.ts';
 import { hasCompanion, torchSize, type ImprovementId } from './improvements.ts';
 import { rainsOf, updateRain } from './rain.ts';
-import { burnShades, random, updateLoneShades, updateShades, updateWaves, wakeLurkers } from './shades.ts';
+import { burnShades, random, updateLoneShades, updateShades, updateStones, updateWaves, wakeLurkers } from './shades.ts';
 import type { FollowerKind, Input, Journey, Thing } from './types.ts';
 import { VILLAGES, type Village } from './villages.ts';
 
@@ -22,7 +22,7 @@ export function createJourney(
       x: 88, face: 1, torch, fallen: 0, mercy: 0, moving: false,
       cooldown: { strike: 0, burst: 0, throw: 0 }, ready: { strike: true, burst: true, throw: true },
     },
-    things: [], followers: [], shades: [], barricades: [], thrown: [],
+    things: [], followers: [], shades: [], barricades: [], thrown: [], stones: [],
     target: null, work: { target: null, time: 0, spent: false },
     events: [],
     gathered: village.startLoad + torch,
@@ -75,6 +75,7 @@ export function step(j: Journey, input: Input): void {
   updateWaves(j, DT);
   updateLoneShades(j, DT);
   updateFollowers(j, DT);
+  updateStones(j, DT);
   updateShades(j, DT);
   removeDeadFollowers(j);
   checkFall(j);

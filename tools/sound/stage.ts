@@ -5,7 +5,7 @@ import { createJourney } from '../../src/sim/journey.ts';
 import { spawnShade } from '../../src/sim/shades.ts';
 import type { GameEvent, Journey, ShadeKind, Side } from '../../src/sim/types.ts';
 import { VILLAGES } from '../../src/sim/villages.ts';
-import { CONTINUOUS_SOUNDS, lastsFor, NO_MUSIC, Score, SHORT_SOUNDS, silence, WITHOUT_EVENT, type ContinuousSound, type Cue, type Heard, type Listener, type ShortSound } from '../../src/sound/score.ts';
+import { CONTINUOUS_SOUNDS, lastsFor, NO_MUSIC, Score, SHORT_SOUNDS, silence, VOICED_SHADES, WITHOUT_EVENT, type ContinuousSound, type Cue, type Heard, type Listener, type ShortSound } from '../../src/sound/score.ts';
 
 // The stage of the sound test: a Journey set as the author asks, and read by the
 // Score like any other. Nothing here decides what is heard: the sound test page and
@@ -13,7 +13,6 @@ import { CONTINUOUS_SOUNDS, lastsFor, NO_MUSIC, Score, SHORT_SOUNDS, silence, WI
 
 const SCREEN = 356; // world units from the left edge of the screen to the right one, as on a 16:9 screen
 const EDGE = 0.5; // the edge of the screen, in screens from its centre
-const SHADE_KINDS = Object.keys(CFG.SHADES) as ShadeKind[];
 
 /** A sound of the game. A short one says the time it is expected to end within, in seconds; a continuous one has none. */
 export type Sound = { name: ShortSound; lasts: number } | { name: ContinuousSound; lasts?: undefined };
@@ -56,7 +55,7 @@ function stage(setting: Setting): { journey: Journey; listener: Listener; there:
   journey.cart.stoke = setting.stoked ? CFG.STOKE_TIME : 0;
   addFollower(journey, 'guard', there);
   journey.followers[0].id = EVERY_EVENT.followerHit.id;
-  for (const side of [-1, 1]) for (const kind of SHADE_KINDS) for (let i = 0; i < setting.shades; i++) spawnShade(journey, kind, journey.bearer.x + side * Math.max(1, setting.distance * SCREEN)); // never at the very centre, which is on no side
+  for (const side of [-1, 1]) for (const kind of VOICED_SHADES) for (let i = 0; i < setting.shades; i++) spawnShade(journey, kind, journey.bearer.x + side * Math.max(1, setting.distance * SCREEN)); // never at the very centre, which is on no side
   journey.outcome = setting.outcome;
   journey.load = setting.outcome === 'lost' ? 0 : setting.load; // that is what losing means
   journey.bearer.torch = setting.torch;
@@ -83,6 +82,7 @@ export const EVERY_EVENT: { [T in GameEvent['type']]: Extract<GameEvent, { type:
   shadeDies: { type: 'shadeDies', x: 0, kind: 'prowler' },
   shadeBurns: { type: 'shadeBurns', x: 0, kind: 'prowler' },
   lurkerWakes: { type: 'lurkerWakes', x: 0 },
+  stoneLands: { type: 'stoneLands', x: 0 },
   followerHit: { type: 'followerHit', id: 1 },
   followerAttacks: { type: 'followerAttacks', id: 1, kind: 'guard', x: 0, to: 10 },
   followerDies: { type: 'followerDies', x: 0 },
@@ -102,7 +102,7 @@ export const EVERY_EVENT: { [T in GameEvent['type']]: Extract<GameEvent, { type:
 export const EVENTS: readonly GameEvent[] = [
   ...Object.values(EVERY_EVENT),
   ...(['load', 'target'] as const).map((reason): GameEvent => ({ type: 'refused', reason })),
-  ...SHADE_KINDS.flatMap((kind): GameEvent[] => [{ type: 'shadeDies', x: 0, kind }, { type: 'shadeBurns', x: 0, kind }]),
+  ...(Object.keys(CFG.SHADES) as ShadeKind[]).flatMap((kind): GameEvent[] => [{ type: 'shadeDies', x: 0, kind }, { type: 'shadeBurns', x: 0, kind }]),
   ...FOLLOWER_KINDS.flatMap((kind): GameEvent[] => [{ type: 'followerAttacks', id: 1, kind, x: 0, to: 10 }, { type: 'hire', x: 0, follower: kind }]),
   { type: 'camp', made: false },
 ];

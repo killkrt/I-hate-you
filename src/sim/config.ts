@@ -81,6 +81,13 @@ export const CFG = {
     lurker: { hp: 30, speed: 15, damage: 5, burn: 0.5, rate: 1.0, steal: 1, stealRate: 2.5, weight: 1 },
     thief: { hp: 12, speed: 26, damage: 3, burn: 0, rate: 1.0, steal: 3, stealRate: 0.6, weight: 0.8 },
     brute: { hp: 80, speed: 9, damage: 14, burn: 1.5, rate: 1.5, steal: 2, stealRate: 2.0, weight: 2.2 },
+    hurler: { hp: 40, speed: 13, damage: 14, burn: 1, rate: 3, steal: 1, stealRate: 2.5, weight: 1.2 }, // two Throws; damage and burn are those of its stone
+  },
+  HURL: {
+    distance: 135, // from the Cart, where a Hurler stops: a little beyond the reach of the Slingers at their stations
+    windup: 0.9, // seconds its arm goes back
+    flight: 1.3, // seconds a stone is in the air, from however far
+    hits: 8, // how near to where the stone lands its target must still be
   },
   SHADE_SLOPE: 1.8, // Shades slow down uphill and rush downhill
   STEAL_RANGE: 16,

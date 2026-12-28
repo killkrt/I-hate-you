@@ -66,7 +66,7 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 - **Three Moves, all paid from the Torch:**
   - **Strike** — cheapest; a close blow against the nearest Shades.
   - **Burst** — mid cost; burns every Shade around the Bearer.
-  - **Throw** — hurls fire at a distant Shade. A Thief running with loot is targeted first, then a Hurler within range, then the nearest Shade (the Hurler was added on 2026-12-28, not built yet); with nothing to hit, no Fire is spent.
+  - **Throw** — hurls fire at a distant Shade. A Thief running with loot is targeted first, then a Hurler within range, then the nearest Shade (the Hurler was added on 2026-12-28); with nothing to hit, no Fire is spent.
 - A Move the Torch cannot pay for is refused: the Bearer never Falls by using a Move.
 
 ## The Caravan
@@ -80,9 +80,9 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 ## The Dark
 
 - **Shades** come for the Fire. What they are is never explained.
-- Kinds so far: **Prowler** (walks in and steals), **Thief** (grabs Fire and flees — it can be caught), **Brute** (large, slow, hard-hitting), **Lurker** (hides along the Road by Day), and from Cairnwick on **Hurler** (stays in the dark and hurls stones; not built yet).
+- Kinds so far: **Prowler** (walks in and steals), **Thief** (grabs Fire and flees — it can be caught), **Brute** (large, slow, hard-hitting), **Lurker** (hides along the Road by Day), and from Cairnwick on **Hurler** (stays in the dark and hurls stones; its rules are built, its look and its sound are not).
 - Ashford has Prowlers, Thieves, Lurkers and a single Brute, on the third Night. From Hollowmere on, Brutes are a regular part of the Night. Each later Village introduces one new kind.
-- **Hurler** (agreed on 2026-12-28, not built yet). It stops beyond the reach of the Slingers and hurls stones at whatever stands first between it and the Cart: a barricade, a Follower or the Bearer. Its arm goes back before each stone, and the stone flies slowly to the place it was aimed at: the Bearer avoids it by moving, or by standing behind a barricade. With nothing left to hit it walks in and steals. The answers are a Throw, or leaving the light to reach it.
+- **Hurler** (agreed on 2026-12-28; the rules are built, and it waits for Cairnwick to appear in play). It stops beyond the reach of the Slingers and hurls stones at whatever stands first between it and the Cart: a barricade, a Follower or the Bearer. Its arm goes back before each stone, and the stone flies slowly to the place it was aimed at: the Bearer avoids it by moving, or by standing behind a barricade. With nothing left to hit it walks in and steals. The answers are a Throw, or leaving the light to reach it.
 
 ## The Road
 

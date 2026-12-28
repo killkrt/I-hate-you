@@ -44,6 +44,10 @@ export const CONTINUOUS_SOUNDS = [
 ] as const;
 export type ContinuousSound = (typeof CONTINUOUS_SOUNDS)[number];
 
+/** The kinds of Shades with a sound of their own. The Hurler has none yet: see `.scratch/cairnwick/issues/07-the-sounds-of-cairnwick.md`. */
+export const VOICED_SHADES = ['prowler', 'thief', 'brute', 'lurker'] as const satisfies readonly ShadeKind[];
+export type VoicedShade = (typeof VOICED_SHADES)[number];
+
 /** How important a sound is, from 1, what decides the Journey, to 5, the ambience. While a sound plays, those of the ranks below it are turned down. */
 export const RANKS = [1, 2, 3, 4, 5] as const;
 export type Rank = (typeof RANKS)[number];
@@ -107,6 +111,7 @@ const TO_MANY: readonly ShortSound[] = ['shadeHit', 'shadeDies', 'shadeBurns'];
 export const SILENT_EVENTS: readonly EventType[] = [
   'spend', // always comes with what the Fire was spent on: a hire, a barricade, a Stoke, a rise. Only that is heard
   'nightfall', 'dawn', // heard in the wind, which drops or opens up again
+  'stoneLands', // not made yet. What it hits is heard: a barricade, a Follower or the Bearer
   'arrived', 'lost', // heard in the Cart's fire, which flares or dies
 ];
 
@@ -453,7 +458,7 @@ function wheels(j: Journey, listener: Listener): Tone {
 }
 
 /** All the Shades of a kind on one side of the screen: louder the more there are and above all the nearer, dull when far, and fuller when they are many. One that still lies hidden is not a Shade yet, so nothing gives it away. */
-function shades(j: Journey, kind: ShadeKind, side: Side, listener: Listener): Tone {
+function shades(j: Journey, kind: VoicedShade, side: Side, listener: Listener): Tone {
   if (j.outcome !== 'travelling') return SILENT;
   let crowd = 0, sides = 0, nearest = 0, near = 0; // each Shade counts for as much as it is heard
   for (const s of j.shades) {

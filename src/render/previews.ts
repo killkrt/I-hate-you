@@ -22,7 +22,7 @@ function stage(improvement: ImprovementId, night: boolean): Journey {
   return j;
 }
 function addShade(j: Journey, kind: ShadeKind, x: number, face: Side): void {
-  j.shades.push({ id: j.nextId++, kind, x, hp: CFG.SHADES[kind].hp, cooldown: 0, loot: 0, face });
+  j.shades.push({ id: j.nextId++, kind, x, hp: CFG.SHADES[kind].hp, cooldown: 0, loot: 0, arm: 0, face });
 }
 
 const STAGES: Record<ImprovementId, () => [Journey, Frame]> = {
