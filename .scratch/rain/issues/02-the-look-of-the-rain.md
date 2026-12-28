@@ -42,3 +42,11 @@ The Rain as it should look: drops that catch the light of the flames, a wet Road
 - Checked again: the 20 pictures without Rain are still pixel for pixel the same, and at the size of a phone the Rain adds about 0.1 ms to a frame.
 - Then the author saw that the sign came together with the first drops: now they fall only once it has gone, 3 seconds into the warning.
 - For ticket 03: `windOf`, in `src/render/look.ts`, says how hard the wind blows.
+
+### 2026-12-28 — no drops in the warning
+
+- The author: with drops already falling in the warning, a player thinks that the Rain takes Fire from the first one. Now none falls before it does.
+- The warning is instead a front of Rain that crosses the horizon from the right, and lightning every 5 seconds after the sign (15, 10 and 5 seconds before, then as the Rain begins). The author had offered them as alternatives: both are there, to be judged together. `farOf` and `boltOf`, in `src/render/look.ts`; each can be taken away without the other.
+- For ticket 03: thunder could follow `boltOf`. The spec does not ask for it.
+- Checked again: of the 20 pictures without Rain 19 are pixel for pixel the same; in one of Ashford a single pixel differs, by 1 in 255, because the graphics card rounds differently now that the shader is longer.
+- Time of a frame at the size of a phone, on this computer: 1.25 ms by Day without Rain, 1.37 in the warning, 1.41 under the Rain; at Night 1.34, 1.45 and 1.51.

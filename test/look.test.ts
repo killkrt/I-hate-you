@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dropsOf, lookOf, wetOf, windOf, type Look } from '../src/render/look.ts';
+import { boltOf, dropsOf, farOf, lookOf, wetOf, windOf, type Look } from '../src/render/look.ts';
 import { placeOf } from '../src/render/places.ts';
 import { CFG } from '../src/sim/config.ts';
 import { SIGN } from '../src/sim/rain.ts';
@@ -65,14 +65,34 @@ testEachVillage('the sky closes and opens without a jump, and before and after a
   }
 });
 
-test('no drop falls while the sign is shown, a few through the rest of the warning, all of them only once the Rain takes Fire', () => {
+test('no drop falls in the warning, and all of them once the Rain takes Fire', () => {
   const j = emptyJourney(VILLAGES.hollowmere), { WARNING, LASTS } = CFG.RAIN, drops = (since: number): number => dropsOf(rained(j, since));
   assert.equal(dropsOf(j), 0);
-  assert.equal(drops(-WARNING - 1), 0);
-  for (let since = -WARNING; since <= SIGN - WARNING; since += 0.5) assert.equal(drops(since), 0, String(since));
-  for (let since = SIGN - WARNING + 1; since < 0; since++) assert.ok(drops(since) > 0.05 && drops(since) < 0.5, String(since));
+  for (let since = -WARNING - 1; since <= 0; since += 0.25) assert.equal(drops(since), 0, String(since));
   for (let since = 1; since <= LASTS; since++) assert.equal(drops(since), 1);
   assert.equal(drops(LASTS + 5), 0);
+});
+
+test('the Rain in the distance comes nearer through the whole warning, and is here when it falls', () => {
+  const j = emptyJourney(VILLAGES.hollowmere), { WARNING, LASTS } = CFG.RAIN, far = (since: number): number => farOf(rained(j, since));
+  assert.equal(farOf(j), 0);
+  assert.equal(far(-WARNING), 0);
+  for (let since = -WARNING + 2; since <= 0; since++) assert.ok(far(since) > far(since - 1), String(since));
+  assert.equal(far(0), 1);
+  assert.equal(far(LASTS + 10), 0);
+});
+
+test('lightning strikes every 5 seconds after the sign, and the last time as the Rain begins', () => {
+  const j = emptyJourney(VILLAGES.hollowmere), { WARNING, LASTS } = CFG.RAIN, strikes: number[] = [];
+  let before = 0;
+  for (let i = -WARNING * 60 - 60; i < (LASTS + 20) * 60; i++) {
+    const [power] = boltOf(rained(j, i / 60));
+    if (power > 0 && before === 0) strikes.push(Math.round(i / 60));
+    before = power;
+  }
+  assert.deepEqual(strikes, [-15, -10, -5, 0]);
+  assert.ok(strikes[0] >= SIGN - WARNING);
+  assert.deepEqual(boltOf(j), [0, 0]);
 });
 
 test('the wind rises at once in the warning, never jumps, and is gone after the Rain', () => {

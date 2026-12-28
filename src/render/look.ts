@@ -56,14 +56,31 @@ function underClouds(sky: Look): Look {
   };
 }
 
-const FIRST_DROPS = 0.45; // how thick the drops of the warning get, against those of the Rain
-
-/** How thick the drops fall, 0..1. None while the sign of the Rain is shown, a few through the rest of the warning, then all at once: that is when the Rain begins to take Fire. */
+/** How thick the drops fall, 0..1. None in the warning, then all at once: a drop on the screen means that the Rain takes Fire. */
 export const dropsOf = (j: Journey): number => Math.max(0, ...j.rains.map((from) => {
-  const { WARNING, LASTS } = CFG.RAIN, since = j.time - from;
-  if (since < 0) return FIRST_DROPS * ramp(since, SIGN - WARNING, SIGN - WARNING + 4); // enough of them early on: at Night they are all the warning there is
-  return lerp(FIRST_DROPS, 1, ramp(since, 0, 1)) * ramp(since, LASTS + 2, LASTS);
+  const { LASTS } = CFG.RAIN, since = j.time - from;
+  return ramp(since, 0, 0.6) * ramp(since, LASTS + 2, LASTS);
 }));
+
+/** How near the Rain seen in the distance has come, 0..1: it rises from the horizon through the warning, and is here when the drops fall. */
+export const farOf = (j: Journey): number => Math.max(0, ...j.rains.map((from) => {
+  const { WARNING, LASTS } = CFG.RAIN, since = j.time - from;
+  return ramp(since, 1 - WARNING, 0) * ramp(since, LASTS + 8, LASTS);
+}));
+
+const BEAT = 5; // seconds between one lightning and the next: they count down to the Rain, and the last one comes with it
+
+/** The lightning of a warning: how bright it is now, 0..1, and where it strikes, as a share of the view's width. The nearer the Rain, the brighter. */
+export function boltOf(j: Journey): [power: number, place: number] {
+  for (const from of j.rains) {
+    const since = j.time - from, left = Math.max(0, Math.ceil(-since / BEAT - 1e-6)), t = since + left * BEAT; // how many are still to come after this one
+    const first = Math.floor((CFG.RAIN.WARNING - SIGN) / BEAT);
+    if (left > first || t < 0 || t > 1) continue;
+    const flicker = Math.exp(-t / 0.13) + (t > 0.2 ? 0.7 * Math.exp((0.2 - t) / 0.16) : 0);
+    return [flicker * (1 - 0.15 * left) * ramp(t, 1, 0.8), 0.4 + 0.5 * nextRandom(Math.round(from * 60) + left * 7919)[1]];
+  }
+  return [0, 0];
+}
 
 const RISES = 3, SETTLES = 0.45; // seconds the wind takes to rise in the warning, and what is left of it once the Rain falls
 
@@ -74,12 +91,11 @@ export const windOf = (j: Journey): number => Math.max(0, ...j.rains.map((from) 
 }));
 
 const SOAKS = 8, DRIES = 45; // seconds the Road takes to be wet through, and to dry after a Rain
-const DAMP = 0.2; // how wet the first drops leave it
 
 /** How wet the Road is, 0..1. It is only a picture: no rule knows of it. */
 export const wetOf = (j: Journey): number => Math.max(0, ...j.rains.map((from) => {
-  const { WARNING, LASTS } = CFG.RAIN, since = j.time - from;
-  return since < 0 ? DAMP * ramp(since, SIGN - WARNING, 0) : lerp(DAMP, 1, ramp(since, 0, SOAKS)) * ramp(since, LASTS + DRIES, LASTS);
+  const { LASTS } = CFG.RAIN, since = j.time - from;
+  return ramp(since, 0, SOAKS) * ramp(since, LASTS + DRIES, LASTS);
 }));
 
 /** Where the sun is, as shares of the view's width and of the sky's height: it rises on the right and sets on the left. */

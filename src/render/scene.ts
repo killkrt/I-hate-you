@@ -13,7 +13,7 @@ import { Backdrop, groundY } from './backdrop.ts';
 import { Batch, type DrawOptions } from './batch.ts';
 import { drawGlyph, dropGlyph, paintGlyphs } from './glyphs.ts';
 import { FireList, Gpu, type View } from './gpu.ts';
-import { dropsOf, lookOf, sunAt, wetOf, windOf, type Look } from './look.ts';
+import { boltOf, dropsOf, farOf, lookOf, sunAt, wetOf, windOf, type Look } from './look.ts';
 import { placeOf } from './places.ts';
 
 interface Particle { kind: 'spark' | 'smoke' | 'steam'; x: number; y: number; vx: number; vy: number; wobble: number; seed: number; life: number; max: number }
@@ -247,7 +247,7 @@ export class Scene {
     this.backdrop.drawGround(sprites, view);
     this.drawThings(j, dt);
     this.drawCamp(j);
-    this.drawCart(j, drops ** 3, dt); // the few drops of the warning hardly trouble it
+    this.drawCart(j, drops ** 3, dt); // it begins and ends little by little
     this.drawShades(j, dt);
     this.drawFollowers(j); // in front of the Shades, so that their blows can be seen
     this.drawBearer(j, dt);
@@ -257,9 +257,10 @@ export class Scene {
     this.drawSigns(j, forecast);
     this.drawParticles(look);
     if (drops > 0) this.drawRain(drops, gust, look);
+    const [power, place] = boltOf(j);
     // the moon crosses its part of the sky once per Journey
     const { moon: m, fog } = placeOf(j.village), moon = [view.w * (m.x + m.way * clamp(j.cart.x / j.road.length, 0, 1)), m.y, m.radius] as const, [east, up] = sunAt(j);
-    this.gpu.draw(sprites, overlay, fires, view, { time: this.time, hurt: this.hurt * 0.8, fog: 0.5 * fog * look.mist[0] ** 1.5, smoke: j.load > 0 ? (0.35 + 0.65 * clamp(j.load / 30, 0, 1)) * (1 + 0.9 * drops ** 3) : 0, drops, wet: wetOf(j), gust, look, moon, sun: [view.w * east, view.horizon * up, 6.5] });
+    this.gpu.draw(sprites, overlay, fires, view, { time: this.time, hurt: this.hurt * 0.8, fog: 0.5 * fog * look.mist[0] ** 1.5, smoke: j.load > 0 ? (0.35 + 0.65 * clamp(j.load / 30, 0, 1)) * (1 + 0.9 * drops ** 3) : 0, drops, wet: wetOf(j), gust, far: farOf(j), bolt: [power, view.w * place], look, moon, sun: [view.w * east, view.horizon * up, 6.5] });
   }
 
   private sx(x: number): number { return x - this.camX + this.view.w / 2; }

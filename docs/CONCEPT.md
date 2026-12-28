@@ -91,7 +91,7 @@ A Journey alternates two phases until the Cart reaches the Village or the Fire g
 - **Weather.** Wind, rain and fog come and go during a Journey, with a short warning visible in the sky, and change how Fire and light behave. Only the Rain is decided so far.
 - **Rain** (agreed on 2026-12-28; the rules and the look are built, the sound is not). It falls from Hollowmere on, by Day and by Night, at moments that change on every attempt. The numbers are starting values, to be measured.
   - None to three times in a Journey, about 40 seconds each.
-  - About 20 seconds of warning: the sky closes, the wind rises, the first drops fall. A sign on the screen marks its first 3 seconds, before any drop. It can be read with the sound off.
+  - About 20 seconds of warning: the sky closes, the wind rises, the Rain comes nearer from the horizon and lightning strikes every 5 seconds. A sign on the screen marks its first 3 seconds. No drop falls until the Rain takes Fire, so that the player knows when it begins. It can be read with the sound off.
   - The Cart loses about 3 Fire in a whole Rain, never the last one.
   - Outside the light the Torch burns down three times as fast. The light of the Cart and of the Lamplighters spares it as usual.
   - Shades, Followers, the cost of the Moves and the reach of the light do not change.
