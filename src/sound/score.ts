@@ -4,6 +4,7 @@ import { LOW_LOAD, LOW_TORCH } from '../sim/fire.ts';
 import { torchSize } from '../sim/improvements.ts';
 import { clamp, lerp } from '../sim/math.ts';
 import type { GameEvent, Journey, ShadeKind, Side } from '../sim/types.ts';
+import type { SongName } from './matter.ts';
 import { soundOf, type Wind } from './places.ts';
 import type { Channel } from './settings.ts';
 
@@ -183,8 +184,9 @@ export interface Tone {
   near: number; // from 0, so far that it is dull, to 1, close and clear
 }
 
-/** How the Music is now: every number is from 0 to 1. */
+/** Which Song the Music is and how it is now: every number is from 0 to 1. */
 export interface Mood {
+  song: SongName | null; // the one of the Village; none when there is no Music
   level: number; // 0 when there is no Music
   night: number; // from the harmony of the Day to that of the Night
   beat: number; // from only atmosphere to a full beat
@@ -207,7 +209,7 @@ const ALL: Heard['shares'] = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, music: 1 }; // noth
 
 export const SILENT: Tone = { level: 0, side: 0, body: 0, broken: 0, pace: 1, near: 1 };
 
-export const NO_MUSIC: Mood = { level: 0, night: 0, beat: 0, threat: 0, warmth: 0, muffle: 0, crumble: 0 };
+export const NO_MUSIC: Mood = { song: null, level: 0, night: 0, beat: 0, threat: 0, warmth: 0, muffle: 0, crumble: 0 };
 
 /** Nothing to hear: for a hidden page and for when sounds and Music are off. */
 export function silence(): Heard {
@@ -308,7 +310,7 @@ export class Score {
   onScreen(j: Journey, listener?: Listener): Heard {
     this.forget();
     const heard = silence();
-    if (this.on.music) heard.music = listener ? mood(j, listener, this.crumble(j)) : { ...NO_MUSIC, ...MUSIC_UNDER_SCREENS, night: darkness(j) };
+    if (this.on.music) heard.music = listener ? mood(j, listener, this.crumble(j)) : { ...NO_MUSIC, ...MUSIC_UNDER_SCREENS, song: soundOf(j.village).song, night: darkness(j) };
     if (!this.on.sounds) return heard;
     const outside = wind(j);
     heard.tones.wind = { ...outside, level: Math.max(UNDER_SCREENS.least, UNDER_SCREENS.share * outside.level) };
@@ -374,7 +376,7 @@ export class Score {
 function mood(j: Journey, listener: Listener, crumble: number): Mood {
   const night = darkness(j), strength = j.shades.reduce((sum, s) => sum + (s.hp > 0 ? CFG.SHADES[s.kind].weight * loudnessAt(s.x, listener, THREAT.fallOff) : 0), 0);
   return {
-    level: 1, night, warmth: weight(j), muffle: muffled(j), crumble,
+    song: soundOf(j.village).song, level: 1, night, warmth: weight(j), muffle: muffled(j), crumble,
     beat: Math.max(ramp(night, BEAT.from, BEAT.full), BEAT.byDay * ramp(strength, 0, BEAT.shades)),
     threat: 1 - Math.exp(-strength / THREAT.many), // the first Shades change it most
   };
@@ -382,8 +384,9 @@ function mood(j: Journey, listener: Listener, crumble: number): Mood {
 
 /** The Music once the Journey is over, without a beat. On arrival it opens wide, then fades; when the Fire is lost it sinks and is gone. */
 function ending(j: Journey, ended: number): Mood {
-  if (j.outcome === 'arrived') return { ...NO_MUSIC, level: 1 - ramp(ended, FAREWELL.from, FAREWELL.gone), warmth: 1 };
-  return { ...NO_MUSIC, level: 1 - ramp(ended, 0, SINKS.gone), night: 1, muffle: ramp(ended, 0, SINKS.muffled) };
+  const { song } = soundOf(j.village);
+  if (j.outcome === 'arrived') return { ...NO_MUSIC, song, level: 1 - ramp(ended, FAREWELL.from, FAREWELL.gone), warmth: 1 };
+  return { ...NO_MUSIC, song, level: 1 - ramp(ended, 0, SINKS.gone), night: 1, muffle: ramp(ended, 0, SINKS.muffled) };
 }
 
 /** How much the Music is muffled by a Torch that burns down: a hint before its warning, then quickly, and wholly while the Bearer is fallen. */

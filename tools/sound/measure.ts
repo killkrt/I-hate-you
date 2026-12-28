@@ -11,7 +11,7 @@ import type { Verdict } from './measures.ts';
 
 // Makes every sound of the game without playing it, in a windowless Chrome, and
 // measures it: one line per sound, and a failure if any of them does not work. Then
-// the Music, at each of the moments the author chose it on, and the most crowded
+// the Song of each Village, at the moments the author chose the Music on, and the most crowded
 // Night of each Village: what must be heard there has to stand out.
 // It says that a sound works, not that it sounds good.
 // Usage: npm run sounds
@@ -111,7 +111,7 @@ class Chrome {
 }
 
 /** What is measured, each part in a page of its own, all at the same time: a page does one thing at a time. */
-const PARTS = [...['short', 'continuous', 'shades'].map((group) => `measureSounds('${group}')`), 'measureMusic()', ...VILLAGE_IDS.map((village) => `measureCrowdedNights('${village}')`)];
+const PARTS = [...['short', 'continuous', 'shades'].map((group) => `measureSounds('${group}')`), ...VILLAGE_IDS.flatMap((village) => [`measureMusic('${village}')`, `measureCrowdedNights('${village}')`])];
 
 /** Opens a page on the code served and has it measure one part. */
 async function measure(chrome: Chrome, address: string, part: string): Promise<Verdict[]> {

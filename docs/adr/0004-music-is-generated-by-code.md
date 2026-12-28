@@ -17,3 +17,10 @@ The author judged it by ear on 2026-12-27, on a page with controls for those fiv
 
 - No download and no licences for the Music, but a short computation before it starts and a constant load on the processor.
 - High plucked notes, blips and a melody in front were heard and rejected: they made it sound like a video game of the nineties. Do not bring them back without the author's ear.
+
+## Amended on 2026-12-28
+
+One piece for every Village made them sound the same. The author heard three new ones and settled, by ear, on one for each Village: Steady pulse, the first piece, stays in Ashford; Embers is heard in Hollowmere, made darker after a first listen; Dead beacon in Cairnwick. A fourth, Drowned, with a choir made by code, was heard and dropped.
+
+- They differ in tempo, key, drums, room and in how their synths make sound, not only in their notes. They share the clock and what the Journey does to them, so that a Torch going out or a Defence giving way is heard in the same way everywhere.
+- Only the Song that is needed is computed, the first time a Journey needs it.

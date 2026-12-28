@@ -87,7 +87,7 @@ test('the Score is shown a Journey with the Load, the Fire in the Torch, the Vil
 
 test('the time of day can be set, and the Music is measured at moments that are what their names say', () => {
   assert.equal(shown({ night: true, clock: 6 }).journey.clock, 6);
-  const moments = musicMoments(), mood = (name: string) => moments.find((moment) => moment.name === `Music, ${name}`)!.heard.music;
+  const moments = musicMoments('ashford'), mood = (name: string) => moments.find((moment) => moment.name === `pulse, ${name}`)!.heard.music;
   assert.equal(mood('quiet Day').beat, 0);
   assert.ok(mood('nightfall').beat > 0 && mood('nightfall').threat === 0);
   assert.ok(mood('first Shades').threat > 0 && mood('first Shades').threat < mood('holding').threat);

@@ -31,9 +31,9 @@ export async function measureSounds(group: Group): Promise<Verdict[]> {
   return verdicts;
 }
 
-/** The Music alone, at each of its moments. */
-export async function measureMusic(): Promise<Verdict[]> {
-  const moments = musicMoments(), made = new Map(await Promise.all(moments.map(async ({ name, heard }) => [name, await make(Array<Heard>(Math.round(MUSIC_LASTS / DT)).fill(heard), MUSIC_LASTS)] as const)));
+/** The Song of a Village alone, at each of its moments. */
+export async function measureMusic(village: VillageId): Promise<Verdict[]> {
+  const moments = musicMoments(village), made = new Map(await Promise.all(moments.map(async ({ name, heard }) => [name, await make(Array<Heard>(Math.round(MUSIC_LASTS / DT)).fill(heard), MUSIC_LASTS)] as const)));
   return moments.map(({ name, louderThan, muffled }) => judgeMusic(name, made.get(name)!, { calmer: louderThan === undefined ? undefined : made.get(louderThan), muffled }));
 }
 const MUSIC_LASTS = 12; // seconds of it: more than a phrase, so that it is heard changing chord
@@ -62,8 +62,8 @@ function part(heard: Heard, only: boolean, sound: ShortSound, over?: ContinuousS
 async function make(heard: Heard | readonly Heard[], seconds: number): Promise<Recording> {
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE);
   const instruments = new Instruments(ctx, randomFrom(1)); // the Music is the same at every run
-  await instruments.ready;
-  const [first, ...next] = Array.isArray(heard) ? heard as readonly Heard[] : [heard as Heard];
+  const [first, ...next] = Array.isArray(heard) ? heard as readonly Heard[] : [heard as Heard], { song } = first.music;
+  await Promise.all([instruments.ready, song && instruments.prepare(song)]);
   instruments.play(first);
   next.forEach((now, i) => void ctx.suspend((i + 1) * DT).then(() => { instruments.play(now); return ctx.resume(); }));
   const made = await ctx.startRendering();

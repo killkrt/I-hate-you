@@ -1,9 +1,9 @@
-import { makeMatter } from './matter.ts';
+import { makeMatter, type SongName } from './matter.ts';
 
-// Computes the matter of the Music away from the game, which goes on drawing meanwhile.
-// Asked with the samples per second, it answers once.
+// Computes the matter of a Song away from the game, which goes on drawing meanwhile.
+// Asked with the Song and the samples per second, it answers once.
 
-addEventListener('message', ({ data: rate }: MessageEvent<number>) => {
-  const made = makeMatter(rate), all = [...Object.values(made.blows).flat(), ...Object.values(made.broken).flat(), ...made.cloud, ...made.dust, ...made.hall];
+addEventListener('message', ({ data: { song, rate } }: MessageEvent<{ song: SongName; rate: number }>) => {
+  const made = makeMatter(song, rate), all = [made.whole, made.broken, made.textures].flatMap((of) => Object.values(of).flat()).concat(made.hall);
   postMessage(made, { transfer: all.map((samples) => samples.buffer) }); // handed over, not copied
 });

@@ -180,3 +180,7 @@ _Avoid_: Synth, player, audio engine
 **Music**:
 What plays under the sounds of a Journey and changes with it: with the time of day, the Shades, the Torch, the Load and the Defence.
 _Avoid_: Soundtrack, score, theme
+
+**Song**:
+The piece of Music that belongs to one Village and is heard on the Road to it.
+_Avoid_: Track, theme, level music

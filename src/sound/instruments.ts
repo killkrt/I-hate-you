@@ -1,13 +1,16 @@
 import { clamp, randomFrom } from '../sim/math.ts';
 import type { ShadeKind } from '../sim/types.ts';
-import type { Matter } from './matter.ts';
-import { Music } from './music.ts';
+import type { Matter, SongName } from './matter.ts';
+import type { Playing } from './music.ts';
 import { CHANNELS, type Channel } from './settings.ts';
+import { Beacon } from './songs/beacon.ts';
+import { Embers } from './songs/embers.ts';
+import { Pulse } from './songs/pulse.ts';
 import { CONTINUOUS_SOUNDS, rankOf, RANKS, SHORT_SOUNDS, SILENT, type ContinuousSound, type Cue, type Heard, type Part, type ShortSound, type Tone } from './score.ts';
 
 // The Instruments make what the Score describes, with the browser's Web Audio and
 // no library. The wind and the refill are made by code; the Rain, the fires, the wheels, the Shades and
-// every short sound are recordings (docs/adr/0003); the Music is in music.ts. No rule of the game lives here, only how each sound is made.
+// every short sound are recordings (docs/adr/0003); the Music is in music.ts and songs/. No rule of the game lives here, only how each sound is made.
 // Every number below is tuning, to be judged by ear.
 
 const VOLUME = 0.73; // of everything together
@@ -503,26 +506,28 @@ function download(address: string): Promise<ArrayBuffer> {
   return file;
 }
 
-const matters = new Map<number, Promise<Matter>>(); // what the Music is made of, by samples per second: computed once
+const PLAYED: Record<SongName, new (ctx: BaseAudioContext, matter: Matter, into: AudioNode, chance: () => number) => Playing> = { pulse: Pulse, embers: Embers, beacon: Beacon };
+const matters = new Map<string, Promise<Matter>>(); // what each Song is made of, by its name and the samples per second: computed once
 
 /** Computed away from the game, which goes on meanwhile. */
-function matterAt(rate: number): Promise<Matter> {
-  let matter = matters.get(rate);
+function matterOf(song: SongName, rate: number): Promise<Matter> {
+  const key = `${song} ${rate}`;
+  let matter = matters.get(key);
   if (!matter) {
     matter = new Promise((resolve, reject) => {
       const worker = new Worker(new URL('./matter-worker.ts', import.meta.url), { type: 'module' });
       worker.onmessage = ({ data }: MessageEvent<Matter>) => { worker.terminate(); resolve(data); };
       worker.onerror = (error) => { worker.terminate(); reject(new Error(`No Music: ${error.message}`)); };
-      worker.postMessage(rate);
+      worker.postMessage({ song, rate });
     });
-    matters.set(rate, matter);
+    matters.set(key, matter);
   }
   return matter;
 }
 
 /** Makes what the Score describes on a Web Audio context: the speakers, or one that only computes, for measuring. */
 export class Instruments {
-  /** When every recording that can be had, and the Music, are ready to be played. Until then, what is not ready is not heard. */
+  /** When every recording that can be had is ready to be played. Until then, what is not ready is not heard. */
   readonly ready: Promise<void>;
   private readonly ctx: BaseAudioContext;
   private readonly channels: Record<Channel, GainNode>; // the sounds and the Music, each at the volume the player gave it
@@ -530,12 +535,14 @@ export class Instruments {
   private readonly takes = {} as Record<ShortSound, AudioBuffer[]>; // the recordings that are ready
   private readonly played = {} as Record<ShortSound, number>; // how many times each short sound was played
   private readonly sounding = new Map<Cue, { source: AudioBufferSourceNode; loud: GainNode }>(); // the short sounds still being heard
-  private music: Music | null = null; // until it is ready, or for ever if it cannot be made
+  private readonly chance: () => number;
+  private song: { name: SongName; plays: Playing | null; ready: Promise<void> } | null = null; // the one last asked for; it plays nothing until it is ready, or for ever if it cannot be made
   private readonly parts = {} as Record<Part, { all: GainNode; told: number }>; // everything of one rank passes through here, and so does the Music, to be turned down together
 
   /** `chance` gives the Music its variations. */
-  constructor(ctx: BaseAudioContext, chance?: () => number) {
+  constructor(ctx: BaseAudioContext, chance: () => number = Math.random) {
     this.ctx = ctx;
+    this.chance = chance;
     const out = ctx.createGain();
     out.gain.value = VOLUME;
     out.connect(ceiling(ctx, ctx.destination)); // many Moves at once are held back, not cut off
@@ -563,8 +570,7 @@ export class Instruments {
       (place ? fader.connect(place) : fader).connect(this.parts[rankOf(name)].all);
       this.going[name] = { fader, place, shape, told: SILENT };
     }
-    const music = typeof Worker === 'undefined' ? undefined : matterAt(ctx.sampleRate).then((matter) => { this.music = new Music(ctx, matter, this.parts.music.all, chance); }).catch((error: unknown) => console.warn(error)); // the other sounds go on without it
-    this.ready = Promise.all([music, ...loops, ...SHORT_SOUNDS.map(async (name) => {
+    this.ready = Promise.all([...loops, ...SHORT_SOUNDS.map(async (name) => {
       this.takes[name] = [];
       this.played[name] = 0;
       const found = await Promise.allSettled(SHORT[name].takes.map((address) => this.read(address)));
@@ -593,7 +599,20 @@ export class Instruments {
     }
     for (const cue of heard.dropped) this.stop(cue, now);
     for (const cue of heard.cues) this.start(cue, now);
-    this.music?.play(heard.music);
+    if (heard.music.song) void this.prepare(heard.music.song);
+    this.song?.plays?.play(heard.music);
+  }
+
+  /** Has a Song take the place of the one before, which fades meanwhile. It is ready once it can be played: the other sounds do not wait for it. */
+  prepare(name: SongName): Promise<void> {
+    if (this.song?.name === name) return this.song.ready;
+    this.song?.plays?.end();
+    const { ctx } = this, song: NonNullable<typeof this.song> = { name, plays: null, ready: Promise.resolve() };
+    this.song = song;
+    if (typeof Worker !== 'undefined') song.ready = matterOf(name, ctx.sampleRate).then((matter) => {
+      if (this.song === song) song.plays = new PLAYED[name](ctx, matter, this.parts.music.all, this.chance); // unless another was asked for meanwhile
+    }).catch((error: unknown) => console.warn(error)); // the other sounds go on without it
+    return song.ready;
   }
 
   /** Sets how loud each channel is, from 0 to 1. */

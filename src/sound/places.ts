@@ -1,9 +1,10 @@
 import { VILLAGE_IDS, type VillageId } from '../sim/campaign.ts';
 import { VILLAGES, type Village } from '../sim/villages.ts';
+import type { SongName } from './matter.ts';
 import type { ChanceSound } from './score.ts';
 
 // What makes the Road to each Village sound different. The sounds are the same
-// everywhere; only these settings change. All of them are tuning, judged by ear.
+// everywhere, and only these settings change; the Music is a Song of its own. All of them are tuning, judged by ear.
 
 /** The wind at one time of the day. */
 export interface Wind {
@@ -20,6 +21,7 @@ export interface NowAndThen {
 }
 
 export interface PlaceSound {
+  song: SongName;
   day: Wind;
   night: Wind;
   byChance: Record<ChanceSound, NowAndThen>;
@@ -27,6 +29,7 @@ export interface PlaceSound {
 
 // Open hills: a wind that comes in gusts, a tree here and there, and a few crows.
 const ashford: PlaceSound = {
+  song: 'pulse',
   day: { level: 0.8, body: 0.35, broken: 0.6 },
   night: { level: 0.5, body: 0.8, broken: 0.35 },
   byChance: { creak: { every: 18, loudness: 1, pitch: 1 }, crow: { every: 30, loudness: 1, pitch: 1 } },
@@ -34,6 +37,7 @@ const ashford: PlaceSound = {
 
 // A drowned valley: the air hardly moves and hums low, among large dead trees. Hardly a crow comes here.
 const hollowmere: PlaceSound = {
+  song: 'embers',
   day: { level: 0.6, body: 0.65, broken: 0.15 },
   night: { level: 0.42, body: 1, broken: 0.05 },
   byChance: { creak: { every: 11, loudness: 0.9, pitch: 0.85 }, crow: { every: 45, loudness: 0.8, pitch: 0.93 } },
@@ -41,6 +45,7 @@ const hollowmere: PlaceSound = {
 
 // A bare pass: a high, thin wind that hardly rests by Day and howls in gusts at Night. Next to no wood is left to creak; crows are at home among the stones.
 const cairnwick: PlaceSound = {
+  song: 'beacon',
   day: { level: 0.78, body: 0.05, broken: 0.35 },
   night: { level: 0.62, body: 0.4, broken: 0.55 },
   byChance: { creak: { every: 40, loudness: 0.7, pitch: 1.2 }, crow: { every: 26, loudness: 1, pitch: 1.1 } },
