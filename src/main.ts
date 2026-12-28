@@ -187,7 +187,6 @@ document.addEventListener('visibilitychange', () => {
   listen(); // no frame is drawn while hidden, so the silence starts here
   speakers.rest();
 });
-addEventListener('resize', () => scene.resize());
 
 function advance(input: Input): void {
   step(journey, input);

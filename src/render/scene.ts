@@ -87,6 +87,7 @@ const chance = (perSecond: number, dt: number): boolean => Math.random() < perSe
 export class Scene {
   /** Share of the screen's own resolution that is drawn; lowered to keep slow devices smooth. */
   private sharpness = 1;
+  private shown = { w: 0, h: 0, dpr: 0 }; // the size on screen that the resolution and the view were made for
   private readonly canvas: HTMLCanvasElement;
   private readonly gpu: Gpu;
   private readonly fires = new FireList();
@@ -167,9 +168,19 @@ export class Scene {
     return true;
   }
 
-  resize(): void {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
-    const k = Math.min(dpr, Math.sqrt(MAX_PIXELS / (w * h))) * this.sharpness;
+  /** The size the page really gives the scene. The window's own size can be out of date while a phone is being turned. */
+  private measure(): { w: number; h: number; dpr: number } {
+    return { w: Math.max(1, this.canvas.clientWidth), h: Math.max(1, this.canvas.clientHeight), dpr: Math.min(window.devicePixelRatio || 1, 2) };
+  }
+  /** Follows the size on screen at every frame: phones do not always announce that it changed, and the picture would stay stretched. */
+  private fitScreen(): void {
+    const { w, h, dpr } = this.measure();
+    if (w !== this.shown.w || h !== this.shown.h || dpr !== this.shown.dpr) this.resize();
+  }
+
+  private resize(): void {
+    this.shown = this.measure();
+    const { w, h, dpr } = this.shown, k = Math.min(dpr, Math.sqrt(MAX_PIXELS / (w * h))) * this.sharpness;
     this.canvas.width = Math.max(1, Math.round(w * k));
     this.canvas.height = Math.max(1, Math.round(h * k));
     this.view.w = (VIEW_HEIGHT * w) / h;
@@ -245,6 +256,7 @@ export class Scene {
   // ---------------------------------------------------------------- one frame
 
   draw(j: Journey, forecast: Forecast, dt: number): void {
+    this.fitScreen();
     this.time += dt;
     this.advance(j, dt);
     const { sprites, overlay, fires, view } = this, look = lookOf(j), drops = dropsOf(j);
